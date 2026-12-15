@@ -1,0 +1,188 @@
+package com.origix.catalog.ui
+
+import android.os.Build
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.unit.dp
+import com.origix.core.theme.OrigixTexturedTier
+import com.origix.core.theme.OrigixTheme
+import com.origix.navigation.OrigixTwoPaneLayout
+import com.origix.preference.OrigixNavigationPreference
+import com.origix.preference.OrigixPreferenceCategory
+import com.origix.preference.OrigixPreferenceDivider
+import com.origix.preference.OrigixRadioPreference
+import com.origix.preference.OrigixSwitchPreference
+import com.origix.preference.OrigixTextPreference
+import com.origix.ui.OrigixIconButton
+import com.origix.ui.OrigixTopAppBar
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsDemoScreen(
+    contentPadding: PaddingValues,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+    texturedTier: OrigixTexturedTier,
+    onTexturedTierChange: (OrigixTexturedTier) -> Unit,
+    touchLightEnabled: Boolean,
+    onTouchLightChange: (Boolean) -> Unit,
+) {
+    val windowInfo = OrigixTheme.windowInfo
+    var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
+    var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
+
+    OrigixTwoPaneLayout(
+        showDetailOnCompact = showDetailOnCompact,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+        masterPane = {
+            Column(modifier = Modifier.fillMaxSize()) {
+                OrigixTopAppBar(title = "设置", largeTitle = true, collapseFraction = 0f)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    OrigixPreferenceCategory(title = "视觉与材质") {
+                        OrigixNavigationPreference(
+                            title = "界面质感",
+                            summary = "控制光学折射与实时模糊档位",
+                            value = texturedTier.displayName,
+                            onClick = {
+                                selectedCategory = 0
+                                showDetailOnCompact = true
+                            },
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixSwitchPreference(
+                            title = "深色模式",
+                            summary = "纯黑 OLED 页面底色",
+                            checked = darkTheme,
+                            onCheckedChange = onDarkThemeChange,
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixSwitchPreference(
+                            title = "点触光感",
+                            summary = "按压控件时扩散瞬时光波",
+                            checked = touchLightEnabled,
+                            onCheckedChange = onTouchLightChange,
+                        )
+                    }
+
+                    OrigixPreferenceCategory(title = "规范与折叠屏") {
+                        OrigixNavigationPreference(
+                            title = "原子动效 7.0",
+                            value = "1500 / 0.50",
+                            onClick = {
+                                selectedCategory = 1
+                                showDetailOnCompact = true
+                            },
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixNavigationPreference(
+                            title = "设备与窗口断点",
+                            value = "${windowInfo.widthDp.value.roundToInt()}dp",
+                            onClick = {
+                                selectedCategory = 2
+                                showDetailOnCompact = true
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        },
+        detailPane = {
+            val colors = OrigixTheme.colors
+            val detailTitle = when (selectedCategory) {
+                0 -> "界面质感"
+                1 -> "原子动效 7.0"
+                else -> "设备与窗口断点"
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                OrigixTopAppBar(
+                    title = detailTitle,
+                    navigationIcon = if (!windowInfo.useTwoPaneLayout) {
+                        {
+                            OrigixIconButton(onClick = { showDetailOnCompact = false }) {
+                                androidx.compose.foundation.Image(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    colorFilter = ColorFilter.tint(colors.textPrimary),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    when (selectedCategory) {
+                        0 -> {
+                            OrigixPreferenceCategory(
+                                title = "质感档位",
+                                footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
+                            ) {
+                                OrigixTexturedTier.entries.forEachIndexed { idx, tier ->
+                                    OrigixRadioPreference(
+                                        title = tier.displayName,
+                                        selected = texturedTier == tier,
+                                        onClick = { onTexturedTierChange(tier) },
+                                    )
+                                    if (idx < OrigixTexturedTier.entries.lastIndex) {
+                                        OrigixPreferenceDivider()
+                                    }
+                                }
+                            }
+                        }
+                        1 -> {
+                            OrigixPreferenceCategory(title = "物理参数") {
+                                OrigixTextPreference(title = "默认刚度", value = "1500.0")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "默认阻尼比", value = "0.50")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "贝塞尔曲线", value = "(0.26, 1.02, 0.35, 0.97)")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "G2 切入角 / 圆弧角", value = "25° / 40°")
+                            }
+                        }
+                        else -> {
+                            OrigixPreferenceCategory(title = "当前运行态") {
+                                OrigixTextPreference(title = "可用宽度", value = "${windowInfo.widthDp.value.roundToInt()} dp")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "当前形态", value = if (windowInfo.isFoldInner) "展开大屏 (4:6 双栏)" else "单手窄屏 (单栏)")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "Android API", value = "API ${Build.VERSION.SDK_INT}")
+                                OrigixPreferenceDivider()
+                                OrigixTextPreference(title = "AGSL 实时着色", value = if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}

@@ -1,0 +1,146 @@
+package com.origix.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import com.origix.core.motion.OrigixMotion
+import com.origix.core.theme.OrigixSpacing
+import com.origix.core.theme.OrigixTheme
+import kotlin.math.roundToInt
+
+/**
+ * OriginOS 7 滑块（对应 `VGearSeekbar`），支持连续调节与可选档位吸附刻度。
+ */
+@Composable
+fun OrigixSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    enabled: Boolean = true,
+) {
+    val colors = OrigixTheme.colors
+    var dragging by remember { mutableStateOf(false) }
+    val thumbSize by animateDpAsState(
+        targetValue = if (dragging) 25.dp else OrigixSpacing.SliderThumbSize,
+        animationSpec = OrigixMotion.snappySpring(),
+        label = "slider_thumb_size",
+    )
+
+    fun mapOffsetToValue(x: Float, width: Float, thumbPx: Float): Float {
+        val usable = (width - thumbPx).coerceAtLeast(1f)
+        val fraction = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+        val snapped = if (steps > 0) {
+            val segments = steps + 1
+            (fraction * segments).roundToInt().toFloat() / segments
+        } else {
+            fraction
+        }
+        return valueRange.start + (valueRange.endInclusive - valueRange.start) * snapped
+    }
+
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+
+    Canvas(
+        modifier = modifier
+            .alpha(if (enabled) 1f else 0.42f)
+            .fillMaxWidth()
+            .height(32.dp)
+            .pointerInput(enabled, valueRange, steps) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset ->
+                    onValueChange(mapOffsetToValue(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                }
+            }
+            .pointerInput(enabled, valueRange, steps) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        dragging = true
+                        onValueChange(mapOffsetToValue(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                    },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        onValueChange(mapOffsetToValue(change.position.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                    },
+                )
+            },
+    ) {
+        val trackH = OrigixSpacing.SliderTrackHeight.toPx()
+        val thumbPx = thumbSize.toPx()
+        val pad = thumbPx / 2f
+        val trackWidth = (size.width - thumbPx).coerceAtLeast(1f)
+        val centerY = size.height / 2f
+        val trackTop = centerY - trackH / 2f
+
+        // 背景轨道
+        drawRoundRect(
+            color = colors.sliderTrack,
+            topLeft = Offset(pad, trackTop),
+            size = Size(trackWidth, trackH),
+            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+        )
+
+        // 激活轨道
+        val activeW = trackWidth * fraction
+        drawRoundRect(
+            color = colors.sliderActive,
+            topLeft = Offset(pad, trackTop),
+            size = Size(activeW.coerceAtLeast(0f), trackH),
+            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
+        )
+
+        // 档位刻度点（steps > 0）
+        if (steps > 0) {
+            val segments = steps + 1
+            for (i in 0..segments) {
+                val dotX = pad + trackWidth * (i.toFloat() / segments)
+                drawCircle(
+                    color = if (i.toFloat() / segments <= fraction) Color.White.copy(alpha = 0.7f) else colors.textTertiary,
+                    radius = 2.dp.toPx(),
+                    center = Offset(dotX, centerY),
+                )
+            }
+        }
+
+        // 拇指（带边框环与阴影层次）
+        val thumbCenter = Offset(pad + activeW, centerY)
+        drawCircle(
+            color = Color.Black.copy(alpha = 0.10f),
+            radius = thumbPx / 2f + 1.dp.toPx(),
+            center = thumbCenter + Offset(0f, 1.dp.toPx()),
+        )
+        drawCircle(
+            color = colors.sliderThumb,
+            radius = thumbPx / 2f,
+            center = thumbCenter,
+        )
+        drawCircle(
+            color = colors.sliderActive.copy(alpha = 0.85f),
+            radius = thumbPx / 2f - 1.dp.toPx(),
+            center = thumbCenter,
+            style = Stroke(width = 2.dp.toPx()),
+        )
+    }
+}

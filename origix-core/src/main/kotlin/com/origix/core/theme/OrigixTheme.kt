@@ -1,0 +1,62 @@
+package com.origix.core.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.origix.core.adaptive.OrigixWindowInfo
+import com.origix.core.adaptive.classifyOrigixWindow
+import com.origix.core.adaptive.rememberOrigixWindowInfo
+import androidx.compose.ui.unit.dp
+
+val LocalOrigixColors = staticCompositionLocalOf { lightOrigixColorScheme() }
+val LocalOrigixTypography = staticCompositionLocalOf { OrigixTypography() }
+val LocalOrigixTexturedTier = staticCompositionLocalOf { OrigixTexturedTier.NATURAL }
+val LocalOrigixTouchLightEnabled = staticCompositionLocalOf { true }
+val LocalOrigixIsDark = staticCompositionLocalOf { false }
+val LocalOrigixWindowInfo = staticCompositionLocalOf { classifyOrigixWindow(392.dp, 844.dp) }
+
+/**
+ * Origix 主题入口，统一提供双态色板、字阶、三档界面质感、点触光感开关与折叠屏窗口断点。
+ */
+@Composable
+fun OrigixTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    texturedTier: OrigixTexturedTier = OrigixTexturedTier.NATURAL,
+    touchLightEnabled: Boolean = true,
+    colorScheme: OrigixColorScheme = if (darkTheme) darkOrigixColorScheme() else lightOrigixColorScheme(),
+    typography: OrigixTypography = OrigixTypography(),
+    windowInfo: OrigixWindowInfo = rememberOrigixWindowInfo(),
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalOrigixColors provides colorScheme,
+        LocalOrigixTypography provides typography,
+        LocalOrigixTexturedTier provides texturedTier,
+        LocalOrigixTouchLightEnabled provides touchLightEnabled,
+        LocalOrigixIsDark provides darkTheme,
+        LocalOrigixWindowInfo provides windowInfo,
+        content = content,
+    )
+}
+
+object OrigixTheme {
+    val colors: OrigixColorScheme
+        @Composable @ReadOnlyComposable get() = LocalOrigixColors.current
+
+    val typography: OrigixTypography
+        @Composable @ReadOnlyComposable get() = LocalOrigixTypography.current
+
+    val texturedTier: OrigixTexturedTier
+        @Composable @ReadOnlyComposable get() = LocalOrigixTexturedTier.current
+
+    val touchLightEnabled: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrigixTouchLightEnabled.current
+
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrigixIsDark.current
+
+    val windowInfo: OrigixWindowInfo
+        @Composable @ReadOnlyComposable get() = LocalOrigixWindowInfo.current
+}
