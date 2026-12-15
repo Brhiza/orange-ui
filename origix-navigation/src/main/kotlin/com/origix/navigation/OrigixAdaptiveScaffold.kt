@@ -1,7 +1,9 @@
 package com.origix.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -19,7 +22,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,17 +43,16 @@ import com.origix.ui.rememberOrigixSnackbarHostState
 
 /** 导航容器布局模式。 */
 enum class OrigixNavLayoutMode {
-    /** 自动：手机与折叠屏展开内屏（`< 840dp`）采用底部居中悬浮胶囊，超宽横屏平板（`>= 840dp`）切至中下拇指区侧栏。 */
+    /** 自动：外屏 `< 600dp` 用底栏（支持右下角热区钮），展开内屏 `>= 600dp` 用 iPhone Duo 右侧偏下竖向胶囊 + 右下角热区集群。 */
     Auto,
     FloatingBottomBar,
     FloatingSideRail,
 }
 
 /**
- * OriginOS 7 折叠屏自适应脚手架：
- * - 组合树层面隔离背景源 [OrigixGlassSourceBox] 与同级浮层（底栏、侧栏、提示条、同窗弹窗）；
- * - 手机外屏与 Fold6 展开内屏（`< 840dp`）均采用拇指友好的底部居中悬浮液态玻璃胶囊（内屏收敛为精致 `340dp` 胶囊并释放全宽给双栏内容）；
- * - 超宽平板（`>= 840dp`）或指定 `FloatingSideRail` 时，将紧凑悬浮玻璃侧栏停靠在垂直偏下拇指舒适区（不再高挂左上角）。
+ * OriginOS 7 折叠屏自适应脚手架（深度对标 iPhone Duo / iOS 27 Liquid Glass）：
+ * - 展开态（`>= 600dp`）：默认在**右侧偏下拇指区**停靠紧凑竖向液态玻璃胶囊 + 正下方 **右下角热区钮**，彻底解放垂直与左侧视野；支持切换左手左侧或底部居中；
+ * - 紧凑态（`< 600dp`）：底部悬浮液态玻璃胶囊 + 右下角独立圆形热区钮，保持内外屏右下角热区肌肉记忆一致。
  */
 @Composable
 fun OrigixAdaptiveScaffold(
@@ -60,7 +61,11 @@ fun OrigixAdaptiveScaffold(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     navLayoutMode: OrigixNavLayoutMode = OrigixNavLayoutMode.Auto,
-    railSide: OrigixRailSide = OrigixRailSide.Start,
+    railSide: OrigixRailSide = OrigixRailSide.End,
+    compactRail: Boolean = false,
+    railMinimized: Boolean = false,
+    onRailExpandRequest: (() -> Unit)? = null,
+    hotCornerAction: (@Composable () -> Unit)? = null,
     backdropState: OrigixGlassBackdropState = rememberOrigixGlassBackdrop(),
     overlayHostState: OrigixOverlayHostState = rememberOrigixOverlayHostState(),
     snackbarHostState: OrigixSnackbarHostState = rememberOrigixSnackbarHostState(),
@@ -87,8 +92,14 @@ fun OrigixAdaptiveScaffold(
                 .background(colors.pageBackground),
         ) {
             if (useRail) {
-                val railStartPad = if (railSide == OrigixRailSide.Start) 96.dp else 0.dp
-                val railEndPad = if (railSide == OrigixRailSide.End) 96.dp else 0.dp
+                val railReserve = when {
+                    railMinimized -> 0.dp
+                    compactRail -> 74.dp
+                    else -> 92.dp
+                }
+                val railStartPad = if (railSide == OrigixRailSide.Start) railReserve else 0.dp
+                val railEndPad = if (railSide == OrigixRailSide.End) railReserve else 0.dp
+
                 OrigixGlassSourceBox(
                     state = backdropState,
                     modifier = Modifier
@@ -99,20 +110,8 @@ fun OrigixAdaptiveScaffold(
                         content(PaddingValues(start = railStartPad, end = railEndPad, bottom = navBarBottom))
                     }
                 }
+
                 CompositionLocalProvider(LocalOrigixGlassBackdrop provides backdropState) {
-                    OrigixNavigationRail(
-                        items = navItems,
-                        selectedIndex = selectedIndex,
-                        onSelect = onSelect,
-                        backdropState = backdropState,
-                        side = railSide,
-                        modifier = Modifier.align(
-                            BiasAlignment(
-                                horizontalBias = if (railSide == OrigixRailSide.Start) -1f else 1f,
-                                verticalBias = 0.35f,
-                            ),
-                        ),
-                    )
                     if (navBarBottom > 0.dp) {
                         Box(
                             modifier = Modifier
@@ -129,6 +128,35 @@ fun OrigixAdaptiveScaffold(
                                 ),
                         )
                     }
+
+                    Column(
+                        modifier = Modifier
+                            .align(if (railSide == OrigixRailSide.End) Alignment.BottomEnd else Alignment.BottomStart)
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(
+                                start = if (railSide == OrigixRailSide.Start) 12.dp else 0.dp,
+                                end = if (railSide == OrigixRailSide.End) 12.dp else 0.dp,
+                                bottom = 14.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OrigixNavigationRail(
+                            items = navItems,
+                            selectedIndex = selectedIndex,
+                            onSelect = onSelect,
+                            backdropState = backdropState,
+                            side = railSide,
+                            compactIconOnly = compactRail,
+                            minimized = railMinimized,
+                            onExpandRequest = onRailExpandRequest,
+                        )
+                        if (hotCornerAction != null) {
+                            hotCornerAction()
+                        }
+                    }
+
                     OrigixSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier
@@ -172,6 +200,7 @@ fun OrigixAdaptiveScaffold(
                             selectedIndex = selectedIndex,
                             onSelect = onSelect,
                             backdropState = backdropState,
+                            trailingAction = hotCornerAction,
                         )
                     }
                     OrigixSnackbarHost(

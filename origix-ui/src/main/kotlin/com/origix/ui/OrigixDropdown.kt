@@ -126,6 +126,7 @@ fun OrigixDropdown(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = OrigixTheme.typography.button.merge(TextStyle(color = colors.textPrimary)),
+                modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(8.dp))
             OrigixUpDownChevron(color = colors.textSecondary)

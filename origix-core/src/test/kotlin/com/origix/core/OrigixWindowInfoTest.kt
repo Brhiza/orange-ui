@@ -27,7 +27,7 @@ class OrigixWindowInfoTest {
         val info = classifyOrigixWindow(widthDp = 640.dp, heightDp = 720.dp)
         assertEquals(OrigixWidthClass.MEDIUM, info.widthClass)
         assertTrue(info.isFoldInner)
-        assertFalse(info.useNavigationRail)
+        assertTrue(info.useNavigationRail)
         assertTrue(info.useTwoPaneLayout)
         assertEquals(0.4f, info.twoPaneLeftWeight, 0.001f)
         assertEquals(0.6f, info.twoPaneRightWeight, 0.001f)

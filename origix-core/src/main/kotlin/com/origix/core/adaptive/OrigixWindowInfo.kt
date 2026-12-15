@@ -59,7 +59,7 @@ data class OrigixWindowInfo(
     val posture: OrigixFoldPosture = OrigixFoldPosture.FLAT,
     val hinge: OrigixHingeInfo = OrigixHingeInfo(),
 ) {
-    val useNavigationRail: Boolean get() = widthClass == OrigixWidthClass.EXPANDED
+    val useNavigationRail: Boolean get() = widthClass != OrigixWidthClass.COMPACT
     val useTwoPaneLayout: Boolean
         get() = widthClass != OrigixWidthClass.COMPACT ||
             posture != OrigixFoldPosture.FLAT ||

@@ -52,10 +52,15 @@ fun SettingsDemoScreen(
     onTouchLightChange: (Boolean) -> Unit,
     hapticsEnabled: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    navModeIndex: Int = 0,
+    onNavModeChange: (Int) -> Unit = {},
+    compactRail: Boolean = false,
+    onCompactRailChange: (Boolean) -> Unit = {},
 ) {
     val windowInfo = OrigixTheme.windowInfo
     val layoutDir = LocalLayoutDirection.current
     val tiers = OrigixTexturedTier.entries
+    val navModes = listOf("右侧热区", "左侧左手", "底部居中")
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
 
@@ -105,6 +110,23 @@ fun SettingsDemoScreen(
                             summary = "开关、滚轮与滑块刻度震动",
                             checked = hapticsEnabled,
                             onCheckedChange = onHapticsChange,
+                        )
+                    }
+
+                    OrigixPreferenceCategory(title = "大屏导航与握持") {
+                        OrigixDropdownPreference(
+                            title = "导航位置",
+                            summary = "切换侧栏与热区停靠",
+                            options = navModes,
+                            selectedIndex = navModeIndex,
+                            onSelectedIndexChange = onNavModeChange,
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixSwitchPreference(
+                            title = "纯图标精简侧栏",
+                            summary = "隐藏侧栏文字标签，收窄至 58dp",
+                            checked = compactRail,
+                            onCheckedChange = onCompactRailChange,
                         )
                     }
 

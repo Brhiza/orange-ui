@@ -9,8 +9,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.dp
 import com.origix.catalog.ui.ComponentsScreen
@@ -32,7 +37,10 @@ import com.origix.core.theme.OrigixTheme
 import com.origix.core.theme.readSystemTexturedTier
 import com.origix.core.theme.readSystemTouchLightEnabled
 import com.origix.navigation.OrigixAdaptiveScaffold
+import com.origix.navigation.OrigixHotCornerButton
 import com.origix.navigation.OrigixNavItem
+import com.origix.navigation.OrigixNavLayoutMode
+import com.origix.navigation.OrigixRailSide
 import com.origix.ui.rememberOrigixSnackbarHostState
 
 class MainActivity : ComponentActivity() {
@@ -97,8 +105,16 @@ private fun OrigixCatalogRoot(
     onHapticsChange: (Boolean) -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var navModeIndex by rememberSaveable { mutableIntStateOf(0) }
+    var compactRail by rememberSaveable { mutableStateOf(false) }
     val colors = OrigixTheme.colors
     val snackbarHostState = rememberOrigixSnackbarHostState()
+
+    val navLayoutMode = when (navModeIndex) {
+        2 -> OrigixNavLayoutMode.FloatingBottomBar
+        else -> OrigixNavLayoutMode.Auto
+    }
+    val railSide = if (navModeIndex == 1) OrigixRailSide.Start else OrigixRailSide.End
 
     val navItems = remember(colors) {
         listOf(
@@ -145,7 +161,53 @@ private fun OrigixCatalogRoot(
         navItems = navItems,
         selectedIndex = selectedTab,
         onSelect = { selectedTab = it },
+        navLayoutMode = navLayoutMode,
+        railSide = railSide,
+        compactRail = compactRail,
         snackbarHostState = snackbarHostState,
+        hotCornerAction = {
+            when (selectedTab) {
+                0 -> OrigixHotCornerButton(
+                    onClick = { onDarkThemeChange(!darkTheme) },
+                    contentDescription = "切换深浅主题",
+                ) {
+                    Image(
+                        imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.textPrimary),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                1 -> OrigixHotCornerButton(
+                    onClick = {
+                        snackbarHostState.show(
+                            message = "已触发右下角快捷操作",
+                            accentColor = colors.primary,
+                        )
+                    },
+                    emphasized = true,
+                    contentDescription = "快捷操作",
+                ) {
+                    Image(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(Color.White),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                else -> OrigixHotCornerButton(
+                    onClick = { navModeIndex = if (navModeIndex == 0) 1 else 0 },
+                    contentDescription = "切换左右手侧栏",
+                ) {
+                    Image(
+                        imageVector = Icons.Rounded.SwapHoriz,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.primary),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        },
     ) { contentPadding ->
         when (selectedTab) {
             0 -> GlassLabScreen(
@@ -171,6 +233,10 @@ private fun OrigixCatalogRoot(
                 onTouchLightChange = onTouchLightChange,
                 hapticsEnabled = hapticsEnabled,
                 onHapticsChange = onHapticsChange,
+                navModeIndex = navModeIndex,
+                onNavModeChange = { navModeIndex = it },
+                compactRail = compactRail,
+                onCompactRailChange = { compactRail = it },
             )
         }
     }

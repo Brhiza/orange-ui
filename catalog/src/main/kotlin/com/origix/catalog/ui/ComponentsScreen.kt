@@ -1,6 +1,5 @@
 package com.origix.catalog.ui
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +41,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.origix.core.motion.OrigixMotion
 import com.origix.core.motion.origixOverScroll
 import com.origix.core.motion.rememberOrigixTopAppBarScrollBehavior
 import com.origix.core.theme.OrigixSpacing
@@ -53,7 +50,6 @@ import com.origix.glass.rememberOrigixGlassBackdrop
 import com.origix.ui.OrigixBottomSheet
 import com.origix.ui.OrigixButton
 import com.origix.ui.OrigixDialog
-import com.origix.ui.OrigixFloatingActionButton
 import com.origix.ui.OrigixIconButton
 import com.origix.ui.OrigixMenuItem
 import com.origix.ui.OrigixPopupMenu
@@ -293,27 +289,6 @@ fun ComponentsScreen(
                 }
             },
         )
-
-        if (tabIndex == 2) {
-            val fabDodge by animateDpAsState(
-                targetValue = if (snackbarHostState.currentData != null) 70.dp else 0.dp,
-                animationSpec = OrigixMotion.snappySpring(),
-                label = "components_fab_dodge",
-            )
-            OrigixFloatingActionButton(
-                onClick = { showSheet = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = bottomPad + 20.dp + fabDodge),
-            ) {
-                Image(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "新建操作",
-                    colorFilter = ColorFilter.tint(Color.White),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
 
         OrigixToast(
             visible = showToast,

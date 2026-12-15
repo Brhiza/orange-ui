@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ private fun OrigixPreferenceRowBase(
             leading()
             Spacer(Modifier.width(12.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).widthIn(min = 104.dp)) {
             BasicText(
                 text = title,
                 maxLines = 1,
@@ -297,6 +298,7 @@ fun OrigixDropdownPreference(
                 selectedIndex = selectedIndex,
                 onSelectedIndexChange = onSelectedIndexChange,
                 enabled = enabled,
+                modifier = Modifier.widthIn(max = 132.dp),
             )
         },
     )

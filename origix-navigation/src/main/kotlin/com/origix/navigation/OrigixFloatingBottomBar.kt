@@ -50,6 +50,7 @@ import com.origix.ui.OrigixBadge
 
 /**
  * OriginOS 7 悬浮液态胶囊底栏（锁定高度 `54.dp`、圆角 `27.dp`、`L1` 实时液态玻璃、选中胶囊弹性滑移）。
+ * 传入 [trailingAction] 时，自动布局为「主导航胶囊 + 右下角分离圆形热区按钮」（对标 iOS 26/27 Liquid Glass）。
  */
 @Composable
 fun OrigixFloatingBottomBar(
@@ -58,6 +59,7 @@ fun OrigixFloatingBottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     backdropState: OrigixGlassBackdropState? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     val colors = OrigixTheme.colors
@@ -65,98 +67,116 @@ fun OrigixFloatingBottomBar(
     val haptics = rememberOrigixHaptics()
     val pillShape = remember { G2RoundedCornerShape(OrigixSpacing.FloatingBarRadius) }
     val innerCapsuleShape = remember { G2RoundedCornerShape(23.dp) }
-    val barMaxWidth = if (windowInfo.isFoldInner) 340.dp else 420.dp
+    val hasTrailing = trailingAction != null
+    val barMaxWidth = when {
+        hasTrailing && windowInfo.isFoldInner -> 410.dp
+        hasTrailing -> 440.dp
+        windowInfo.isFoldInner -> 340.dp
+        else -> 420.dp
+    }
     val verticalPad = if (windowInfo.isFoldInner) 12.dp else 10.dp
+    val horizontalPad = if (hasTrailing) 16.dp else 20.dp
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = verticalPad),
+            .padding(horizontal = horizontalPad, vertical = verticalPad),
         contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
                 .widthIn(max = barMaxWidth)
-                .fillMaxWidth()
-                .height(OrigixSpacing.FloatingBarHeight)
-                .origixGlass(
-                    level = OrigixGlassLevel.L1,
-                    shape = pillShape,
-                    cornerRadius = OrigixSpacing.FloatingBarRadius,
-                    backdropState = backdropState,
-                )
-                .origixTouchLight(scene = OrigixTouchLightScene.BOTTOM_NAV, shape = pillShape)
-                .padding(4.dp),
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val itemWidth = maxWidth / items.size
-            val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
-            val offsetX by animateDpAsState(
-                targetValue = itemWidth * clampedIdx,
-                animationSpec = OrigixMotion.defaultSpring(),
-                label = "bottom_bar_pill_x",
-            )
-
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .offset(x = offsetX)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .clip(innerCapsuleShape)
-                    .background(colors.navSelectionPill),
-            )
+                    .weight(1f)
+                    .height(OrigixSpacing.FloatingBarHeight)
+                    .origixGlass(
+                        level = OrigixGlassLevel.L1,
+                        shape = pillShape,
+                        cornerRadius = OrigixSpacing.FloatingBarRadius,
+                        backdropState = backdropState,
+                    )
+                    .origixTouchLight(scene = OrigixTouchLightScene.BOTTOM_NAV, shape = pillShape)
+                    .padding(4.dp),
+            ) {
+                val itemWidth = maxWidth / items.size
+                val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
+                val offsetX by animateDpAsState(
+                    targetValue = itemWidth * clampedIdx,
+                    animationSpec = OrigixMotion.defaultSpring(),
+                    label = "bottom_bar_pill_x",
+                )
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                items.forEachIndexed { index, item ->
-                    val selected = index == clampedIdx
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(innerCapsuleShape)
-                            .semantics {
-                                role = Role.Tab
-                                this.selected = selected
-                            }
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    if (!selected) haptics.perform(OrigixHapticType.SegmentTick)
-                                    onSelect(index)
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Box {
-                                item.icon(selected)
-                                if (item.badgeCount > 0) {
-                                    OrigixBadge(
-                                        count = item.badgeCount,
-                                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-3).dp),
-                                    )
+                Box(
+                    modifier = Modifier
+                        .offset(x = offsetX)
+                        .width(itemWidth)
+                        .fillMaxHeight()
+                        .clip(innerCapsuleShape)
+                        .background(colors.navSelectionPill),
+                )
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    items.forEachIndexed { index, item ->
+                        val isSelected = index == clampedIdx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(innerCapsuleShape)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
                                 }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            BasicText(
-                                text = item.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = OrigixTheme.typography.caption.merge(
-                                    TextStyle(
-                                        fontSize = 10.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (selected) colors.primary else colors.navNormalText,
-                                    ),
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        if (!isSelected) haptics.perform(OrigixHapticType.SegmentTick)
+                                        onSelect(index)
+                                    },
                                 ),
-                            )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Box {
+                                    item.icon(isSelected)
+                                    if (item.badgeCount > 0) {
+                                        OrigixBadge(
+                                            count = item.badgeCount,
+                                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-3).dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                BasicText(
+                                    text = item.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = OrigixTheme.typography.caption.merge(
+                                        TextStyle(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isSelected) colors.primary else colors.navNormalText,
+                                        ),
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
+            }
+
+            if (trailingAction != null) {
+                trailingAction()
             }
         }
     }

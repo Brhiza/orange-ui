@@ -10,7 +10,7 @@
 | `origix-glass` | 基于 `Modifier.Node` 的实时液态玻璃与点触光感（API 33+ 缓存式 AGSL 折射 + 模糊 + 三层融合 + 双光内描边 + `OrigixGlassSourceBox` 组合树防递归隔离，`< API 33` 与独立窗口优雅降级）、渐进式顶栏玻璃 |
 | `origix-ui` | 生产级全套控件、无障碍语义与同窗玻璃浮层宿主：`OrigixScaffold`、`OrigixOverlayHost`、`OrigixTopAppBar`、卡片（含可折叠 `OrigixExpandableCard`）、按钮与标签胶囊（`OrigixChip`/`OrigixFilterChip`）、完整表单输入框（焦点描边/校验/密码/计数）、搜索框、悬浮工具栏、开关、单/区间滑块、复选/单选、分段页签、自适应防溢出同窗菜单/下拉选择（`OrigixPopupMenu`/`OrigixDropdown`）、滚轮时间与日期选择（`OrigixTimePicker`/`OrigixDatePicker`）、调色板、进度条、下拉刷新、侧滑操作行、骨架屏、提示条/Toast、横幅与空态 |
 | `origix-preference` | 分组设置容器与设置项（文本、跳转、开关、复选、单选、滑块、下拉），默认 `14dp` 外边距与 `0.33dp` 细分割线 |
-| `origix-navigation` | 悬浮液态胶囊底栏（手机与 Fold6 展开内屏 `< 840dp` 底部居中紧凑胶囊，双手拇指随手可点并释放全宽）、超宽横屏（`>= 840dp`）中下拇指区悬浮玻璃侧栏、铰链/悬停感知双栏分屏骨架（`OrigixTwoPaneLayout`）、原生预测性返回与视差页面转场导航栈（`OrigixNavHost`） |
+| `origix-navigation` | 深度对标 iPhone Duo（iOS 27 Liquid Glass）：外屏底部玻璃胶囊 + 右下角独立热区钮 `OrigixHotCornerButton`；Fold6 展开内屏（`>= 600dp`）自动切至**右侧中下拇指区竖向玻璃胶囊 + 右下角热区**（支持纯图标精简、左撇子镜像与底部居中）、铰链/悬停感知双栏分屏骨架（`OrigixTwoPaneLayout`）、原生预测性返回导航栈（`OrigixNavHost`） |
 | `catalog` | 独立演示 App 与 Compose UI 自动化测试集 |
 
 ## 依赖引入

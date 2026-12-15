@@ -79,7 +79,6 @@ fun GlassLabScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = startPad, end = endPad)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
     ) {
         OrigixGlassSourceBox(
@@ -94,7 +93,7 @@ fun GlassLabScreen(
                 .fillMaxSize()
                 .origixOverScroll()
                 .verticalScroll(scrollState)
-                .padding(horizontal = OrigixSpacing.CardHorizontalMargin)
+                .padding(start = startPad + OrigixSpacing.CardHorizontalMargin, end = endPad + OrigixSpacing.CardHorizontalMargin)
                 .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -200,6 +199,7 @@ fun GlassLabScreen(
             backdropState = localBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .padding(start = startPad, end = endPad)
                 .onSizeChanged { topBarHeightPx = it.height },
         )
     }
