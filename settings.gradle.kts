@@ -19,10 +19,10 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "origix"
-include(":origix-core")
-include(":origix-glass")
-include(":origix-ui")
-include(":origix-preference")
-include(":origix-navigation")
+rootProject.name = "orange-ui"
+include(":orange-core")
+include(":orange-glass")
+include(":orange-ui")
+include(":orange-preference")
+include(":orange-navigation")
 include(":catalog")

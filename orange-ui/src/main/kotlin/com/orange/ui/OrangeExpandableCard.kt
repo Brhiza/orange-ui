@@ -1,0 +1,140 @@
+package com.orange.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import com.orange.core.haptics.OrangeHapticType
+import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.OrangeMotion
+import com.orange.core.theme.OrangeSpacing
+import com.orange.core.theme.OrangeTheme
+
+/**
+ * OriginOS 7 可折叠分组卡片（支持平滑高度展开与箭头旋转动效）。
+ */
+@Composable
+fun OrangeExpandableCard(
+    title: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = OrangeMotion.snappySpring(),
+        label = "expand_arrow_rotation",
+    )
+
+    OrangeCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        haptics.perform(OrangeHapticType.Click)
+                        onExpandedChange(!expanded)
+                    },
+                )
+                .padding(
+                    horizontal = OrangeSpacing.CardPaddingHorizontal,
+                    vertical = OrangeSpacing.CardPaddingVertical,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = title,
+                    style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    BasicText(
+                        text = subtitle,
+                        style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Canvas(
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer { rotationZ = rotation },
+            ) {
+                val p = Path().apply {
+                    moveTo(size.width * 0.22f, size.height * 0.36f)
+                    lineTo(size.width * 0.50f, size.height * 0.66f)
+                    lineTo(size.width * 0.78f, size.height * 0.36f)
+                }
+                drawPath(
+                    path = p,
+                    color = colors.textSecondary,
+                    style = Stroke(
+                        width = 1.8.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(OrangeMotion.snappySpring()) + fadeIn(),
+            exit = shrinkVertically(OrangeMotion.snappySpring()) + fadeOut(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OrangeDivider(startIndent = 14.dp, endIndent = 14.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = OrangeSpacing.CardPaddingHorizontal,
+                            vertical = OrangeSpacing.CardPaddingVertical,
+                        ),
+                    content = content,
+                )
+            }
+        }
+    }
+}

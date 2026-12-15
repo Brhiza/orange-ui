@@ -1,0 +1,296 @@
+package com.orange.navigation
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orange.core.haptics.OrangeHapticType
+import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.OrangeMotion
+import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
+import com.orange.core.theme.OrangeTheme
+import com.orange.glass.OrangeGlassBackdropState
+import com.orange.glass.OrangeGlassLevel
+import com.orange.glass.OrangeTouchLightScene
+import com.orange.glass.orangeGlass
+import com.orange.glass.orangeTouchLight
+import com.orange.ui.OrangeBadge
+import kotlin.math.roundToInt
+
+/**
+ * OriginOS 7 悬浮液态胶囊底栏（锁定高度 `54.dp`、圆角 `27.dp`、`L1` 实时液态玻璃）。
+ * - 支持按住水平拖拽扫选页签与液态透镜形变跟手滑移；
+ * - 支持 [minimized] 自动收纳为单枚圆形入口并与 [trailingAction] 热区钮并列停靠。
+ */
+@Composable
+fun OrangeFloatingBottomBar(
+    items: List<OrangeNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    backdropState: OrangeGlassBackdropState? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
+    minimized: Boolean = false,
+    onExpandRequest: (() -> Unit)? = null,
+    interactiveSpecular: Boolean = true,
+) {
+    if (items.isEmpty()) return
+    val colors = OrangeTheme.colors
+    val windowInfo = OrangeTheme.windowInfo
+    val haptics = rememberOrangeHaptics()
+    val density = LocalDensity.current
+    val pillShape = remember { G2RoundedCornerShape(OrangeSpacing.FloatingBarRadius) }
+    val innerCapsuleShape = remember { G2RoundedCornerShape(23.dp) }
+    val hasTrailing = trailingAction != null
+    val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestIdx by rememberUpdatedState(clampedIdx)
+    val barMaxWidth = when {
+        hasTrailing && windowInfo.isFoldInner -> 410.dp
+        hasTrailing -> 440.dp
+        windowInfo.isFoldInner -> 340.dp
+        else -> 420.dp
+    }
+    val verticalPad = if (windowInfo.isFoldInner) 12.dp else 10.dp
+    val horizontalPad = if (hasTrailing) 16.dp else 20.dp
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = horizontalPad, vertical = verticalPad),
+        contentAlignment = if (minimized) Alignment.CenterEnd else Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = barMaxWidth)
+                .then(if (minimized) Modifier else Modifier.fillMaxWidth()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedContent(
+                targetState = minimized,
+                modifier = if (minimized) Modifier else Modifier.weight(1f),
+                transitionSpec = {
+                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = OrangeMotion.snappySpring())) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.88f, animationSpec = tween(110))) using
+                        SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.CenterStart,
+                label = "duo_bottom_bar_morph",
+            ) { isMinimized ->
+                if (isMinimized) {
+                    val activeItem = items[clampedIdx]
+                    val miniShape = remember { G2RoundedCornerShape(27.dp) }
+                    Box(
+                        modifier = Modifier
+                            .size(OrangeSpacing.FloatingBarHeight)
+                            .orangeGlass(
+                                level = OrangeGlassLevel.L1,
+                                shape = miniShape,
+                                cornerRadius = OrangeSpacing.FloatingBarRadius,
+                                backdropState = backdropState,
+                                interactiveSpecular = interactiveSpecular,
+                            )
+                            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = miniShape)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "展开底部导航（当前：${activeItem.label}）"
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    haptics.perform(OrangeHapticType.Click)
+                                    onExpandRequest?.invoke()
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        activeItem.icon(true)
+                    }
+                } else {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(OrangeSpacing.FloatingBarHeight)
+                            .orangeGlass(
+                                level = OrangeGlassLevel.L1,
+                                shape = pillShape,
+                                cornerRadius = OrangeSpacing.FloatingBarRadius,
+                                backdropState = backdropState,
+                                interactiveSpecular = interactiveSpecular,
+                            )
+                            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = pillShape)
+                            .padding(4.dp),
+                    ) {
+                        val itemWidth = maxWidth / items.size
+                        val itemWidthPx = with(density) { itemWidth.toPx() }
+                        val targetOffsetPx = itemWidthPx * clampedIdx
+                        var isDragging by remember { mutableStateOf(false) }
+                        var dragOffsetPx by remember { mutableFloatStateOf(targetOffsetPx) }
+                        var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
+
+                        val animOffsetPx by animateFloatAsState(
+                            targetValue = if (isDragging) dragOffsetPx else targetOffsetPx,
+                            animationSpec = OrangeMotion.defaultSpring(),
+                            label = "bottom_bar_pill_x_px",
+                        )
+                        val currentOffsetPx = if (isDragging) dragOffsetPx else animOffsetPx
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(items.size, itemWidthPx) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { startOffset ->
+                                            isDragging = true
+                                            val idx = resolveScrubTargetIndex(startOffset.x, itemWidthPx, 0f, items.size)
+                                            lastHoveredIdx = latestIdx
+                                            dragOffsetPx = clampScrubOffset(startOffset.x, itemWidthPx, 0f, items.size)
+                                            if (idx != lastHoveredIdx) {
+                                                lastHoveredIdx = idx
+                                                haptics.perform(OrangeHapticType.SegmentTick)
+                                                latestOnSelect(idx)
+                                            }
+                                        },
+                                        onDragEnd = { isDragging = false },
+                                        onDragCancel = { isDragging = false },
+                                        onHorizontalDrag = { change, _ ->
+                                            val posX = change.position.x
+                                            dragOffsetPx = clampScrubOffset(posX, itemWidthPx, 0f, items.size)
+                                            val hovered = resolveScrubTargetIndex(posX, itemWidthPx, 0f, items.size)
+                                            if (hovered != lastHoveredIdx) {
+                                                lastHoveredIdx = hovered
+                                                haptics.perform(OrangeHapticType.SegmentTick)
+                                                latestOnSelect(hovered)
+                                            }
+                                        },
+                                    )
+                                },
+                        ) {
+                            OrangeLiquidSelectionPill(
+                                modifier = Modifier
+                                    .offset { IntOffset(currentOffsetPx.roundToInt(), 0) }
+                                    .width(itemWidth)
+                                    .fillMaxHeight(),
+                                shape = innerCapsuleShape,
+                                isDragging = isDragging,
+                                stretchHorizontal = true,
+                            )
+
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                items.forEachIndexed { index, item ->
+                                    val isSelected = index == clampedIdx
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(innerCapsuleShape)
+                                            .semantics {
+                                                role = Role.Tab
+                                                selected = isSelected
+                                            }
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {
+                                                    if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
+                                                    onSelect(index)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
+                                            Box {
+                                                item.icon(isSelected)
+                                                if (item.badgeCount > 0) {
+                                                    OrangeBadge(
+                                                        count = item.badgeCount,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .offset(x = 6.dp, y = (-3).dp),
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(2.dp))
+                                            BasicText(
+                                                text = item.label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = OrangeTheme.typography.caption.merge(
+                                                    TextStyle(
+                                                        fontSize = 10.sp,
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (isSelected) colors.primary else colors.navNormalText,
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (trailingAction != null) {
+                trailingAction()
+            }
+        }
+    }
+}

@@ -1,0 +1,192 @@
+package com.orange.catalog.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeTheme
+import com.orange.navigation.OrangeDrawerState
+import com.orange.navigation.OrangeModalDrawer
+import com.orange.navigation.OrangeRailSide
+import com.orange.ui.OrangeActionSheet
+import com.orange.ui.OrangeActionSheetItem
+import com.orange.ui.OrangeAvatar
+import com.orange.ui.OrangeBottomSheet
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
+import com.orange.ui.OrangeDialog
+import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeImageViewer
+import com.orange.ui.OrangeListItem
+import com.orange.ui.OrangeTag
+import com.orange.ui.OrangeTagTone
+import com.orange.ui.OrangeTextField
+
+@Composable
+internal fun ComponentsOverlays(
+    showDialog: Boolean,
+    onDismissDialog: () -> Unit,
+    dialogNote: String,
+    onDialogNoteChange: (String) -> Unit,
+    showSheet: Boolean,
+    onDismissSheet: () -> Unit,
+    showActionSheet: Boolean,
+    onDismissActionSheet: () -> Unit,
+    selectedActionIndex: Int,
+    onSelectActionIndex: (Int) -> Unit,
+    drawerState: OrangeDrawerState,
+    showImageViewer: Boolean,
+    onDismissImageViewer: () -> Unit,
+    onNotify: (String) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+
+    OrangeDialog(
+        visible = showDialog,
+        onDismissRequest = onDismissDialog,
+        title = "OriginOS 7 对话框",
+        confirmText = "确认",
+        onConfirm = onDismissDialog,
+        dismissText = "取消",
+        onDismiss = onDismissDialog,
+    ) {
+        BasicText(
+            text = "同窗 L4 实时液态玻璃与 30dp G2 平滑圆角，支持输入键盘自动避让与大屏 420dp 限宽。",
+            style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
+        )
+        Spacer(Modifier.height(12.dp))
+        OrangeTextField(
+            value = dialogNote,
+            onValueChange = onDialogNoteChange,
+            placeholder = "输入弹窗备注",
+            maxLength = 20,
+        )
+    }
+
+    OrangeBottomSheet(
+        visible = showSheet,
+        onDismissRequest = onDismissSheet,
+        title = "底部面板",
+    ) {
+        BasicText(
+            text = "支持实时背景折射、手势下拉阻尼、软键盘避让与阈值震动关闭。",
+            style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
+        )
+        Spacer(Modifier.height(16.dp))
+        OrangeButton(
+            text = "完成",
+            onClick = onDismissSheet,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    OrangeActionSheet(
+        visible = showActionSheet,
+        onDismissRequest = onDismissActionSheet,
+        title = "导出与归档选项",
+        subtitle = "选择当前任务包的处理方式",
+        items = listOf(
+            OrangeActionSheetItem(
+                title = "导出诊断日志",
+                subtitle = "包含桌面与节点运行日志",
+                selected = selectedActionIndex == 0,
+                onClick = {
+                    onSelectActionIndex(0)
+                    onNotify("已选择导出诊断日志")
+                },
+            ),
+            OrangeActionSheetItem(
+                title = "生成分享快照",
+                selected = selectedActionIndex == 1,
+                onClick = {
+                    onSelectActionIndex(1)
+                    onNotify("已生成分享快照")
+                },
+            ),
+            OrangeActionSheetItem(
+                title = "清空本地缓存",
+                destructive = true,
+                onClick = { onNotify("缓存已重置") },
+            ),
+        ),
+    )
+
+    OrangeModalDrawer(
+        drawerState = drawerState,
+        side = OrangeRailSide.Start,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = "会话历史",
+                style = OrangeTheme.typography.toolbarTitle.merge(TextStyle(color = colors.textPrimary)),
+            )
+            Spacer(Modifier.height(12.dp))
+            OrangeListItem(
+                title = "OriginOS 7 视觉对标",
+                subtitle = "已完成 46 个控件封装",
+                selected = true,
+                leading = { OrangeAvatar(name = "AI", size = 36.dp) },
+                onClick = {
+                    drawerState.close()
+                    onNotify("已切换会话：OriginOS 7 视觉对标")
+                },
+            )
+            OrangeDivider(startIndent = 48.dp)
+            OrangeListItem(
+                title = "Fold6 双栏适配方案",
+                subtitle = "外屏底栏 + 展开态 Duo 右侧胶囊",
+                trailing = { OrangeTag(text = "新", tone = OrangeTagTone.Primary) },
+                onClick = {
+                    drawerState.close()
+                    onNotify("已切换会话：Fold6 双栏适配方案")
+                },
+            )
+            Spacer(Modifier.weight(1f))
+            OrangeButton(
+                text = "关闭抽屉",
+                style = OrangeButtonStyle.Secondary,
+                onClick = { drawerState.close() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    OrangeImageViewer(
+        visible = showImageViewer,
+        onDismissRequest = onDismissImageViewer,
+        title = "壁纸预览 · 1/1",
+        bottomActions = {
+            OrangeTag(text = "双击/双指缩放", tone = OrangeTagTone.Primary)
+            OrangeTag(text = "下拉关闭", tone = OrangeTagTone.Neutral)
+        },
+    ) {
+        Canvas(modifier = Modifier.size(300.dp, 420.dp)) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    listOf(Color(0xFF0F77FF), Color(0xFF7B61FF), Color(0xFF10A86B)),
+                ),
+            )
+            drawCircle(
+                color = Color(0xFFFFB020).copy(alpha = 0.72f),
+                radius = size.minDimension * 0.28f,
+                center = Offset(size.width * 0.68f, size.height * 0.34f),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.24f),
+                radius = size.minDimension * 0.34f,
+                center = Offset(size.width * 0.32f, size.height * 0.68f),
+            )
+        }
+    }
+}

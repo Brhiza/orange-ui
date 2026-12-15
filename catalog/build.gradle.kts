@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.origix.catalog"
+    namespace = "com.orange.catalog"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.origix.catalog"
+        applicationId = "com.orange.catalog"
         minSdk = 26
         targetSdk = 36
         versionCode = 4
@@ -32,11 +32,11 @@ android {
 }
 
 dependencies {
-    implementation(project(":origix-core"))
-    implementation(project(":origix-glass"))
-    implementation(project(":origix-ui"))
-    implementation(project(":origix-preference"))
-    implementation(project(":origix-navigation"))
+    implementation(project(":orange-core"))
+    implementation(project(":orange-glass"))
+    implementation(project(":orange-ui"))
+    implementation(project(":orange-preference"))
+    implementation(project(":orange-navigation"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.compose.material.icons.extended)

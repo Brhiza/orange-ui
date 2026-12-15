@@ -11,7 +11,7 @@ subprojects {
             stabilityConfigurationFiles.add(
                 rootProject.layout.projectDirectory.file("compose_compiler_config.conf"),
             )
-            val enableReports = providers.gradleProperty("origix.composeReports")
+            val enableReports = providers.gradleProperty("orange.composeReports")
                 .map { it.toBoolean() }
                 .orElse(false)
                 .get()

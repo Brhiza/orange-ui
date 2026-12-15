@@ -23,7 +23,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run unit tests, build release AARs, publish local Maven, and generate Compose reports
-        run: ./gradlew testDebugUnitTest assembleRelease publishToMavenLocal -Porigix.composeReports=true --no-daemon
+        run: ./gradlew testDebugUnitTest assembleRelease publishToMavenLocal -Porange.composeReports=true --no-daemon
 
       - name: Upload Compose compiler reports
         if: always()

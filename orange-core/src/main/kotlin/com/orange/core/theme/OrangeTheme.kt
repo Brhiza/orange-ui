@@ -1,0 +1,88 @@
+package com.orange.core.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeWindowInfo
+import com.orange.core.adaptive.classifyOrangeWindow
+import com.orange.core.adaptive.rememberOrangeWindowInfo
+import com.orange.core.haptics.LocalOrangeHapticsEnabled
+
+val LocalOrangeColors = staticCompositionLocalOf { lightOrangeColorScheme() }
+val LocalOrangeTypography = staticCompositionLocalOf { OrangeTypography() }
+val LocalOrangeTexturedTier = staticCompositionLocalOf { OrangeTexturedTier.NATURAL }
+val LocalOrangeTouchLightEnabled = staticCompositionLocalOf { true }
+val LocalOrangeHapticsEnabled = LocalOrangeHapticsEnabled
+val LocalOrangeIsDark = staticCompositionLocalOf { false }
+val LocalOrangeWindowInfo = staticCompositionLocalOf { classifyOrangeWindow(392.dp, 844.dp) }
+
+/**
+ * Orange 主题入口，统一提供双态色板、字阶、三档界面质感、点触光感、触感反馈与折叠屏窗口断点。
+ */
+@Composable
+fun OrangeTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    texturedTier: OrangeTexturedTier = OrangeTexturedTier.NATURAL,
+    touchLightEnabled: Boolean = true,
+    hapticsEnabled: Boolean = true,
+    seedColor: Color? = null,
+    dynamicColor: Boolean = false,
+    tintSurfaces: Boolean = false,
+    colorScheme: OrangeColorScheme? = null,
+    typography: OrangeTypography = OrangeTypography(),
+    windowInfo: OrangeWindowInfo = rememberOrangeWindowInfo(),
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val resolvedColorScheme = colorScheme ?: when {
+        dynamicColor -> remember(context, darkTheme, tintSurfaces) {
+            dynamicOrangeColorScheme(context, darkTheme, tintSurfaces)
+        }
+        seedColor != null -> remember(seedColor, darkTheme, tintSurfaces) {
+            orangeColorSchemeFromSeed(seedColor, darkTheme, tintSurfaces)
+        }
+        else -> remember(darkTheme) {
+            if (darkTheme) darkOrangeColorScheme() else lightOrangeColorScheme()
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalOrangeColors provides resolvedColorScheme,
+        LocalOrangeTypography provides typography,
+        LocalOrangeTexturedTier provides texturedTier,
+        LocalOrangeTouchLightEnabled provides touchLightEnabled,
+        LocalOrangeHapticsEnabled provides hapticsEnabled,
+        LocalOrangeIsDark provides darkTheme,
+        LocalOrangeWindowInfo provides windowInfo,
+        content = content,
+    )
+}
+
+object OrangeTheme {
+    val colors: OrangeColorScheme
+        @Composable @ReadOnlyComposable get() = LocalOrangeColors.current
+
+    val typography: OrangeTypography
+        @Composable @ReadOnlyComposable get() = LocalOrangeTypography.current
+
+    val texturedTier: OrangeTexturedTier
+        @Composable @ReadOnlyComposable get() = LocalOrangeTexturedTier.current
+
+    val touchLightEnabled: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrangeTouchLightEnabled.current
+
+    val hapticsEnabled: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrangeHapticsEnabled.current
+
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrangeIsDark.current
+
+    val windowInfo: OrangeWindowInfo
+        @Composable @ReadOnlyComposable get() = LocalOrangeWindowInfo.current
+}
