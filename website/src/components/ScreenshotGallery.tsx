@@ -3,9 +3,9 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { SCREENSHOTS, type ScreenshotItem } from '../data/themeAndMedia'
 
 const GALLERY_TABS: { id: 'phone' | 'fold' | 'tablet'; label: string }[] = [
-  { id: 'phone', label: '直板手机（8）' },
+  { id: 'phone', label: '直板手机（9）' },
   { id: 'fold', label: '折叠屏展开（7）' },
-  { id: 'tablet', label: '平板横屏（4）' },
+  { id: 'tablet', label: '平板横屏（5）' },
 ]
 
 export function ScreenshotGallery() {

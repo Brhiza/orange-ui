@@ -10,7 +10,7 @@
 面向 Android **手机、折叠屏与平板**的 Jetpack Compose UI 组件库，灵感来自 OriginOS 7 与 iPhone Duo。  
 **零 Material 3 依赖**，支持 **Duo 液态胶囊 / OS7 原版贴边**双风格导航，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
 
-> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、Duo / OS7 原版导航、纯黑 OLED 与 65+ 组件速查）
+> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、Duo / OS7 原版导航、纯黑 OLED 与 85+ 组件速查）
 
 ---
 
@@ -22,7 +22,7 @@
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
 - **动态品牌色系统**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设），并支持 Android 12+ 壁纸动态取色。
-- **65+ 全场景组件**：涵盖月历区间选、纵向时间线、字母索引条、星级评分、倒计时按钮、标签输入、原子状态磁贴、趋势微图、可排序数据表、安全数字键盘、路径面包屑、同窗加载遮罩与预测性返回导航栈。
+- **85+ 全场景组件**：涵盖胶囊柱图/圆环/仪表盘/热力图等可视化套件、AI 对话气泡/代码块、音频条/媒体网格/文件附件、公告横幅/结果页、筛选条/折叠面板/树形目录/分页器，以及月历区间选、时间线与预测性返回导航栈。
 
 ---
 
@@ -56,7 +56,7 @@
   <tr>
     <td align="center" width="33%"><img src="docs/images/phone-classic-nav.png" width="100%"/><br/><sub><b>OS7 原版通栏贴底导航（Classic）</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/phone-extended-kit.png" width="100%"/><br/><sub><b>原子磁贴、Sparkline 与月历扩展</b></sub></td>
-    <td align="center" width="33%"></td>
+    <td align="center" width="33%"><img src="docs/images/phone-pro-kit.png" width="100%"/><br/><sub><b>图表看板、AI 对话与媒体进阶套件</b></sub></td>
   </tr>
 </table>
 
@@ -90,7 +90,7 @@
   </tr>
   <tr>
     <td align="center" width="33%"><img src="docs/images/tablet-extended-kit.png" width="100%"/><br/><sub><b>双列原子磁贴、月历与可排序数据表</b></sub></td>
-    <td align="center" width="33%"></td>
+    <td align="center" width="33%"><img src="docs/images/tablet-pro-kit.png" width="100%"/><br/><sub><b>平板双列图表、AI 与结构化目录</b></sub></td>
     <td align="center" width="33%"></td>
   </tr>
 </table>

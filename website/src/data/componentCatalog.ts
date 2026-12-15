@@ -1,11 +1,13 @@
 import { NAV_AND_DISPLAY_COMPONENTS, type ComponentSpec } from './catalogNavAndDisplay'
 import { INPUT_AND_OVERLAY_COMPONENTS } from './catalogInputAndOverlay'
+import { PRO_KIT_COMPONENTS } from './catalogPro'
 
 export type { ComponentSpec }
 
 export const COMPONENT_LIST: ComponentSpec[] = [
   ...NAV_AND_DISPLAY_COMPONENTS,
   ...INPUT_AND_OVERLAY_COMPONENTS,
+  ...PRO_KIT_COMPONENTS,
 ]
 
 export const GRADLE_SNIPPET = `// settings.gradle.kts

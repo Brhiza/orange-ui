@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Minus, Plus, Search, Send, Sparkles, Square, Star, X } from 'lucide-react'
 import { SimulatorOverlaysPanel } from './SimulatorControlsPickers'
+import { SimulatorProMedia } from './SimulatorProMedia'
 import type { OverlayKind } from './SimulatorOverlays'
 
 const CHIPS = ['全部', '液态玻璃', '折叠适配', '扩展组件']
@@ -56,7 +57,7 @@ export function SimulatorControlsTab(props: ControlsExtraProps) {
     onToast,
   } = props
 
-  const [subTab, setSubTab] = useState<'inputs' | 'overlays'>('inputs')
+  const [subTab, setSubTab] = useState<'inputs' | 'overlays' | 'media'>('inputs')
   const [searchText, setSearchText] = useState('')
   const [rating, setRating] = useState(4.5)
   const [countdown, setCountdown] = useState(0)
@@ -75,10 +76,11 @@ export function SimulatorControlsTab(props: ControlsExtraProps) {
   return (
     <div className="space-y-3">
       {/* Sub-tabs */}
-      <div className="grid grid-cols-2 gap-1 rounded-full p-1" style={{ backgroundColor: secondaryBg }}>
+      <div className="grid grid-cols-3 gap-1 rounded-full p-1" style={{ backgroundColor: secondaryBg }}>
         {([
           { id: 'inputs', label: '输入与工具' },
           { id: 'overlays', label: '选择与浮层' },
+          { id: 'media', label: 'AI 与媒体' },
         ] as const).map((item) => {
           const active = subTab === item.id
           return (
@@ -331,6 +333,8 @@ export function SimulatorControlsTab(props: ControlsExtraProps) {
             </button>
           </div>
         </>
+      ) : subTab === 'media' ? (
+        <SimulatorProMedia accent={accent} simDark={simDark} />
       ) : (
         <SimulatorOverlaysPanel
           simDark={simDark}

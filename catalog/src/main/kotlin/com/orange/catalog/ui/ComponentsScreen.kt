@@ -55,7 +55,7 @@ import com.orange.ui.OrangeLoadingOverlay
 import com.orange.ui.OrangeMenuItem
 import com.orange.ui.OrangePopupMenu
 import com.orange.ui.OrangePullToRefreshBox
-import com.orange.ui.OrangeSegmentedTabRow
+import com.orange.ui.OrangeScrollableTabRow
 import com.orange.ui.OrangeSnackbarHostState
 import com.orange.ui.OrangeToast
 import com.orange.ui.OrangeTopAppBar
@@ -128,7 +128,7 @@ fun ComponentsScreen(
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
     val tabletMaxWidth = if (windowInfo.usePermanentSidebar) {
-        if (tabIndex == 1) 1040.dp else 860.dp
+        if (tabIndex == 1 || tabIndex == 4) 1040.dp else 860.dp
     } else {
         2000.dp
     }
@@ -176,8 +176,8 @@ fun ComponentsScreen(
                 ) {
                     OrangeCenteredContent(maxWidth = tabletMaxWidth) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            OrangeSegmentedTabRow(
-                                tabs = listOf("基础", "列表", "选择器", "扩展", "浮层"),
+                            OrangeScrollableTabRow(
+                                tabs = listOf("基础", "列表", "选择器", "扩展", "进阶", "浮层"),
                                 selectedIndex = tabIndex,
                                 onTabSelected = { tabIndex = it },
                             )
@@ -280,6 +280,9 @@ fun ComponentsScreen(
                                 )
                                 3 -> ComponentsExtendedTab(
                                     onOpenLoadingOverlay = { showLoadingOverlay = true },
+                                    onNotify = { msg -> snackbarHostState.show(message = msg) },
+                                )
+                                4 -> ComponentsProTab(
                                     onNotify = { msg -> snackbarHostState.show(message = msg) },
                                 )
                                 else -> ComponentsFeedbackTab(

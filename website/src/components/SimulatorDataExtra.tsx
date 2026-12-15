@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { SimulatorProViz } from './SimulatorProViz'
 import type { FormFactor } from './SimulatorTabs'
 
 const STATS = [
   { title: '渲染帧率', value: '120', unit: 'Hz', delta: '+0.4%', pts: [45, 58, 52, 74, 70, 88, 94] },
   { title: 'Skip 率', value: '100', unit: '%', delta: '稳定', pts: [80, 88, 92, 95, 100, 100] },
-  { title: '组件总量', value: '65+', unit: '项', delta: '零 M3', pts: [30, 42, 50, 56, 62, 68] },
+  { title: '组件总量', value: '85+', unit: '项', delta: '零 M3', pts: [30, 42, 50, 56, 62, 85] },
   { title: '模块数', value: '5', unit: '个', delta: 'v0.5', pts: [20, 40, 60, 80, 90] },
 ]
 
@@ -51,7 +52,7 @@ export function SimulatorDataTab(props: {
   onToast: (msg: string) => void
 }) {
   const { formFactor, accent, onAccent, cardBg, secondaryBg, textPrimary, textSecondary, divider, onToast } = props
-  const [subTab, setSubTab] = useState<'overview' | 'calendar'>('overview')
+  const [subTab, setSubTab] = useState<'overview' | 'calendar' | 'pro'>('overview')
   const [crumbDepth, setCrumbDepth] = useState(3)
   const [skeletonMode, setSkeletonMode] = useState(false)
   const [rangeStart, setRangeStart] = useState(14)
@@ -66,10 +67,11 @@ export function SimulatorDataTab(props: {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-1 rounded-full p-1" style={{ backgroundColor: secondaryBg }}>
+      <div className="grid grid-cols-3 gap-1 rounded-full p-1" style={{ backgroundColor: secondaryBg }}>
         {([
           { id: 'overview', label: '看板与流水' },
           { id: 'calendar', label: '日历与表格' },
+          { id: 'pro', label: '图表与目录' },
         ] as const).map((item) => {
           const active = subTab === item.id
           return (
@@ -89,7 +91,15 @@ export function SimulatorDataTab(props: {
         })}
       </div>
 
-      {subTab === 'overview' ? (
+      {subTab === 'pro' ? (
+        <SimulatorProViz
+          accent={accent}
+          cardBg={cardBg}
+          secondaryBg={secondaryBg}
+          textPrimary={textPrimary}
+          textSecondary={textSecondary}
+        />
+      ) : subTab === 'overview' ? (
         <>
           <div className="flex items-center justify-between rounded-[14px] px-3 py-2" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
             <div className="flex items-center gap-1 text-xs">

@@ -118,3 +118,30 @@
 - `OrangeSwitchPreference` / `OrangeCheckboxPreference` / `OrangeRadioPreference`：全行可点联动开关、复选与单选。
 - `OrangeSliderPreference`：内嵌实时数值显示的滑块设置项。
 - `OrangeDropdownPreference`：标题与右对齐同窗玻璃下拉触发器（窄双栏下自动防挤压）。
+
+---
+
+## 七、图表可视化、AI 对话与进阶结构套件（`orange-ui`）
+
+| 组件 | 核心用途与特性 |
+|---|---|
+| `OrangeBarChart` | OriginOS 7 胶囊圆角柱状图，支持柱体选中态高亮、弹簧过渡动画与悬停聚焦态 |
+| `OrangeDonutChart` | 多段圆弧环图（支持间隙控制、中心大字摘要与百分比右侧图例） |
+| `OrangeGauge` | 240° 仪表盘弧形刻度器，适合容量、性能与健康度读数 |
+| `OrangeHeatmapGrid` | GitHub 风格 G2 圆角活跃度热力图矩阵（支持 5 档阶梯图例与自适应列数） |
+| `OrangeComparisonBar` | 多项比例分段横向胶囊对比条，自动按值归一化渲染占比与图例 |
+| `OrangeMetricRing` | 三环同心圆目标进度对比器，附带左侧三环动画与右侧指标列 |
+| `OrangeChatBubble` | 收发双向对话气泡，内置发送者角标、时间戳与圆角容器 |
+| `OrangeTypingIndicator` | 三点呼吸律动流式生成中胶囊指示器 |
+| `OrangeCodeBlock` | 等宽代码块容器，自带语言标签头、横向滚动与剪贴板一键复制回执 |
+| `OrangeCallout` | 四语义色条引用提示卡（`Info / Success / Warning / Destructive`） |
+| `OrangeReadMoreText` | 长文本截断折叠与「展开全文 / 收起」弹簧动画文本块 |
+| `OrangeAudioPlayerBar` | 语音/播客播放条（几何播放/暂停图标、实时进度条与倍速切换胶囊） |
+| `OrangeMediaGrid` | 多列正方形媒体/相册网格，末尾自动渲染 `+N` 剩余计数蒙层 |
+| `OrangeFileTile` | 文件与安装包附件行（格式标牌、体积元信息、内嵌上传/下载进度条与操作钮） |
+| `OrangeNoticeBar` | 顶部跑马灯公告条（支持 `marquee` 横向滚动与一键关闭） |
+| `OrangeResultState` | 居中结果确认页（几何状态徽标、说明文案与主/次级双操作按钮） |
+| `OrangeFilterBar` | 横向可滚动多选筛选条，支持数量角标与触感反馈 |
+| `OrangeAccordion` | 分组折叠手风琴列表（支持单展开或多展开及物理弹簧显隐） |
+| `OrangeTreeView` | 多层级树形目录视图（缩进层级、折叠箭头、节点角标与选中底纹） |
+| `OrangePagination` | 智能 `…` 省略号收拢的分页器胶囊条 |

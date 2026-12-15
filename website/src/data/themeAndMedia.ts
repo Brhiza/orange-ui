@@ -197,6 +197,13 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     caption: '1080×2400 · AtomTile、Sparkline、Breadcrumb、Calendar 与评分条',
   },
   {
+    id: 'phone-pro-kit',
+    formFactor: 'phone',
+    file: 'phone-pro-kit.png',
+    title: '图表看板、AI 对话与进阶套件',
+    caption: '1080×2400 · BarChart、DonutChart、Gauge、ChatBubble 与树形目录',
+  },
+  {
     id: 'fold-glass-lab',
     formFactor: 'fold',
     file: 'fold-glass-lab.png',
@@ -272,5 +279,12 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     file: 'tablet-extended-kit.png',
     title: '平板扩展套件（日历与数据表）',
     caption: '2560×1600 · 双列原子磁贴、月历区间选与可排序 DataTable',
+  },
+  {
+    id: 'tablet-pro-kit',
+    formFactor: 'tablet',
+    file: 'tablet-pro-kit.png',
+    title: '平板双列图表、AI 与结构化目录',
+    caption: '2560×1600 · 双列柱图/圆环/仪表盘对比与手风琴树形视图',
   },
 ]
