@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import { Minus, Plus, Send, Sparkles, Square } from 'lucide-react'
-import type { GlassTierSpec, SeedPreset } from '../data/catalogData'
+import type { GlassTierSpec, SeedPreset } from '../data/themeAndMedia'
 import { SimulatorListTab, SimulatorSettingsTab } from './SimulatorSettingsList'
 
 export type DeviceTabId = 'glass' | 'controls' | 'list' | 'settings'
-export type FormFactor = 'phone' | 'fold'
+export type FormFactor = 'phone' | 'fold' | 'tablet'
 
 export interface SimTabProps {
   tab: DeviceTabId
@@ -141,7 +141,7 @@ export function SimulatorTabs(props: SimTabProps) {
           />
         </div>
 
-        <div className={formFactor === 'fold' ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5'}>
+        <div className={formFactor === 'phone' ? 'space-y-2.5' : 'grid grid-cols-2 gap-2.5'}>
           <div style={glassStyle(-0.08)} className="p-3.5">
             <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
               L1 工具栏与胶囊层

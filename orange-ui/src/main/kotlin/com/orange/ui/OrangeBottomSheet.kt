@@ -173,7 +173,7 @@ private fun OrangeBottomSheetBody(
 
     Column(
         modifier = Modifier
-            .widthIn(max = if (windowInfo.isFoldInner) 540.dp else 1000.dp)
+            .widthIn(max = if (windowInfo.isLargeScreen) 540.dp else 1000.dp)
             .fillMaxWidth()
             .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
             .clickable(

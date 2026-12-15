@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { SCREENSHOTS, type ScreenshotItem } from '../data/catalogData'
+import { SCREENSHOTS, type ScreenshotItem } from '../data/themeAndMedia'
 
-const GALLERY_TABS: { id: 'phone' | 'fold'; label: string }[] = [
-  { id: 'phone', label: '直板手机（1080×2400）' },
-  { id: 'fold', label: '折叠屏展开（2208×2480）' },
+const GALLERY_TABS: { id: 'phone' | 'fold' | 'tablet'; label: string }[] = [
+  { id: 'phone', label: '直板手机（6）' },
+  { id: 'fold', label: '折叠屏展开（6）' },
+  { id: 'tablet', label: '平板横屏（3）' },
 ]
 
 export function ScreenshotGallery() {
-  const [activeTab, setActiveTab] = useState<'phone' | 'fold'>('phone')
+  const [activeTab, setActiveTab] = useState<'phone' | 'fold' | 'tablet'>('phone')
   const [selected, setSelected] = useState<ScreenshotItem | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -40,14 +41,14 @@ export function ScreenshotGallery() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">真机与模拟器实拍</h2>
           <p className="mt-1 text-sm text-[var(--orange-text-secondary)]">
-            Android 16 硬件 GPU 渲染直出，支持直板单手胶囊与折叠屏 Duo 双形态
+            Android 16 硬件 GPU 渲染直出，覆盖直板单手、折叠屏 Duo 与平板横屏三形态
           </p>
         </div>
 
         <div
           role="tablist"
           aria-label="屏幕形态切换"
-          className="inline-flex border-b border-[var(--orange-divider)]"
+          className="inline-flex overflow-x-auto border-b border-[var(--orange-divider)]"
         >
           {GALLERY_TABS.map((t, idx) => {
             const isSelected = activeTab === t.id

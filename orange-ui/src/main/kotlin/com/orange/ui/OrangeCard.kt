@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
@@ -44,6 +45,7 @@ fun OrangeCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = OrangeTheme.colors
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -56,6 +58,11 @@ fun OrangeCard(
     val clickModifier = if (onClick != null) {
         Modifier
             .orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
+            .orangeHoverFocus(
+                cornerRadius = cornerRadius,
+                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
+                focusRingColor = colors.primary.copy(alpha = 0.72f),
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -92,11 +99,17 @@ fun OrangeGlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = OrangeTheme.colors
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val touchModifier = if (onClick != null) {
         Modifier
             .orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
             .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape)
+            .orangeHoverFocus(
+                cornerRadius = cornerRadius,
+                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
+                focusRingColor = colors.primary.copy(alpha = 0.72f),
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

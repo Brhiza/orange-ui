@@ -1,8 +1,10 @@
 package com.orange.navigation
 
+import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeWidthClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,5 +55,36 @@ class OrangeNavScrollBehaviorTest {
         assertEquals(1, resolveAdaptiveColumnCount(OrangeWidthClass.COMPACT, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
         assertEquals(2, resolveAdaptiveColumnCount(OrangeWidthClass.MEDIUM, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
         assertEquals(3, resolveAdaptiveColumnCount(OrangeWidthClass.EXPANDED, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
+    }
+
+    @Test
+    fun tabletTwoPaneCapsMasterWidthUnlessHingePresent() {
+        val tabletWidth = resolveExpandedMasterWidth(
+            availableWidth = 1056.dp,
+            leftWeight = 0.4f,
+            maxMasterWidth = 360.dp,
+            useExpandedCap = true,
+            hasVerticalHinge = false,
+        )
+        assertEquals(360.dp, tabletWidth)
+
+        assertNull(
+            resolveExpandedMasterWidth(
+                availableWidth = 841.dp,
+                leftWeight = 0.4f,
+                maxMasterWidth = 360.dp,
+                useExpandedCap = false,
+                hasVerticalHinge = false,
+            ),
+        )
+        assertNull(
+            resolveExpandedMasterWidth(
+                availableWidth = 1056.dp,
+                leftWeight = 0.4f,
+                maxMasterWidth = 360.dp,
+                useExpandedCap = true,
+                hasVerticalHinge = true,
+            ),
+        )
     }
 }

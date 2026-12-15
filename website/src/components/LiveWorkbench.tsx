@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Check, Minimize2, Moon, Smartphone, Sun, Tablet } from 'lucide-react'
-import { GLASS_TIERS, SEED_PRESETS, type GlassTierSpec } from '../data/catalogData'
+import { Check, Laptop, Minimize2, Moon, Smartphone, Sun, Tablet } from 'lucide-react'
+import { GLASS_TIERS, SEED_PRESETS, type GlassTierSpec } from '../data/themeAndMedia'
 import { DeviceSimulator } from './DeviceSimulator'
 import type { FormFactor } from './SimulatorTabs'
 
@@ -10,6 +10,12 @@ interface LiveWorkbenchProps {
   selectedSeedId: string
   onSeedChange: (id: string) => void
 }
+
+const FORM_OPTIONS: { id: FormFactor; label: string; icon: typeof Smartphone }[] = [
+  { id: 'phone', label: '直板手机', icon: Smartphone },
+  { id: 'fold', label: '折叠屏展开', icon: Tablet },
+  { id: 'tablet', label: '平板横屏', icon: Laptop },
+]
 
 export function LiveWorkbench({
   simDark,
@@ -33,7 +39,7 @@ export function LiveWorkbench({
             OriginOS 7 与 iPhone Duo 风格 Compose 组件库
           </h1>
           <p className="mt-2 text-sm text-[var(--orange-text-secondary)]">
-            适配直板手机（1080×2400）与折叠屏（2208×2480）双形态，内置 AGSL 液态玻璃与 50+ 组件
+            自适应直板手机（1080×2400）、折叠屏（2208×2480）与平板横屏（2560×1600），内置 AGSL 液态玻璃与 50+ 组件
           </p>
         </div>
 
@@ -59,35 +65,28 @@ export function LiveWorkbench({
         className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] px-4 py-3"
         style={{ boxShadow: 'var(--orange-shadow-card)' }}
       >
-        {/* Form Factor */}
-        <div className="flex items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
-          <button
-            type="button"
-            onClick={() => setFormFactor('phone')}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
-            style={{
-              backgroundColor: formFactor === 'phone' ? 'var(--orange-surface)' : 'transparent',
-              color: formFactor === 'phone' ? accent : 'var(--orange-text-secondary)',
-            }}
-          >
-            <Smartphone className="h-3.5 w-3.5" />
-            直板手机
-          </button>
-          <button
-            type="button"
-            onClick={() => setFormFactor('fold')}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
-            style={{
-              backgroundColor: formFactor === 'fold' ? 'var(--orange-surface)' : 'transparent',
-              color: formFactor === 'fold' ? accent : 'var(--orange-text-secondary)',
-            }}
-          >
-            <Tablet className="h-3.5 w-3.5" />
-            折叠屏展开
-          </button>
+        <div className="flex flex-wrap items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
+          {FORM_OPTIONS.map((opt) => {
+            const Icon = opt.icon
+            const active = formFactor === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFormFactor(opt.id)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
+                style={{
+                  backgroundColor: active ? 'var(--orange-surface)' : 'transparent',
+                  color: active ? accent : 'var(--orange-text-secondary)',
+                }}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {opt.label}
+              </button>
+            )
+          })}
         </div>
 
-        {/* Seed Presets */}
         <div className="flex items-center gap-2">
           <span className="text-xs text-[var(--orange-text-secondary)]">强调色</span>
           <div className="flex items-center gap-1.5">
@@ -113,7 +112,6 @@ export function LiveWorkbench({
           </div>
         </div>
 
-        {/* Glass Tier + OLED + Nav Minimize */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
             {GLASS_TIERS.map((tier) => {
@@ -144,21 +142,22 @@ export function LiveWorkbench({
             {simDark ? '浅色' : '纯黑 OLED'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setNavMinimized((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--orange-card-border)] bg-[var(--orange-surface-tertiary)] px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
-            style={{
-              color: navMinimized ? accent : 'var(--orange-text)',
-            }}
-          >
-            <Minimize2 className="h-3.5 w-3.5" />
-            {navMinimized ? '展开导航' : '收纳导航'}
-          </button>
+          {formFactor !== 'tablet' && (
+            <button
+              type="button"
+              onClick={() => setNavMinimized((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--orange-card-border)] bg-[var(--orange-surface-tertiary)] px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
+              style={{
+                color: navMinimized ? accent : 'var(--orange-text)',
+              }}
+            >
+              <Minimize2 className="h-3.5 w-3.5" />
+              {navMinimized ? '展开导航' : '收纳导航'}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Live Device Canvas */}
       <DeviceSimulator
         formFactor={formFactor}
         simDark={simDark}

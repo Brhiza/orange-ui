@@ -70,7 +70,7 @@ fun SettingsDemoScreen(
     val tiers = OrangeTexturedTier.entries
     val seedPresets = OrangeColorSeedPreset.entries
     val glassQualities = OrangeGlassQuality.entries
-    val navModes = listOf("右侧热区", "左侧左手", "底部居中")
+    val navModes = listOf("自动适配", "右侧热区", "左侧左手", "底部居中", "常驻侧栏")
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
 

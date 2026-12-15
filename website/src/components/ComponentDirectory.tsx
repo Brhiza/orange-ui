@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, Copy, Search } from 'lucide-react'
-import { COMPONENT_LIST, GRADLE_SNIPPET, type ComponentSpec } from '../data/catalogData'
+import { COMPONENT_LIST, GRADLE_SNIPPET, type ComponentSpec } from '../data/componentCatalog'
 
 const CATEGORIES: ('全部' | ComponentSpec['category'])[] = [
   '全部',

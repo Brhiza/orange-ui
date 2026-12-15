@@ -8,11 +8,11 @@ Orange UI 针对直板手机、大屏折叠屏（vivo X Fold6 为设计基准）
 
 `OrangeTheme.windowInfo` 自动监听配置变化与 `androidx.window.layout.WindowInfoTracker` 硬件折痕状态：
 
-| 宽度断点（`OrangeWidthClass`） | 典型形态 | `useNavigationRail` | `useTwoPaneLayout` |
+| 宽度断点 | 典型形态 | 主导航策略 | 双栏分屏 |
 |---|---|---|---|
-| `COMPACT` (`< 600dp`) | 直板机、折叠屏外屏 | `false`（底部胶囊导航） | `false`（单栏；遇硬件半折转双栏） |
-| `MEDIUM` (`600..839dp`) | 折叠屏展开内屏 | `true`（Duo 侧栏） | `true`（4:6 主从双栏） |
-| `EXPANDED` (`>= 840dp`) | 平板横屏 / 桌面窗 | `true`（Duo 侧栏） | `true`（4:6 主从双栏） |
+| `COMPACT` (`< 600dp`) | 直板机、折叠屏外屏 | 底部 `54dp` 悬浮玻璃胶囊 | 单栏（遇硬件半折转双栏） |
+| `MEDIUM` (`600–839dp`) / `840–899dp` | 折叠屏展开内屏（含 Fold6 `841dp`） | iPhone Duo 右侧中下竖向胶囊 | `4:6` 主从双栏 + 铰链避让 |
+| `EXPANDED` (`>= 900dp`) | 平板横屏、桌面分屏窗 | 左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`） | 左栏封顶 `360dp`，右侧铺满详情 |
 
 当设备处于半折状态时，`windowInfo.posture` 会自动识别为：
 - `OrangeFoldPosture.BOOK`（竖向铰链书本态）：`OrangeTwoPaneLayout` 左右分栏自动避开中间铰链宽度；
@@ -75,7 +75,10 @@ OrangeAdaptiveColumns(
 
 ---
 
-## 4. 预测性返回栈与模态侧滑抽屉
+## 4. 预测性返回栈、模态侧滑抽屉与平板键鼠交互
 
 - **`OrangeNavHost` + `rememberOrangeNavStack(initialRoute)`**：推入/退栈采用 OriginOS 7 视差弹簧（底层退让 `26%` + 压暗遮罩），并自动接入 Android 14+ 系统边缘侧滑跟手预览（`PredictiveBackHandler`）。
 - **`OrangeModalDrawer`**：大屏限宽 `320dp` 的同窗 `L4` 玻璃抽屉，支持 `Start` / `End` 停靠与跟手横滑关闭，非常适合放 AI 对话历史或文件目录。
+- **外接键鼠体验（平板 / 桌面窗）**：
+  - `Modifier.orangeHoverFocus(...)`：零重组 `Modifier.Node` 实现，已内建于 `OrangeButton`、`OrangeIconButton`、`OrangeCard`、`OrangeGlassCard`、`OrangeListItem`、`OrangePermanentSidebar` 与设置项行，支持指针悬停微亮与键盘 `2dp` 焦点描边。
+  - `Esc` 键关闭浮层：`OrangeOverlayHost` 自动为顶层浮层承接焦点的同时监听 `Key.Escape`，一键退掉 `OrangeDialog`、`OrangeActionSheet`、`OrangeBottomSheet`、`OrangeModalDrawer` 与 `OrangeImageViewer`。

@@ -12,3 +12,4 @@ captures/
 *.dex
 website/node_modules/
 website/dist/
+*.tsbuildinfo

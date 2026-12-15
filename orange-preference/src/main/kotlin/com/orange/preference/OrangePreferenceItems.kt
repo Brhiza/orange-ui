@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeCheckbox
@@ -61,12 +62,19 @@ private fun OrangePreferenceRowBase(
     )
 
     val clickMod = if (onClick != null) {
-        Modifier.clickable(
-            enabled = enabled,
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onClick,
-        )
+        Modifier
+            .orangeHoverFocus(
+                cornerRadius = 8.dp,
+                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
+                focusRingColor = colors.primary.copy(alpha = 0.72f),
+                enabled = enabled,
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
     } else {
         Modifier
     }

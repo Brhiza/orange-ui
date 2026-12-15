@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -28,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orange.catalog.ui.ComponentsScreen
 import com.orange.catalog.ui.GlassLabScreen
 import com.orange.catalog.ui.SettingsDemoScreen
@@ -141,10 +146,12 @@ private fun OrangeCatalogRoot(
     val navScrollBehavior = rememberOrangeNavScrollBehavior()
 
     val navLayoutMode = when (navModeIndex) {
-        2 -> OrangeNavLayoutMode.FloatingBottomBar
+        1, 2 -> OrangeNavLayoutMode.FloatingSideRail
+        3 -> OrangeNavLayoutMode.FloatingBottomBar
+        4 -> OrangeNavLayoutMode.PermanentSidebar
         else -> OrangeNavLayoutMode.Auto
     }
-    val railSide = if (navModeIndex == 1) OrangeRailSide.Start else OrangeRailSide.End
+    val railSide = if (navModeIndex == 2) OrangeRailSide.Start else OrangeRailSide.End
 
     val navItems = remember(colors) {
         listOf(
@@ -196,6 +203,25 @@ private fun OrangeCatalogRoot(
         compactRail = compactRail,
         navScrollBehavior = if (autoMinimizeNav) navScrollBehavior else null,
         snackbarHostState = snackbarHostState,
+        sidebarHeader = {
+            Column {
+                BasicText(
+                    text = "🍊 Orange UI",
+                    style = TextStyle(
+                        color = colors.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                BasicText(
+                    text = "OriginOS 7 · v0.5",
+                    style = TextStyle(
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                    ),
+                )
+            }
+        },
         hotCornerAction = {
             when (selectedTab) {
                 0 -> OrangeHotCornerButton(
@@ -227,7 +253,7 @@ private fun OrangeCatalogRoot(
                     )
                 }
                 else -> OrangeHotCornerButton(
-                    onClick = { navModeIndex = if (navModeIndex == 0) 1 else 0 },
+                    onClick = { navModeIndex = if (navModeIndex == 1) 2 else 1 },
                     contentDescription = "切换左右手侧栏",
                 ) {
                     Image(

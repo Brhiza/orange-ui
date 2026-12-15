@@ -47,6 +47,7 @@ import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassSourceBox
 import com.orange.glass.rememberOrangeGlassBackdrop
+import com.orange.navigation.OrangeCenteredContent
 import com.orange.navigation.rememberOrangeDrawerState
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeMenuItem
@@ -118,10 +119,16 @@ fun ComponentsScreen(
     var composerText by remember { mutableStateOf("") }
     var isGenerating by remember { mutableStateOf(false) }
 
+    val windowInfo = OrangeTheme.windowInfo
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
+    val tabletMaxWidth = if (windowInfo.usePermanentSidebar) {
+        if (tabIndex == 1) 1040.dp else 860.dp
+    } else {
+        2000.dp
+    }
 
     Box(
         modifier = Modifier
@@ -163,126 +170,129 @@ fun ComponentsScreen(
                             end = endPad + OrangeSpacing.CardHorizontalMargin,
                         )
                         .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    OrangeSegmentedTabRow(
-                        tabs = listOf("基础", "列表", "选择器", "浮层"),
-                        selectedIndex = tabIndex,
-                        onTabSelected = { tabIndex = it },
-                    )
+                    OrangeCenteredContent(maxWidth = tabletMaxWidth) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            OrangeSegmentedTabRow(
+                                tabs = listOf("基础", "列表", "选择器", "浮层"),
+                                selectedIndex = tabIndex,
+                                onTabSelected = { tabIndex = it },
+                            )
 
-                    when (tabIndex) {
-                        0 -> ComponentsBasicTab(
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
-                            showBanner = showBanner,
-                            onDismissBanner = { showBanner = false },
-                            onBannerAction = {
-                                snackbarHostState.show(
-                                    message = "已同步 OriginOS 7 组件参数",
-                                    actionLabel = "查看",
-                                    onAction = { showDialog = true },
+                            when (tabIndex) {
+                                0 -> ComponentsBasicTab(
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    showBanner = showBanner,
+                                    onDismissBanner = { showBanner = false },
+                                    onBannerAction = {
+                                        snackbarHostState.show(
+                                            message = "已同步 OriginOS 7 组件参数",
+                                            actionLabel = "查看",
+                                            onAction = { showDialog = true },
+                                        )
+                                    },
+                                    selectedChipIdx = selectedChipIdx,
+                                    onSelectChip = { selectedChipIdx = it },
+                                    switchA = switchA,
+                                    onSwitchAChange = { switchA = it },
+                                    switchB = switchB,
+                                    onSwitchBChange = { switchB = it },
+                                    checkA = checkA,
+                                    onCheckAChange = { checkA = it },
+                                    radioIdx = radioIdx,
+                                    onRadioIdxChange = { radioIdx = it },
+                                    sliderVal = sliderVal,
+                                    onSliderValChange = { sliderVal = it },
+                                    gearVal = gearVal,
+                                    onGearValChange = { gearVal = it },
+                                    rangeVal = rangeVal,
+                                    onRangeValChange = { rangeVal = it },
+                                    textValue = textValue,
+                                    onTextValueChange = { textValue = it },
+                                    passwordValue = passwordValue,
+                                    onPasswordValueChange = { passwordValue = it },
+                                    cardExpanded = cardExpanded,
+                                    onCardExpandedChange = { cardExpanded = it },
+                                    showSkeleton = showSkeleton,
+                                    onShowSkeletonChange = { showSkeleton = it },
+                                    swipePinned = swipePinned,
+                                    onTogglePin = { swipePinned = !swipePinned },
+                                    onOpenDialog = { showDialog = true },
+                                    onOpenSheet = { showSheet = true },
+                                    onToolbarAction = { label ->
+                                        showToast = true
+                                        searchQuery = label
+                                    },
                                 )
-                            },
-                            selectedChipIdx = selectedChipIdx,
-                            onSelectChip = { selectedChipIdx = it },
-                            switchA = switchA,
-                            onSwitchAChange = { switchA = it },
-                            switchB = switchB,
-                            onSwitchBChange = { switchB = it },
-                            checkA = checkA,
-                            onCheckAChange = { checkA = it },
-                            radioIdx = radioIdx,
-                            onRadioIdxChange = { radioIdx = it },
-                            sliderVal = sliderVal,
-                            onSliderValChange = { sliderVal = it },
-                            gearVal = gearVal,
-                            onGearValChange = { gearVal = it },
-                            rangeVal = rangeVal,
-                            onRangeValChange = { rangeVal = it },
-                            textValue = textValue,
-                            onTextValueChange = { textValue = it },
-                            passwordValue = passwordValue,
-                            onPasswordValueChange = { passwordValue = it },
-                            cardExpanded = cardExpanded,
-                            onCardExpandedChange = { cardExpanded = it },
-                            showSkeleton = showSkeleton,
-                            onShowSkeletonChange = { showSkeleton = it },
-                            swipePinned = swipePinned,
-                            onTogglePin = { swipePinned = !swipePinned },
-                            onOpenDialog = { showDialog = true },
-                            onOpenSheet = { showSheet = true },
-                            onToolbarAction = { label ->
-                                showToast = true
-                                searchQuery = label
-                            },
-                        )
-                        1 -> ComponentsRichTab(
-                            channelIdx = channelIdx,
-                            onChannelChange = { channelIdx = it },
-                            stepperValue = stepperValue,
-                            onStepperChange = { stepperValue = it },
-                            otpValue = otpValue,
-                            onOtpChange = { otpValue = it },
-                            textAreaValue = textAreaValue,
-                            onTextAreaChange = { textAreaValue = it },
-                            composerText = composerText,
-                            onComposerTextChange = { composerText = it },
-                            isGenerating = isGenerating,
-                            onSendComposer = {
-                                val sent = composerText.trim()
-                                if (sent.isNotEmpty()) {
-                                    composerText = ""
-                                    isGenerating = true
-                                    snackbarHostState.show(message = "已发送：$sent")
-                                    scope.launch {
-                                        delay(900)
-                                        isGenerating = false
-                                    }
-                                }
-                            },
-                            onStopComposer = { isGenerating = false },
-                            backdropState = null,
-                            onListItemClick = { msg ->
-                                snackbarHostState.show(message = msg)
-                            },
-                        )
-                        2 -> ComponentsPickersTab(
-                            dropdownIdx = dropdownIdx,
-                            onDropdownChange = { dropdownIdx = it },
-                            pickerHour = pickerHour,
-                            pickerMinute = pickerMinute,
-                            onTimeChange = { h, m ->
-                                pickerHour = h
-                                pickerMinute = m
-                            },
-                            dateYear = dateYear,
-                            dateMonth = dateMonth,
-                            dateDay = dateDay,
-                            onDateChange = { y, m, d ->
-                                dateYear = y
-                                dateMonth = m
-                                dateDay = d
-                            },
-                            pickedColor = pickedColor,
-                            onColorChange = { pickedColor = it },
-                        )
-                        else -> ComponentsFeedbackTab(
-                            onOpenDialog = { showDialog = true },
-                            onOpenSheet = { showSheet = true },
-                            onOpenActionSheet = { showActionSheet = true },
-                            onOpenDrawer = { drawerState.open() },
-                            onOpenImageViewer = { showImageViewer = true },
-                            onShowSnackbar = {
-                                snackbarHostState.show(
-                                    message = "液态玻璃提示条（支持撤销）",
-                                    actionLabel = "撤销",
-                                    accentColor = colors.primary,
-                                    onAction = { showToast = true },
+                                1 -> ComponentsRichTab(
+                                    channelIdx = channelIdx,
+                                    onChannelChange = { channelIdx = it },
+                                    stepperValue = stepperValue,
+                                    onStepperChange = { stepperValue = it },
+                                    otpValue = otpValue,
+                                    onOtpChange = { otpValue = it },
+                                    textAreaValue = textAreaValue,
+                                    onTextAreaChange = { textAreaValue = it },
+                                    composerText = composerText,
+                                    onComposerTextChange = { composerText = it },
+                                    isGenerating = isGenerating,
+                                    onSendComposer = {
+                                        val sent = composerText.trim()
+                                        if (sent.isNotEmpty()) {
+                                            composerText = ""
+                                            isGenerating = true
+                                            snackbarHostState.show(message = "已发送：$sent")
+                                            scope.launch {
+                                                delay(900)
+                                                isGenerating = false
+                                            }
+                                        }
+                                    },
+                                    onStopComposer = { isGenerating = false },
+                                    backdropState = null,
+                                    onListItemClick = { msg ->
+                                        snackbarHostState.show(message = msg)
+                                    },
                                 )
-                            },
-                            onShowToast = { showToast = true },
-                        )
+                                2 -> ComponentsPickersTab(
+                                    dropdownIdx = dropdownIdx,
+                                    onDropdownChange = { dropdownIdx = it },
+                                    pickerHour = pickerHour,
+                                    pickerMinute = pickerMinute,
+                                    onTimeChange = { h, m ->
+                                        pickerHour = h
+                                        pickerMinute = m
+                                    },
+                                    dateYear = dateYear,
+                                    dateMonth = dateMonth,
+                                    dateDay = dateDay,
+                                    onDateChange = { y, m, d ->
+                                        dateYear = y
+                                        dateMonth = m
+                                        dateDay = d
+                                    },
+                                    pickedColor = pickedColor,
+                                    onColorChange = { pickedColor = it },
+                                )
+                                else -> ComponentsFeedbackTab(
+                                    onOpenDialog = { showDialog = true },
+                                    onOpenSheet = { showSheet = true },
+                                    onOpenActionSheet = { showActionSheet = true },
+                                    onOpenDrawer = { drawerState.open() },
+                                    onOpenImageViewer = { showImageViewer = true },
+                                    onShowSnackbar = {
+                                        snackbarHostState.show(
+                                            message = "液态玻璃提示条（支持撤销）",
+                                            actionLabel = "撤销",
+                                            accentColor = colors.primary,
+                                            onAction = { showToast = true },
+                                        )
+                                    },
+                                    onShowToast = { showToast = true },
+                                )
+                            }
+                        }
                     }
                 }
             }

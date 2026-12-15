@@ -45,16 +45,24 @@ import com.orange.ui.rememberOrangeSnackbarHostState
 
 /** 导航容器布局模式。 */
 enum class OrangeNavLayoutMode {
-    /** 自动：外屏 `< 600dp` 用底栏（支持右下角热区钮），展开内屏 `>= 600dp` 用 iPhone Duo 右侧偏下竖向胶囊 + 右下角热区集群。 */
+    /** 自动：手机 `< 600dp` 用悬浮底栏；折叠屏 `600–899dp` 用 Duo 右侧胶囊；平板 `>= 900dp` 用左侧常驻宽侧栏。 */
     Auto,
     FloatingBottomBar,
     FloatingSideRail,
+    PermanentSidebar,
+}
+
+private enum class OrangeResolvedNavKind {
+    BottomBar,
+    FloatingRail,
+    PermanentSidebar,
 }
 
 /**
- * OriginOS 7 折叠屏自适应脚手架（深度对标 iPhone Duo / iOS 27 Liquid Glass）：
- * - 展开态（`>= 600dp`）：默认在**右侧偏下拇指区**停靠紧凑竖向液态玻璃胶囊 + 正下方 **右下角热区钮**，彻底解放垂直与左侧视野；支持切换左手左侧或底部居中；
- * - 紧凑态（`< 600dp`）：底部悬浮液态玻璃胶囊 + 右下角独立圆形热区钮，保持内外屏右下角热区肌肉记忆一致。
+ * OriginOS 7 三形态自适应脚手架（直板手机 · 折叠屏 Duo · 平板横屏常驻侧栏）：
+ * - 平板横屏（`>= 900dp`）：左侧常驻 `224.dp` 宽侧栏（支持 `sidebarHeader` 与底部 `hotCornerAction`）；
+ * - 折叠屏展开态（`600–899dp`）：右侧偏下拇指区停靠竖向液态玻璃胶囊 + 右下角热区钮；
+ * - 直板手机 / 外屏（`< 600dp`）：底部悬浮 `54.dp` 液态玻璃胶囊 + 右下角独立圆形热区钮。
  */
 @Composable
 fun OrangeAdaptiveScaffold(
@@ -69,6 +77,7 @@ fun OrangeAdaptiveScaffold(
     onRailExpandRequest: (() -> Unit)? = null,
     navScrollBehavior: OrangeNavScrollBehavior? = null,
     hotCornerAction: (@Composable () -> Unit)? = null,
+    sidebarHeader: (@Composable () -> Unit)? = null,
     backdropState: OrangeGlassBackdropState = rememberOrangeGlassBackdrop(),
     overlayHostState: OrangeOverlayHostState = rememberOrangeOverlayHostState(),
     snackbarHostState: OrangeSnackbarHostState = rememberOrangeSnackbarHostState(),
@@ -82,10 +91,15 @@ fun OrangeAdaptiveScaffold(
     val bottomPaddingDp = with(density) {
         if (bottomBarHeightPx > 0) bottomBarHeightPx.toDp() else 84.dp + navBarBottom
     }
-    val useRail = when (navLayoutMode) {
-        OrangeNavLayoutMode.Auto -> windowInfo.useNavigationRail
-        OrangeNavLayoutMode.FloatingBottomBar -> false
-        OrangeNavLayoutMode.FloatingSideRail -> true
+    val navKind = when (navLayoutMode) {
+        OrangeNavLayoutMode.Auto -> when {
+            windowInfo.usePermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
+            windowInfo.useNavigationRail -> OrangeResolvedNavKind.FloatingRail
+            else -> OrangeResolvedNavKind.BottomBar
+        }
+        OrangeNavLayoutMode.FloatingBottomBar -> OrangeResolvedNavKind.BottomBar
+        OrangeNavLayoutMode.FloatingSideRail -> OrangeResolvedNavKind.FloatingRail
+        OrangeNavLayoutMode.PermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
     }
     val effectiveMinimized = railMinimized || (navScrollBehavior?.isMinimized == true)
     val expandHandler: (() -> Unit)? = remember(navScrollBehavior, onRailExpandRequest) {
@@ -118,131 +132,165 @@ fun OrangeAdaptiveScaffold(
                 .background(colors.pageBackground)
                 .then(scrollModifier),
         ) {
-            if (useRail) {
-                val railReserve = when {
-                    railMinimized && navScrollBehavior == null -> 0.dp
-                    compactRail -> 74.dp
-                    else -> 92.dp
-                }
-                val railStartPad = if (railSide == OrangeRailSide.Start) railReserve else 0.dp
-                val railEndPad = if (railSide == OrangeRailSide.End) railReserve else 0.dp
-
-                OrangeGlassSourceBox(
-                    state = backdropState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colors.pageBackground),
-                ) {
+            when (navKind) {
+                OrangeResolvedNavKind.PermanentSidebar -> {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        content(PaddingValues(start = railStartPad, end = railEndPad, bottom = navBarBottom))
+                        OrangePermanentSidebar(
+                            items = navItems,
+                            selectedIndex = selectedIndex,
+                            onSelect = onSelect,
+                            header = sidebarHeader,
+                            footer = hotCornerAction,
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                            OrangeGlassSourceBox(
+                                state = backdropState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(colors.pageBackground),
+                            ) {
+                                content(PaddingValues(bottom = navBarBottom))
+                            }
+                            CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                                OrangeSnackbarHost(
+                                    hostState = snackbarHostState,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 16.dp)
+                                        .navigationBarsPadding(),
+                                )
+                                OrangeOverlayHost(state = overlayHostState)
+                            }
+                        }
                     }
                 }
+                OrangeResolvedNavKind.FloatingRail -> {
+                    val railReserve = when {
+                        railMinimized && navScrollBehavior == null -> 0.dp
+                        compactRail -> 74.dp
+                        else -> 92.dp
+                    }
+                    val railStartPad = if (railSide == OrangeRailSide.Start) railReserve else 0.dp
+                    val railEndPad = if (railSide == OrangeRailSide.End) railReserve else 0.dp
 
-                CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                    if (navBarBottom > 0.dp) {
+                    OrangeGlassSourceBox(
+                        state = backdropState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.pageBackground),
+                    ) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            content(PaddingValues(start = railStartPad, end = railEndPad, bottom = navBarBottom))
+                        }
+                    }
+
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        if (navBarBottom > 0.dp) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(navBarBottom + 18.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0.0f to Color.Transparent,
+                                            0.35f to colors.pageBackground.copy(alpha = 0.85f),
+                                            0.62f to colors.pageBackground,
+                                            1.0f to colors.pageBackground,
+                                        ),
+                                    ),
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .align(if (railSide == OrangeRailSide.End) Alignment.BottomEnd else Alignment.BottomStart)
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
+                                .padding(
+                                    start = if (railSide == OrangeRailSide.Start) 12.dp else 0.dp,
+                                    end = if (railSide == OrangeRailSide.End) 12.dp else 0.dp,
+                                    bottom = 14.dp,
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OrangeNavigationRail(
+                                items = navItems,
+                                selectedIndex = selectedIndex,
+                                onSelect = onSelect,
+                                backdropState = backdropState,
+                                side = railSide,
+                                compactIconOnly = compactRail,
+                                minimized = effectiveMinimized,
+                                onExpandRequest = expandHandler,
+                            )
+                            if (hotCornerAction != null) {
+                                hotCornerAction()
+                            }
+                        }
+
+                        OrangeSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(start = railStartPad, end = railEndPad, bottom = 16.dp)
+                                .navigationBarsPadding(),
+                        )
+                        OrangeOverlayHost(state = overlayHostState)
+                    }
+                }
+                OrangeResolvedNavKind.BottomBar -> {
+                    OrangeGlassSourceBox(
+                        state = backdropState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.pageBackground),
+                    ) {
+                        content(PaddingValues(bottom = bottomPaddingDp))
+                    }
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(navBarBottom + 18.dp)
+                                .height(bottomPaddingDp)
                                 .background(
                                     Brush.verticalGradient(
                                         0.0f to Color.Transparent,
-                                        0.35f to colors.pageBackground.copy(alpha = 0.85f),
-                                        0.62f to colors.pageBackground,
+                                        0.28f to colors.pageBackground.copy(alpha = 0.72f),
+                                        0.48f to colors.pageBackground,
                                         1.0f to colors.pageBackground,
                                     ),
                                 ),
                         )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .align(if (railSide == OrangeRailSide.End) Alignment.BottomEnd else Alignment.BottomStart)
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                            .padding(
-                                start = if (railSide == OrangeRailSide.Start) 12.dp else 0.dp,
-                                end = if (railSide == OrangeRailSide.End) 12.dp else 0.dp,
-                                bottom = 14.dp,
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OrangeNavigationRail(
-                            items = navItems,
-                            selectedIndex = selectedIndex,
-                            onSelect = onSelect,
-                            backdropState = backdropState,
-                            side = railSide,
-                            compactIconOnly = compactRail,
-                            minimized = effectiveMinimized,
-                            onExpandRequest = expandHandler,
-                        )
-                        if (hotCornerAction != null) {
-                            hotCornerAction()
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .onSizeChanged {
+                                    if (!effectiveMinimized && it.height > 0) {
+                                        bottomBarHeightPx = it.height
+                                    }
+                                },
+                        ) {
+                            OrangeFloatingBottomBar(
+                                items = navItems,
+                                selectedIndex = selectedIndex,
+                                onSelect = onSelect,
+                                backdropState = backdropState,
+                                trailingAction = hotCornerAction,
+                                minimized = effectiveMinimized,
+                                onExpandRequest = expandHandler,
+                            )
                         }
-                    }
-
-                    OrangeSnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = railStartPad, end = railEndPad, bottom = 16.dp)
-                            .navigationBarsPadding(),
-                    )
-                    OrangeOverlayHost(state = overlayHostState)
-                }
-            } else {
-                OrangeGlassSourceBox(
-                    state = backdropState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colors.pageBackground),
-                ) {
-                    content(PaddingValues(bottom = bottomPaddingDp))
-                }
-                CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(bottomPaddingDp)
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.28f to colors.pageBackground.copy(alpha = 0.72f),
-                                    0.48f to colors.pageBackground,
-                                    1.0f to colors.pageBackground,
-                                ),
-                            ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .onSizeChanged {
-                                if (!effectiveMinimized && it.height > 0) {
-                                    bottomBarHeightPx = it.height
-                                }
-                            },
-                    ) {
-                        OrangeFloatingBottomBar(
-                            items = navItems,
-                            selectedIndex = selectedIndex,
-                            onSelect = onSelect,
-                            backdropState = backdropState,
-                            trailingAction = hotCornerAction,
-                            minimized = effectiveMinimized,
-                            onExpandRequest = expandHandler,
+                        OrangeSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = bottomPaddingDp + 8.dp),
                         )
+                        OrangeOverlayHost(state = overlayHostState)
                     }
-                    OrangeSnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = bottomPaddingDp + 8.dp),
-                    )
-                    OrangeOverlayHost(state = overlayHostState)
                 }
             }
         }

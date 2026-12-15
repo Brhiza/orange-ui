@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
@@ -77,6 +78,12 @@ fun OrangeButton(
             .then(glassModifier)
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Button)
             .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = enabled)
+            .orangeHoverFocus(
+                cornerRadius = cornerRadius,
+                hoverColor = colors.textPrimary.copy(alpha = 0.05f),
+                focusRingColor = colors.primary.copy(alpha = 0.72f),
+                enabled = enabled,
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -135,12 +142,13 @@ fun OrangeIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember(size) { G2RoundedCornerShape(size / 2f) }
     val bgMod = if (useGlass) {
         Modifier.orangeGlass(level = OrangeGlassLevel.L1, shape = shape, cornerRadius = size / 2f)
     } else {
-        Modifier.background(OrangeTheme.colors.buttonGrayFill)
+        Modifier.background(colors.buttonGrayFill)
     }
 
     Box(
@@ -151,6 +159,12 @@ fun OrangeIconButton(
             .then(bgMod)
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
             .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = enabled)
+            .orangeHoverFocus(
+                cornerRadius = size / 2f,
+                hoverColor = colors.textPrimary.copy(alpha = 0.06f),
+                focusRingColor = colors.primary.copy(alpha = 0.72f),
+                enabled = enabled,
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },

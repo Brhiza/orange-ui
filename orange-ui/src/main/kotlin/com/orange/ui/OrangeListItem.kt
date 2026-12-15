@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
@@ -102,6 +103,16 @@ fun OrangeListItem(
         Modifier
     }
 
+    val hoverFocusModifier = if (enabled && (onClick != null || onLongClick != null)) {
+        Modifier.orangeHoverFocus(
+            cornerRadius = OrangeSpacing.CardCornerRadius,
+            hoverColor = colors.textPrimary.copy(alpha = 0.04f),
+            focusRingColor = colors.primary.copy(alpha = 0.72f),
+        )
+    } else {
+        Modifier
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -109,6 +120,7 @@ fun OrangeListItem(
             .clip(rowShape)
             .background(bgColor)
             .then(touchLightModifier)
+            .then(hoverFocusModifier)
             .then(clickModifier)
             .alpha(if (enabled) 1f else 0.45f)
             .semantics {

@@ -1,5 +1,5 @@
 import { Check, ChevronRight } from 'lucide-react'
-import type { SeedPreset } from '../data/catalogData'
+import type { SeedPreset } from '../data/themeAndMedia'
 import type { FormFactor } from './SimulatorTabs'
 
 const STATS = [
@@ -29,10 +29,12 @@ interface ListSettingsShared {
 
 export function SimulatorListTab(props: ListSettingsShared & { onToast: (msg: string) => void }) {
   const { formFactor, accent, cardBg, secondaryBg, textPrimary, textSecondary, divider, onToast } = props
-  const visibleStats = formFactor === 'fold' ? STATS : STATS.slice(0, 2)
+  const visibleStats = formFactor === 'tablet' ? STATS.slice(0, 3) : formFactor === 'fold' ? STATS : STATS.slice(0, 2)
+  const gridClass =
+    formFactor === 'tablet' ? 'grid grid-cols-3 gap-2.5' : formFactor === 'fold' ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5'
   return (
     <div className="space-y-3">
-      <div className={formFactor === 'fold' ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5'}>
+      <div className={gridClass}>
         {visibleStats.map((item) => (
           <div
             key={item.title}
@@ -123,9 +125,18 @@ export function SimulatorSettingsTab(
     onSeedChange,
   } = props
 
+  const containerClass =
+    formFactor === 'tablet'
+      ? 'grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr]'
+      : formFactor === 'fold'
+        ? 'grid grid-cols-5 gap-3'
+        : 'space-y-3'
+  const leftClass = formFactor === 'fold' ? 'col-span-3 space-y-2.5' : 'space-y-2.5'
+  const rightClass = formFactor === 'fold' ? 'col-span-2' : ''
+
   return (
-    <div className={formFactor === 'fold' ? 'grid grid-cols-5 gap-3' : 'space-y-3'}>
-      <div className={formFactor === 'fold' ? 'col-span-3 space-y-2.5' : 'space-y-2.5'}>
+    <div className={containerClass}>
+      <div className={leftClass}>
         <div className="rounded-[18px] px-3.5 py-1" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
           <SettingToggleRow
             title="纯黑 OLED 深色"
@@ -187,15 +198,19 @@ export function SimulatorSettingsTab(
         </div>
       </div>
 
-      <div className={formFactor === 'fold' ? 'col-span-2' : ''}>
+      <div className={rightClass}>
         <div className="rounded-[18px] p-3.5" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
           <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
-            {formFactor === 'fold' ? '4:6 主从双栏' : '直板单栏布局'}
+            {formFactor === 'tablet' ? '左栏 360dp 封顶 + 详情铺满' : formFactor === 'fold' ? '4:6 主从双栏' : '直板单栏布局'}
           </div>
           <div className="mt-1.5 space-y-1.5 text-xs" style={{ color: textSecondary }}>
-            <div>断点：{formFactor === 'fold' ? 'MEDIUM >= 600dp' : 'COMPACT < 600dp'}</div>
-            <div>导航：{formFactor === 'fold' ? '右侧 Duo 竖向胶囊' : '底部 54dp 悬浮胶囊'}</div>
-            <div>弹簧：stiffness 1500 · 阻尼 0.50</div>
+            <div>
+              断点：{formFactor === 'tablet' ? 'EXPANDED >= 900dp' : formFactor === 'fold' ? 'MEDIUM 600–899dp' : 'COMPACT < 600dp'}
+            </div>
+            <div>
+              导航：{formFactor === 'tablet' ? '左侧 224dp 常驻宽侧栏' : formFactor === 'fold' ? '右侧 Duo 竖向胶囊' : '底部 54dp 悬浮胶囊'}
+            </div>
+            <div>交互：{formFactor === 'tablet' ? '悬停高亮 · 焦点边框 · Esc 退栈' : 'stiffness 1500 · 阻尼 0.50'}</div>
           </div>
         </div>
       </div>

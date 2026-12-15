@@ -3,7 +3,7 @@ import { ExternalLink, Moon, Sun } from 'lucide-react'
 import { ComponentDirectory } from './components/ComponentDirectory'
 import { LiveWorkbench } from './components/LiveWorkbench'
 import { ScreenshotGallery } from './components/ScreenshotGallery'
-import { SEED_PRESETS } from './data/catalogData'
+import { SEED_PRESETS } from './data/themeAndMedia'
 
 const THEME_STORAGE_KEY = 'orange-ui-theme'
 

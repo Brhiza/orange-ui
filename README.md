@@ -7,33 +7,34 @@
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![API](https://img.shields.io/badge/API-26%2B%20(AGSL%2033%2B)-green.svg)](https://developer.android.com/about/versions/13)
 
-面向 Android **标准直板手机**与**大屏折叠屏**的 **OriginOS 7 + iPhone Duo Liquid Glass 风格 Jetpack Compose UI 组件库**。  
-参考 `compose-miuix-ui/miuix` 模块化工程架构，按 **vivo 直板机 & vivo X Fold6** 实机设计标尺校准，**零 Material 3 依赖**，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
+面向 Android **标准直板手机**、**大屏折叠屏**与**横屏平板**的 **OriginOS 7 + iPhone Duo Liquid Glass 风格 Jetpack Compose UI 组件库**。  
+参考 `compose-miuix-ui/miuix` 模块化工程架构，按 **vivo 直板机 / vivo X Fold6 / 平板** 设计标尺校准，**零 Material 3 依赖**，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
 
-> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏**、纯黑 OLED、6 套强调色、4 档液态玻璃质感与 50+ 组件速查）
+> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、纯黑 OLED、6 套强调色、4 档液态玻璃质感与 50+ 组件速查）
 
 ---
 
 ## 核心特性
 
 - **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与纯黑 OLED 深色（`#000000`）双态色板。
-- **直板手机单手友好体验（`< 600dp`）**：底部停靠 `54dp` 悬浮玻璃胶囊（`OrangeFloatingBottomBar`）+ **右下角独立拇指热区圆钮（`OrangeHotCornerButton`）**，列表下滑自动收纳为单圆钮、单列聚焦表单与卡片排布，纯黑 OLED 夜间护眼不刺眼。
-- **折叠屏大屏与 iPhone Duo 交互（`>= 600dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；接入 `Jetpack WindowManager` 感知 `FLAT / BOOK / TABLETOP` 实体铰链避让，`4:6` 主从双栏分屏与 `OrangeAdaptiveColumns` 自适应 1/2/3 列网格。
+- **直板手机单手体验（`< 600dp`）**：底部停靠 `54dp` 悬浮玻璃胶囊（`OrangeFloatingBottomBar`）+ **右下角独立拇指热区圆钮（`OrangeHotCornerButton`）**，列表下滑自动收纳为单圆钮、单列聚焦表单与卡片排布。
+- **折叠屏大屏与 Duo 交互（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；接入 `Jetpack WindowManager` 感知 `FLAT / BOOK / TABLETOP` 实体铰链避让与 `4:6` 主从双栏。
+- **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
 - **动态品牌色系统**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设），并支持 Android 12+ 壁纸动态取色。
 - **50+ 全场景组件**：涵盖数据仪表盘指标卡、通用列表、头像/头像组、步进器、OTP 验证码格、多行文本域、AI 对话输入底栏、同窗操作表、全屏双指缩放预览、模态玻璃侧滑抽屉与预测性返回导航栈。
 
 ---
 
-## 直板手机 vs 折叠屏双形态适配
+## 直板手机 · 折叠屏 · 平板三形态适配
 
-| 维度 | 直板手机 / 外屏（`COMPACT < 600dp`） | 折叠屏展开态（`MEDIUM 600–839dp`） |
-|---|---|---|
-| **主导航形态** | 底部 `54dp` 悬浮玻璃胶囊（`OrangeFloatingBottomBar`） | 右侧中下 `76dp` / `58dp` Duo 竖向胶囊（`OrangeNavigationRail`） |
-| **拇指快捷热区** | 底栏右侧独立 `54dp` 圆形热区钮（单手不跨屏） | 侧栏正下方 `10dp` 独立 `54dp` 圆形热区钮 |
-| **滚动自动收纳** | 列表下滑自动缩为单枚圆钮，上滑或点按回弹展开 | 列表下滑同样缩为单枚圆钮，内容区预留宽度锁稳不跳动 |
-| **内容网格与分栏** | 单列聚焦卡片与单页详情，减少横向视觉干扰 | `OrangeAdaptiveColumns` 2 列网格，`4:6` 铰链避让双栏 |
-| **浮层与弹窗** | 底部圆角操作表 / BottomSheet 贴合拇指区 | 同窗 `420dp` 限宽居中弹窗 / `320dp` 玻璃侧滑抽屉 |
+| 维度 | 直板手机（`< 600dp`） | 折叠屏展开（`600–899dp`） | 平板横屏 / 桌面窗（`>= 900dp`） |
+|---|---|---|---|
+| **主导航形态** | 底部 `54dp` 悬浮玻璃胶囊 | 右侧中下 Duo 竖向玻璃胶囊 | 左侧 `224dp` 常驻宽侧边栏（带标题与徽标） |
+| **快捷动作区** | 底栏右侧 `54dp` 圆形热区钮 | 侧栏下方 `54dp` 圆形热区钮 | 常驻侧栏底部独立操作槽位 |
+| **分栏与防拉长** | 单列聚焦，详情全屏切换 | `4:6` 主从双栏 + `BOOK`/`TABLETOP` 铰链避让 | 左栏封顶 `360dp` + 右侧详情铺满，内容限宽居中 |
+| **仪表盘列数** | `1` 列纵向卡片 | `2` 列自适应网格 | `3` 列自适应网格（玻璃卡双列限宽防长条） |
+| **输入与浮层** | 贴合拇指区底部面板 | 同窗 `420dp` 居中弹窗 / `320dp` 玻璃抽屉 | 原生鼠标悬停高亮、键盘焦点框、`Esc` 关浮层 |
 
 ---
 
@@ -66,6 +67,16 @@
     <td align="center" width="33%"><img src="docs/images/fold-dashboard-list.png" width="100%"/><br/><sub><b>响应式 2×2 指标卡、滚动页签与列表</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/fold-action-sheet.png" width="100%"/><br/><sub><b>同窗 L4 实时玻璃操作表</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/fold-modal-drawer.png" width="100%"/><br/><sub><b>同窗模态玻璃侧滑抽屉</b></sub></td>
+  </tr>
+</table>
+
+### 平板横屏实拍（2560×1600）
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/tablet-glass-lab.png" width="100%"/><br/><sub><b>左侧常驻宽侧栏与双列液态玻璃</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/tablet-dashboard-list.png" width="100%"/><br/><sub><b>3 列仪表盘指标卡与通用列表</b></sub></td>
+    <td align="center" width="33%"><img src="docs/images/tablet-settings-dark.png" width="100%"/><br/><sub><b>三栏设置、纯黑 OLED 与橘子橙主题</b></sub></td>
   </tr>
 </table>
 

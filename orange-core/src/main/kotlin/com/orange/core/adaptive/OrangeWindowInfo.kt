@@ -45,8 +45,7 @@ data class OrangeHingeInfo(
 )
 
 /**
- * 折叠屏与大屏自适应窗口信息。
- * 外屏 / 直板 `< 600dp`；Fold6 展开内屏 `>= 600dp`（支持 `4:6` 双栏分屏、左侧导航栏与真实铰链/悬停姿态避让）。
+ * 自适应窗口信息（直板手机 `< 600dp`、折叠屏内屏 `600–899dp`、宽屏平板/桌面 `>= 900dp`）。
  */
 @Immutable
 data class OrangeWindowInfo(
@@ -59,6 +58,15 @@ data class OrangeWindowInfo(
     val posture: OrangeFoldPosture = OrangeFoldPosture.FLAT,
     val hinge: OrangeHingeInfo = OrangeHingeInfo(),
 ) {
+    /** 是否处于折叠屏展开、平板或桌面等大屏环境（`>= 600dp`）。 */
+    val isLargeScreen: Boolean get() = widthClass != OrangeWidthClass.COMPACT
+
+    /** 是否处于 `>= 840dp` 扩展宽度档位。 */
+    val isExpanded: Boolean get() = widthClass == OrangeWidthClass.EXPANDED
+
+    /** 是否应采用平板/桌面左侧常驻宽侧栏与左栏封顶布局（`>= 900dp`，避开 Fold6 841dp 展开内屏）。 */
+    val usePermanentSidebar: Boolean get() = widthDp >= 900.dp
+
     val useNavigationRail: Boolean get() = widthClass != OrangeWidthClass.COMPACT
     val useTwoPaneLayout: Boolean
         get() = widthClass != OrangeWidthClass.COMPACT ||

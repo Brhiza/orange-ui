@@ -35,10 +35,20 @@ class OrangeWindowInfoTest {
 
     @Test
     fun expandedWidthIsClassifiedCorrectly() {
-        val info = classifyOrangeWindow(widthDp = 900.dp, heightDp = 700.dp)
-        assertEquals(OrangeWidthClass.EXPANDED, info.widthClass)
-        assertTrue(info.isFoldInner)
-        assertTrue(info.useNavigationRail)
+        val foldExpanded = classifyOrangeWindow(widthDp = 841.dp, heightDp = 944.dp)
+        assertEquals(OrangeWidthClass.EXPANDED, foldExpanded.widthClass)
+        assertTrue(foldExpanded.isFoldInner)
+        assertTrue(foldExpanded.isLargeScreen)
+        assertTrue(foldExpanded.isExpanded)
+        assertTrue(foldExpanded.useNavigationRail)
+        assertFalse(foldExpanded.usePermanentSidebar)
+
+        val tabletLandscape = classifyOrangeWindow(widthDp = 1280.dp, heightDp = 800.dp)
+        assertEquals(OrangeWidthClass.EXPANDED, tabletLandscape.widthClass)
+        assertTrue(tabletLandscape.isLargeScreen)
+        assertTrue(tabletLandscape.isExpanded)
+        assertTrue(tabletLandscape.useNavigationRail)
+        assertTrue(tabletLandscape.usePermanentSidebar)
     }
 
     @Test

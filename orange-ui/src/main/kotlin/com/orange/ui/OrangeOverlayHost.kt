@@ -2,10 +2,12 @@ package com.orange.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,6 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -67,12 +76,42 @@ fun OrangeOverlayHost(
     modifier: Modifier = Modifier,
 ) {
     val active = state.entries.toList()
+    val focusRequester = remember { FocusRequester() }
+    val topEntryId = active.lastOrNull()?.id
+
     if (active.isNotEmpty()) {
         BackHandler {
             active.lastOrNull()?.onDismissRequestState?.invoke()
         }
     }
-    Box(modifier = modifier.fillMaxSize()) {
+
+    LaunchedEffect(topEntryId) {
+        if (topEntryId != null) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
+
+    val keyDismissModifier = if (active.isNotEmpty()) {
+        Modifier
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
+                    active.lastOrNull()?.onDismissRequestState?.invoke()
+                    true
+                } else {
+                    false
+                }
+            }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(keyDismissModifier),
+    ) {
         active.forEach { entry ->
             key(entry.id) {
                 Box(modifier = Modifier.fillMaxSize()) {
