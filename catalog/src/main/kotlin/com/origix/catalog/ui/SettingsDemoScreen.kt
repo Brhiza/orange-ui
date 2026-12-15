@@ -26,8 +26,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.origix.core.motion.origixOverScroll
+import com.origix.core.theme.OrigixColorSeedPreset
 import com.origix.core.theme.OrigixTexturedTier
 import com.origix.core.theme.OrigixTheme
+import com.origix.glass.OrigixGlassQuality
 import com.origix.navigation.OrigixTwoPaneLayout
 import com.origix.preference.OrigixCheckboxPreference
 import com.origix.preference.OrigixDropdownPreference
@@ -52,14 +54,22 @@ fun SettingsDemoScreen(
     onTouchLightChange: (Boolean) -> Unit,
     hapticsEnabled: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    seedPresetIndex: Int = 0,
+    onSeedPresetChange: (Int) -> Unit = {},
+    glassQualityIndex: Int = 0,
+    onGlassQualityChange: (Int) -> Unit = {},
     navModeIndex: Int = 0,
     onNavModeChange: (Int) -> Unit = {},
     compactRail: Boolean = false,
     onCompactRailChange: (Boolean) -> Unit = {},
+    autoMinimizeNav: Boolean = true,
+    onAutoMinimizeNavChange: (Boolean) -> Unit = {},
 ) {
     val windowInfo = OrigixTheme.windowInfo
     val layoutDir = LocalLayoutDirection.current
     val tiers = OrigixTexturedTier.entries
+    val seedPresets = OrigixColorSeedPreset.entries
+    val glassQualities = OrigixGlassQuality.entries
     val navModes = listOf("右侧热区", "左侧左手", "底部居中")
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
@@ -89,6 +99,22 @@ fun SettingsDemoScreen(
                             options = tiers.map { it.displayName },
                             selectedIndex = tiers.indexOf(texturedTier),
                             onSelectedIndexChange = { onTexturedTierChange(tiers[it]) },
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixDropdownPreference(
+                            title = "主题强调色",
+                            summary = "内置多套品牌种子色与系统动态取色",
+                            options = seedPresets.map { it.displayName },
+                            selectedIndex = seedPresetIndex,
+                            onSelectedIndexChange = onSeedPresetChange,
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixDropdownPreference(
+                            title = "玻璃性能档位",
+                            summary = "控制离屏采样分辨率与高刷稳帧策略",
+                            options = glassQualities.map { it.displayName },
+                            selectedIndex = glassQualityIndex,
+                            onSelectedIndexChange = onGlassQualityChange,
                         )
                         OrigixPreferenceDivider()
                         OrigixSwitchPreference(
@@ -124,9 +150,16 @@ fun SettingsDemoScreen(
                         OrigixPreferenceDivider()
                         OrigixSwitchPreference(
                             title = "纯图标精简侧栏",
-                            summary = "隐藏侧栏文字标签，收窄至 58dp",
+                            summary = "隐藏文字并支持长按浮出标签",
                             checked = compactRail,
                             onCheckedChange = onCompactRailChange,
+                        )
+                        OrigixPreferenceDivider()
+                        OrigixSwitchPreference(
+                            title = "滚动自动收纳导航",
+                            summary = "向下浏览自动缩为圆形入口",
+                            checked = autoMinimizeNav,
+                            onCheckedChange = onAutoMinimizeNavChange,
                         )
                     }
 

@@ -4,11 +4,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.origix.core.adaptive.OrigixWindowInfo
 import com.origix.core.adaptive.classifyOrigixWindow
 import com.origix.core.adaptive.rememberOrigixWindowInfo
-import androidx.compose.ui.unit.dp
 import com.origix.core.haptics.LocalOrigixHapticsEnabled
 
 val LocalOrigixColors = staticCompositionLocalOf { lightOrigixColorScheme() }
@@ -28,13 +31,29 @@ fun OrigixTheme(
     texturedTier: OrigixTexturedTier = OrigixTexturedTier.NATURAL,
     touchLightEnabled: Boolean = true,
     hapticsEnabled: Boolean = true,
-    colorScheme: OrigixColorScheme = if (darkTheme) darkOrigixColorScheme() else lightOrigixColorScheme(),
+    seedColor: Color? = null,
+    dynamicColor: Boolean = false,
+    tintSurfaces: Boolean = false,
+    colorScheme: OrigixColorScheme? = null,
     typography: OrigixTypography = OrigixTypography(),
     windowInfo: OrigixWindowInfo = rememberOrigixWindowInfo(),
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    val resolvedColorScheme = colorScheme ?: when {
+        dynamicColor -> remember(context, darkTheme, tintSurfaces) {
+            dynamicOrigixColorScheme(context, darkTheme, tintSurfaces)
+        }
+        seedColor != null -> remember(seedColor, darkTheme, tintSurfaces) {
+            origixColorSchemeFromSeed(seedColor, darkTheme, tintSurfaces)
+        }
+        else -> remember(darkTheme) {
+            if (darkTheme) darkOrigixColorScheme() else lightOrigixColorScheme()
+        }
+    }
+
     CompositionLocalProvider(
-        LocalOrigixColors provides colorScheme,
+        LocalOrigixColors provides resolvedColorScheme,
         LocalOrigixTypography provides typography,
         LocalOrigixTexturedTier provides texturedTier,
         LocalOrigixTouchLightEnabled provides touchLightEnabled,

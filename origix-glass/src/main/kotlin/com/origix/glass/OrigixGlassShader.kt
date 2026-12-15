@@ -29,6 +29,8 @@ internal object OrigixGlassShader {
         uniform float innerLightIntensity;
         uniform float innerLightStrokePx;
         uniform float isDark;
+        uniform float2 pointerPos;
+        uniform float pointerGlow;
 
         float sdRoundBox(float2 p, float2 b, float r) {
             float2 q = abs(p) - b + float2(r);
@@ -101,6 +103,16 @@ internal object OrigixGlassShader {
                 rgb = mix(rgb, half3(1.0), half(clamp(edgeFactor * 0.65, 0.0, 0.85)));
             }
 
+            // 5. 跟手边缘镜面高光（仅触控激活时生效，按径向热度点亮胶囊内缘）
+            if (pointerGlow > 0.01 && distInside >= 0.0 && distInside <= innerLightStrokePx * 2.4 + 4.0) {
+                float rimBand = 1.0 - smoothstep(0.0, innerLightStrokePx * 2.2 + 3.0, distInside);
+                float distToPtr = length(fragCoord - pointerPos);
+                float radius = max(min(resolution.x, resolution.y) * 0.85, 64.0);
+                float hotspot = 1.0 - smoothstep(0.0, radius, distToPtr);
+                float glow = rimBand * (hotspot * hotspot) * pointerGlow * (isDark > 0.5 ? 0.55 : 0.72);
+                rgb = mix(rgb, half3(1.0), half(clamp(glow, 0.0, 0.75)));
+            }
+
             return half4(rgb, half(1.0));
         }
     """
@@ -119,6 +131,10 @@ internal class OrigixGlassEffectCache {
     private var lastBlurPx: Float = -1f
     private var lastRefractionRangePx: Float = -1f
     private var lastIntensity: Float = -1f
+    private var lastPointerX: Float = -1f
+    private var lastPointerY: Float = -1f
+    private var lastPointerGlow: Float = -1f
+    private var lastStrokeScale: Float = -1f
     private var cachedEffect: ComposeRenderEffect? = null
 
     fun getOrCreate(
@@ -129,9 +145,16 @@ internal class OrigixGlassEffectCache {
         blurPx: Float,
         refractionRangePx: Float,
         intensity: Float = 1f,
+        pointerX: Float = 0f,
+        pointerY: Float = 0f,
+        pointerGlow: Float = 0f,
+        strokeScale: Float = 1f,
     ): ComposeRenderEffect {
         val alpha = intensity.coerceIn(0f, 1f)
+        val glow = pointerGlow.coerceIn(0f, 1f)
         val existing = cachedEffect
+        val pointerMatches = glow <= 0.01f ||
+            (abs(lastPointerX - pointerX) < 2f && abs(lastPointerY - pointerY) < 2f)
         if (existing != null &&
             lastSpec == spec &&
             abs(lastWidthPx - widthPx) < 0.25f &&
@@ -139,7 +162,10 @@ internal class OrigixGlassEffectCache {
             abs(lastCornerRadiusPx - cornerRadiusPx) < 0.25f &&
             abs(lastBlurPx - blurPx) < 0.25f &&
             abs(lastRefractionRangePx - refractionRangePx) < 0.25f &&
-            abs(lastIntensity - alpha) < 0.01f
+            abs(lastIntensity - alpha) < 0.01f &&
+            abs(lastPointerGlow - glow) < 0.02f &&
+            abs(lastStrokeScale - strokeScale) < 0.01f &&
+            pointerMatches
         ) {
             return existing
         }
@@ -149,7 +175,7 @@ internal class OrigixGlassEffectCache {
         val effectiveLight = spec.innerLightIntensity * alpha
         val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
 
-        val rawEffect = if (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && alpha >= 0.99f) {
+        val rawEffect = if (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f) {
             blurEffect
         } else {
             shader.setFloatUniform("resolution", widthPx, heightPx)
@@ -179,8 +205,10 @@ internal class OrigixGlassEffectCache {
             )
             shader.setFloatUniform("saturation", spec.saturationBoost * alpha)
             shader.setFloatUniform("innerLightIntensity", effectiveLight)
-            shader.setFloatUniform("innerLightStrokePx", spec.innerLightStrokeWidthPx)
+            shader.setFloatUniform("innerLightStrokePx", (spec.innerLightStrokeWidthPx * strokeScale).coerceAtLeast(1.25f))
             shader.setFloatUniform("isDark", if (spec.isDark) 1f else 0f)
+            shader.setFloatUniform("pointerPos", pointerX, pointerY)
+            shader.setFloatUniform("pointerGlow", glow * alpha)
             val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
             RenderEffect.createChainEffect(glassEffect, blurEffect)
         }
@@ -193,6 +221,10 @@ internal class OrigixGlassEffectCache {
         lastBlurPx = blurPx
         lastRefractionRangePx = refractionRangePx
         lastIntensity = alpha
+        lastPointerX = pointerX
+        lastPointerY = pointerY
+        lastPointerGlow = glow
+        lastStrokeScale = strokeScale
         cachedEffect = composed
         return composed
     }

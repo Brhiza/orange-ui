@@ -39,14 +39,15 @@ dependencies {
     api(project(":origix-glass"))
     api(project(":origix-ui"))
     implementation(libs.androidx.activity.compose)
+    testImplementation(libs.junit)
 }
 
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = "io.github.origix"
+            groupId = providers.gradleProperty("origix.group").get()
             artifactId = "origix-navigation"
-            version = "0.3.0-alpha01"
+            version = providers.gradleProperty("origix.version").get()
             pom {
                 name.set("Origix Navigation")
                 description.set("OriginOS 7 adaptive bottom bar, rail, hinge-aware two-pane split, and predictive back navigation host.")

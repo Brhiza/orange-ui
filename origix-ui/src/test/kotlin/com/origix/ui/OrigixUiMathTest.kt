@@ -1,6 +1,8 @@
 package com.origix.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrigixUiMathTest {
@@ -72,5 +74,42 @@ class OrigixUiMathTest {
             preferEndAlignment = false,
         )
         assertEquals(windowW - 360 - margin, clampedRight.x)
+    }
+
+    @Test
+    fun anchoredMenuPlacementComputesQuadrantTransformOrigin() {
+        val topRightMenu = calculateAnchoredMenuPlacement(
+            anchorLeft = 940,
+            anchorTop = 80,
+            anchorRight = 1040,
+            anchorBottom = 160,
+            menuWidth = 360,
+            menuHeight = 400,
+            windowWidth = 1080,
+            windowHeight = 2400,
+            marginPx = 24,
+            gapPx = 12,
+            preferEndAlignment = true,
+        )
+        assertFalse(topRightMenu.flippedAbove)
+        assertTrue(topRightMenu.transformOrigin.pivotFractionX > 0.7f)
+        assertEquals(0f, topRightMenu.transformOrigin.pivotFractionY, 0.01f)
+
+        val bottomRightFlipped = calculateAnchoredMenuPlacement(
+            anchorLeft = 920,
+            anchorTop = 2160,
+            anchorRight = 1040,
+            anchorBottom = 2240,
+            menuWidth = 360,
+            menuHeight = 400,
+            windowWidth = 1080,
+            windowHeight = 2400,
+            marginPx = 24,
+            gapPx = 12,
+            preferEndAlignment = true,
+        )
+        assertTrue(bottomRightFlipped.flippedAbove)
+        assertTrue(bottomRightFlipped.transformOrigin.pivotFractionX > 0.7f)
+        assertEquals(1f, bottomRightFlipped.transformOrigin.pivotFractionY, 0.01f)
     }
 }

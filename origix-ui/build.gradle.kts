@@ -45,9 +45,9 @@ dependencies {
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = "io.github.origix"
+            groupId = providers.gradleProperty("origix.group").get()
             artifactId = "origix-ui"
-            version = "0.3.0-alpha01"
+            version = providers.gradleProperty("origix.version").get()
             pom {
                 name.set("Origix UI")
                 description.set("OriginOS 7 Jetpack Compose UI component library with in-window glass overlays and MIUIX-grade interaction.")

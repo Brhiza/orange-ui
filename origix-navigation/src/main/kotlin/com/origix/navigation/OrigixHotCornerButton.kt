@@ -55,6 +55,7 @@ fun OrigixHotCornerButton(
             shape = shape,
             cornerRadius = size / 2f,
             backdropState = backdropState,
+            interactiveSpecular = true,
         )
     }
 

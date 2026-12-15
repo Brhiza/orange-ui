@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,7 @@ fun OrigixAdaptiveScaffold(
     compactRail: Boolean = false,
     railMinimized: Boolean = false,
     onRailExpandRequest: (() -> Unit)? = null,
+    navScrollBehavior: OrigixNavScrollBehavior? = null,
     hotCornerAction: (@Composable () -> Unit)? = null,
     backdropState: OrigixGlassBackdropState = rememberOrigixGlassBackdrop(),
     overlayHostState: OrigixOverlayHostState = rememberOrigixOverlayHostState(),
@@ -84,16 +87,40 @@ fun OrigixAdaptiveScaffold(
         OrigixNavLayoutMode.FloatingBottomBar -> false
         OrigixNavLayoutMode.FloatingSideRail -> true
     }
+    val effectiveMinimized = railMinimized || (navScrollBehavior?.isMinimized == true)
+    val expandHandler: (() -> Unit)? = remember(navScrollBehavior, onRailExpandRequest) {
+        if (navScrollBehavior != null || onRailExpandRequest != null) {
+            {
+                navScrollBehavior?.expand()
+                onRailExpandRequest?.invoke()
+            }
+        } else {
+            null
+        }
+    }
+    val scrollModifier = if (navScrollBehavior != null) {
+        Modifier.nestedScroll(navScrollBehavior.nestedScrollConnection)
+    } else {
+        Modifier
+    }
 
-    CompositionLocalProvider(LocalOrigixOverlayHost provides overlayHostState) {
+    LaunchedEffect(selectedIndex) {
+        navScrollBehavior?.expand()
+    }
+
+    CompositionLocalProvider(
+        LocalOrigixOverlayHost provides overlayHostState,
+        LocalOrigixNavScrollBehavior provides navScrollBehavior,
+    ) {
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(colors.pageBackground),
+                .background(colors.pageBackground)
+                .then(scrollModifier),
         ) {
             if (useRail) {
                 val railReserve = when {
-                    railMinimized -> 0.dp
+                    railMinimized && navScrollBehavior == null -> 0.dp
                     compactRail -> 74.dp
                     else -> 92.dp
                 }
@@ -149,8 +176,8 @@ fun OrigixAdaptiveScaffold(
                             backdropState = backdropState,
                             side = railSide,
                             compactIconOnly = compactRail,
-                            minimized = railMinimized,
-                            onExpandRequest = onRailExpandRequest,
+                            minimized = effectiveMinimized,
+                            onExpandRequest = expandHandler,
                         )
                         if (hotCornerAction != null) {
                             hotCornerAction()
@@ -193,7 +220,11 @@ fun OrigixAdaptiveScaffold(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .onSizeChanged { bottomBarHeightPx = it.height },
+                            .onSizeChanged {
+                                if (!effectiveMinimized && it.height > 0) {
+                                    bottomBarHeightPx = it.height
+                                }
+                            },
                     ) {
                         OrigixFloatingBottomBar(
                             items = navItems,
@@ -201,6 +232,8 @@ fun OrigixAdaptiveScaffold(
                             onSelect = onSelect,
                             backdropState = backdropState,
                             trailingAction = hotCornerAction,
+                            minimized = effectiveMinimized,
+                            onExpandRequest = expandHandler,
                         )
                     }
                     OrigixSnackbarHost(

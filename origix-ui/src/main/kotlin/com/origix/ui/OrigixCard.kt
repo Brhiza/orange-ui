@@ -88,6 +88,7 @@ fun OrigixGlassCard(
         horizontal = OrigixSpacing.CardPaddingHorizontal,
         vertical = OrigixSpacing.CardPaddingVertical,
     ),
+    interactiveSpecular: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -112,6 +113,7 @@ fun OrigixGlassCard(
                 shape = shape,
                 cornerRadius = cornerRadius,
                 backdropState = backdropState,
+                interactiveSpecular = interactiveSpecular,
             )
             .then(touchModifier)
             .padding(contentPadding),

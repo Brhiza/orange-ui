@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,15 +33,19 @@ import com.origix.catalog.ui.ComponentsScreen
 import com.origix.catalog.ui.GlassLabScreen
 import com.origix.catalog.ui.SettingsDemoScreen
 import com.origix.core.motion.OrigixNoSystemOverscroll
+import com.origix.core.theme.OrigixColorSeedPreset
 import com.origix.core.theme.OrigixTexturedTier
 import com.origix.core.theme.OrigixTheme
 import com.origix.core.theme.readSystemTexturedTier
 import com.origix.core.theme.readSystemTouchLightEnabled
+import com.origix.glass.LocalOrigixGlassQuality
+import com.origix.glass.OrigixGlassQuality
 import com.origix.navigation.OrigixAdaptiveScaffold
 import com.origix.navigation.OrigixHotCornerButton
 import com.origix.navigation.OrigixNavItem
 import com.origix.navigation.OrigixNavLayoutMode
 import com.origix.navigation.OrigixRailSide
+import com.origix.navigation.rememberOrigixNavScrollBehavior
 import com.origix.ui.rememberOrigixSnackbarHostState
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +60,14 @@ class MainActivity : ComponentActivity() {
             var texturedTier by rememberSaveable { mutableStateOf(initialTier) }
             var touchLightEnabled by rememberSaveable { mutableStateOf(initialTouchLight) }
             var hapticsEnabled by rememberSaveable { mutableStateOf(true) }
+            var seedPresetIndex by rememberSaveable { mutableIntStateOf(0) }
+            var glassQualityIndex by rememberSaveable { mutableIntStateOf(0) }
+            var autoMinimizeNav by rememberSaveable { mutableStateOf(true) }
+
+            val seedPresets = OrigixColorSeedPreset.entries
+            val seedPreset = seedPresets[seedPresetIndex.coerceIn(0, seedPresets.lastIndex)]
+            val qualityPresets = OrigixGlassQuality.entries
+            val glassQuality = qualityPresets[glassQualityIndex.coerceIn(0, qualityPresets.lastIndex)]
 
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
@@ -75,18 +88,28 @@ class MainActivity : ComponentActivity() {
                 texturedTier = texturedTier,
                 touchLightEnabled = touchLightEnabled,
                 hapticsEnabled = hapticsEnabled,
+                seedColor = seedPreset.seedColor,
+                dynamicColor = seedPreset == OrigixColorSeedPreset.Dynamic,
             ) {
-                OrigixNoSystemOverscroll {
-                    OrigixCatalogRoot(
-                        darkTheme = darkTheme,
-                        onDarkThemeChange = { darkTheme = it },
-                        texturedTier = texturedTier,
-                        onTexturedTierChange = { texturedTier = it },
-                        touchLightEnabled = touchLightEnabled,
-                        onTouchLightChange = { touchLightEnabled = it },
-                        hapticsEnabled = hapticsEnabled,
-                        onHapticsChange = { hapticsEnabled = it },
-                    )
+                CompositionLocalProvider(LocalOrigixGlassQuality provides glassQuality) {
+                    OrigixNoSystemOverscroll {
+                        OrigixCatalogRoot(
+                            darkTheme = darkTheme,
+                            onDarkThemeChange = { darkTheme = it },
+                            texturedTier = texturedTier,
+                            onTexturedTierChange = { texturedTier = it },
+                            touchLightEnabled = touchLightEnabled,
+                            onTouchLightChange = { touchLightEnabled = it },
+                            hapticsEnabled = hapticsEnabled,
+                            onHapticsChange = { hapticsEnabled = it },
+                            seedPresetIndex = seedPresetIndex,
+                            onSeedPresetChange = { seedPresetIndex = it },
+                            glassQualityIndex = glassQualityIndex,
+                            onGlassQualityChange = { glassQualityIndex = it },
+                            autoMinimizeNav = autoMinimizeNav,
+                            onAutoMinimizeNavChange = { autoMinimizeNav = it },
+                        )
+                    }
                 }
             }
         }
@@ -103,12 +126,19 @@ private fun OrigixCatalogRoot(
     onTouchLightChange: (Boolean) -> Unit,
     hapticsEnabled: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    seedPresetIndex: Int,
+    onSeedPresetChange: (Int) -> Unit,
+    glassQualityIndex: Int,
+    onGlassQualityChange: (Int) -> Unit,
+    autoMinimizeNav: Boolean,
+    onAutoMinimizeNavChange: (Boolean) -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var navModeIndex by rememberSaveable { mutableIntStateOf(0) }
     var compactRail by rememberSaveable { mutableStateOf(false) }
     val colors = OrigixTheme.colors
     val snackbarHostState = rememberOrigixSnackbarHostState()
+    val navScrollBehavior = rememberOrigixNavScrollBehavior()
 
     val navLayoutMode = when (navModeIndex) {
         2 -> OrigixNavLayoutMode.FloatingBottomBar
@@ -164,6 +194,7 @@ private fun OrigixCatalogRoot(
         navLayoutMode = navLayoutMode,
         railSide = railSide,
         compactRail = compactRail,
+        navScrollBehavior = if (autoMinimizeNav) navScrollBehavior else null,
         snackbarHostState = snackbarHostState,
         hotCornerAction = {
             when (selectedTab) {
@@ -233,10 +264,16 @@ private fun OrigixCatalogRoot(
                 onTouchLightChange = onTouchLightChange,
                 hapticsEnabled = hapticsEnabled,
                 onHapticsChange = onHapticsChange,
+                seedPresetIndex = seedPresetIndex,
+                onSeedPresetChange = onSeedPresetChange,
+                glassQualityIndex = glassQualityIndex,
+                onGlassQualityChange = onGlassQualityChange,
                 navModeIndex = navModeIndex,
                 onNavModeChange = { navModeIndex = it },
                 compactRail = compactRail,
                 onCompactRailChange = { compactRail = it },
+                autoMinimizeNav = autoMinimizeNav,
+                onAutoMinimizeNavChange = onAutoMinimizeNavChange,
             )
         }
     }

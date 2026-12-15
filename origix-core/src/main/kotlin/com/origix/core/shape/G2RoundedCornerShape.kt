@@ -3,6 +3,7 @@ package com.origix.core.shape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -70,6 +71,7 @@ internal fun computeG2CornerMetrics(
 /**
  * OriginOS 7 G2 连续曲率平滑圆角 [CornerBasedShape]。
  */
+@Immutable
 class G2RoundedCornerShape(
     topStart: CornerSize,
     topEnd: CornerSize,

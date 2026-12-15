@@ -32,4 +32,11 @@ class OrigixGlassSpecsTest {
         val natural = OrigixGlassSpecs.resolve(OrigixGlassLevel.L2, OrigixTexturedTier.NATURAL, false)
         assertTrue(real.blurRadiusNormalized < natural.blurRadiusNormalized)
     }
+
+    @Test
+    fun qualityPresetsDecreaseCaptureScaleMonotonically() {
+        assertTrue(OrigixGlassQuality.High.captureScale > OrigixGlassQuality.Balanced.captureScale)
+        assertTrue(OrigixGlassQuality.Balanced.captureScale > OrigixGlassQuality.LowPower.captureScale)
+        assertTrue(OrigixGlassQuality.LowPower.captureScale > 0f)
+    }
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +55,7 @@ import com.origix.glass.origixTouchLight
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+@Immutable
 data class OrigixMenuItem(
     val title: String,
     val subtitle: String? = null,
@@ -61,11 +64,58 @@ data class OrigixMenuItem(
     val onClick: () -> Unit,
 )
 
+internal data class OrigixAnchoredMenuPlacement(
+    val offset: IntOffset,
+    val transformOrigin: TransformOrigin,
+    val flippedAbove: Boolean,
+)
+
 /**
- * 锚点自适应防溢出菜单定位计算：
- * - 优先在锚点下方展开；若下方越出可视安全区且上方空间更充分，自动向上翻转；
- * - 水平方向支持左对齐或右对齐，并始终夹紧在安全边距范围内。
+ * 锚点自适应防溢出菜单定位与缩放原点计算：
+ * - 优先在锚点下方展开；若下方越出可视安全区且上方空间更充分，自动向上翻转并将缩放原点设到底边；
+ * - 根据锚点水平中心相对菜单的位置动态对齐水平缩放轴，使菜单从触发按钮处原地弹开。
  */
+internal fun calculateAnchoredMenuPlacement(
+    anchorLeft: Int,
+    anchorTop: Int,
+    anchorRight: Int,
+    anchorBottom: Int,
+    menuWidth: Int,
+    menuHeight: Int,
+    windowWidth: Int,
+    windowHeight: Int,
+    marginPx: Int,
+    gapPx: Int,
+    preferEndAlignment: Boolean = false,
+): OrigixAnchoredMenuPlacement {
+    val maxX = max(marginPx, windowWidth - menuWidth - marginPx)
+    val rawX = if (preferEndAlignment) anchorRight - menuWidth else anchorLeft
+    val x = rawX.coerceIn(marginPx, maxX)
+
+    val belowY = anchorBottom + gapPx
+    val aboveY = anchorTop - gapPx - menuHeight
+    val spaceBelow = windowHeight - marginPx - belowY
+    val spaceAbove = anchorTop - gapPx - marginPx
+    val flippedAbove = !(menuHeight <= spaceBelow || spaceBelow >= spaceAbove)
+    val y = if (!flippedAbove) {
+        belowY.coerceIn(marginPx, max(marginPx, windowHeight - menuHeight - marginPx))
+    } else {
+        aboveY.coerceIn(marginPx, max(marginPx, windowHeight - menuHeight - marginPx))
+    }
+    val anchorCenterX = (anchorLeft + anchorRight) * 0.5f
+    val pivotX = if (menuWidth > 0) {
+        ((anchorCenterX - x) / menuWidth.toFloat()).coerceIn(0.08f, 0.92f)
+    } else {
+        if (preferEndAlignment) 0.92f else 0.08f
+    }
+    val pivotY = if (flippedAbove) 1f else 0f
+    return OrigixAnchoredMenuPlacement(
+        offset = IntOffset(x, y),
+        transformOrigin = TransformOrigin(pivotX, pivotY),
+        flippedAbove = flippedAbove,
+    )
+}
+
 internal fun calculateAnchoredMenuOffset(
     anchorLeft: Int,
     anchorTop: Int,
@@ -78,22 +128,19 @@ internal fun calculateAnchoredMenuOffset(
     marginPx: Int,
     gapPx: Int,
     preferEndAlignment: Boolean = false,
-): IntOffset {
-    val maxX = max(marginPx, windowWidth - menuWidth - marginPx)
-    val rawX = if (preferEndAlignment) anchorRight - menuWidth else anchorLeft
-    val x = rawX.coerceIn(marginPx, maxX)
-
-    val belowY = anchorBottom + gapPx
-    val aboveY = anchorTop - gapPx - menuHeight
-    val spaceBelow = windowHeight - marginPx - belowY
-    val spaceAbove = anchorTop - gapPx - marginPx
-    val y = if (menuHeight <= spaceBelow || spaceBelow >= spaceAbove) {
-        belowY.coerceIn(marginPx, max(marginPx, windowHeight - menuHeight - marginPx))
-    } else {
-        aboveY.coerceIn(marginPx, max(marginPx, windowHeight - menuHeight - marginPx))
-    }
-    return IntOffset(x, y)
-}
+): IntOffset = calculateAnchoredMenuPlacement(
+    anchorLeft = anchorLeft,
+    anchorTop = anchorTop,
+    anchorRight = anchorRight,
+    anchorBottom = anchorBottom,
+    menuWidth = menuWidth,
+    menuHeight = menuHeight,
+    windowWidth = windowWidth,
+    windowHeight = windowHeight,
+    marginPx = marginPx,
+    gapPx = gapPx,
+    preferEndAlignment = preferEndAlignment,
+).offset
 
 /**
  * 同窗自适应锚点玻璃菜单容器，供 [OrigixPopupMenu] 与 [OrigixDropdown] 共用。
@@ -147,8 +194,8 @@ internal fun OrigixAnchoredOverlayMenu(
         var windowSize by remember { mutableStateOf(IntSize.Zero) }
         var menuSize by remember { mutableStateOf(IntSize.Zero) }
 
-        val computedOffset = if (windowSize.width > 0 && menuSize.width > 0) {
-            calculateAnchoredMenuOffset(
+        val placement = if (windowSize.width > 0 && menuSize.width > 0) {
+            calculateAnchoredMenuPlacement(
                 anchorLeft = anchorBoundsInWindow.left.roundToInt(),
                 anchorTop = anchorBoundsInWindow.top.roundToInt(),
                 anchorRight = anchorBoundsInWindow.right.roundToInt(),
@@ -162,9 +209,13 @@ internal fun OrigixAnchoredOverlayMenu(
                 preferEndAlignment = preferEndAlignment,
             )
         } else {
-            IntOffset(
-                x = anchorBoundsInWindow.left.roundToInt().coerceAtLeast(marginPx),
-                y = anchorBoundsInWindow.bottom.roundToInt() + gapPx,
+            OrigixAnchoredMenuPlacement(
+                offset = IntOffset(
+                    x = anchorBoundsInWindow.left.roundToInt().coerceAtLeast(marginPx),
+                    y = anchorBoundsInWindow.bottom.roundToInt() + gapPx,
+                ),
+                transformOrigin = TransformOrigin(if (preferEndAlignment) 0.92f else 0.08f, 0f),
+                flippedAbove = false,
             )
         }
 
@@ -178,15 +229,17 @@ internal fun OrigixAnchoredOverlayMenu(
                     onClick = onDismissRequest,
                 ),
         ) {
-            Box(modifier = Modifier.offset { computedOffset }) {
+            Box(modifier = Modifier.offset { placement.offset }) {
                 AnimatedVisibility(
                     visibleState = transitionState,
                     enter = fadeIn(tween(150)) + scaleIn(
-                        initialScale = 0.90f,
+                        initialScale = 0.84f,
+                        transformOrigin = placement.transformOrigin,
                         animationSpec = OrigixMotion.snappySpring(),
                     ),
                     exit = fadeOut(tween(130)) + scaleOut(
-                        targetScale = 0.94f,
+                        targetScale = 0.90f,
+                        transformOrigin = placement.transformOrigin,
                         animationSpec = tween(130),
                     ),
                 ) {

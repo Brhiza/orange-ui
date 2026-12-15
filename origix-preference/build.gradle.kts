@@ -42,9 +42,9 @@ dependencies {
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = "io.github.origix"
+            groupId = providers.gradleProperty("origix.group").get()
             artifactId = "origix-preference"
-            version = "0.3.0-alpha01"
+            version = providers.gradleProperty("origix.version").get()
             pom {
                 name.set("Origix Preference")
                 description.set("OriginOS 7 grouped settings cards and preference items for Jetpack Compose.")

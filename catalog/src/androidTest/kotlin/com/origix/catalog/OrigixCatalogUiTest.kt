@@ -20,7 +20,7 @@ class OrigixCatalogUiTest {
 
     @Test
     fun tabsSwitchAndBasicFormComponentsWork() {
-        rule.onNodeWithText("界面质感档位").assertIsDisplayed()
+        rule.onNodeWithText("界面质感档位", substring = true).assertIsDisplayed()
 
         // 切至「组件」页 -> 校验基础组件、Chip、可折叠表单校验
         rule.onNodeWithText("组件").performClick()
@@ -68,5 +68,23 @@ class OrigixCatalogUiTest {
         // 切至「设置」页
         rule.onNodeWithText("设置").performClick()
         rule.onNodeWithText("视觉与触感").assertIsDisplayed()
+    }
+
+    @Test
+    fun themeSeedAndDuoNavigationControlsWork() {
+        rule.onNodeWithText("设置").performClick()
+        rule.onNodeWithText("OriginOS 蓝").performClick()
+        rule.onNodeWithText("翠绿").performClick()
+        rule.onNodeWithText("翠绿").assertIsDisplayed()
+
+        rule.onNodeWithText("高画质").performClick()
+        rule.onNodeWithText("均衡").performClick()
+        rule.onNodeWithText("均衡").assertIsDisplayed()
+
+        val compactRailItem = rule.onNodeWithText("纯图标精简侧栏")
+        compactRailItem.performScrollTo()
+        compactRailItem.performClick()
+
+        rule.onNodeWithText("滚动自动收纳导航").performScrollTo().assertIsDisplayed()
     }
 }

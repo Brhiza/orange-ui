@@ -40,6 +40,7 @@ import com.origix.core.motion.rememberOrigixTopAppBarScrollBehavior
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTexturedTier
 import com.origix.core.theme.OrigixTheme
+import com.origix.glass.LocalOrigixGlassQuality
 import com.origix.glass.OrigixGlassLevel
 import com.origix.glass.OrigixGlassSpecs
 import com.origix.glass.OrigixGlassSourceBox
@@ -70,6 +71,7 @@ fun GlassLabScreen(
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var cornerDp by remember { mutableFloatStateOf(20f) }
     val tiers = OrigixTexturedTier.entries
+    val glassQuality = LocalOrigixGlassQuality.current
 
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
@@ -104,7 +106,7 @@ fun GlassLabScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 BasicText(
-                    text = "界面质感档位",
+                    text = "界面质感档位（${glassQuality.displayName} · ${glassQuality.captureScale}x）",
                     style = OrigixTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -199,7 +201,6 @@ fun GlassLabScreen(
             backdropState = localBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(start = startPad, end = endPad)
                 .onSizeChanged { topBarHeightPx = it.height },
         )
     }

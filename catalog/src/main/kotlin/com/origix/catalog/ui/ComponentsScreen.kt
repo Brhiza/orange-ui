@@ -118,7 +118,6 @@ fun ComponentsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = startPad, end = endPad)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
     ) {
         OrigixGlassSourceBox(
@@ -151,7 +150,10 @@ fun ComponentsScreen(
                         .fillMaxSize()
                         .origixOverScroll()
                         .verticalScroll(scrollState)
-                        .padding(horizontal = OrigixSpacing.CardHorizontalMargin)
+                        .padding(
+                            start = startPad + OrigixSpacing.CardHorizontalMargin,
+                            end = endPad + OrigixSpacing.CardHorizontalMargin,
+                        )
                         .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
