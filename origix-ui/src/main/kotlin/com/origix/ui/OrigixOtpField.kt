@@ -1,0 +1,195 @@
+package com.origix.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
+import com.origix.core.motion.OrigixMotion
+import com.origix.core.shape.G2RoundedCornerShape
+import com.origix.core.theme.OrigixTheme
+
+internal fun sanitizeOtpInput(raw: String, length: Int, digitsOnly: Boolean = true): String {
+    val safeLen = length.coerceIn(1, 12)
+    val filtered = if (digitsOnly) raw.filter { it.isDigit() } else raw.filter { !it.isWhitespace() }
+    return filtered.take(safeLen)
+}
+
+/**
+ * OriginOS 7 验证码 / PIN 分格输入框（单隐式输入框天然兼容系统短信填充与整串粘贴）。
+ */
+@Composable
+fun OrigixOtpField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    length: Int = 6,
+    digitsOnly: Boolean = true,
+    masked: Boolean = false,
+    isError: Boolean = false,
+    errorText: String? = null,
+    enabled: Boolean = true,
+    onComplete: ((String) -> Unit)? = null,
+) {
+    val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
+    val cellCount = length.coerceIn(4, 8)
+    val sanitized = remember(value, cellCount, digitsOnly) { sanitizeOtpInput(value, cellCount, digitsOnly) }
+    val focusRequester = remember { FocusRequester() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val cellShape = remember { G2RoundedCornerShape(12.dp) }
+
+    LaunchedEffect(sanitized) {
+        if (sanitized.length == cellCount) {
+            haptics.perform(OrigixHapticType.Confirm)
+            onComplete?.invoke(sanitized)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.48f)
+            .semantics {
+                if (isError) error(errorText ?: "验证码有误")
+            },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = enabled,
+                    onClick = { focusRequester.requestFocus() },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicTextField(
+                value = sanitized,
+                onValueChange = { raw ->
+                    val next = sanitizeOtpInput(raw, cellCount, digitsOnly)
+                    if (next != sanitized) {
+                        haptics.perform(OrigixHapticType.Tick)
+                        onValueChange(next)
+                    }
+                },
+                enabled = enabled,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (digitsOnly) KeyboardType.NumberPassword else KeyboardType.Ascii,
+                ),
+                textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
+                cursorBrush = SolidColor(Color.Transparent),
+                interactionSource = interactionSource,
+                modifier = Modifier
+                    .size(1.dp)
+                    .focusRequester(focusRequester)
+                    .semantics { contentDescription = "验证码输入框" },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (index in 0 until cellCount) {
+                    val ch = sanitized.getOrNull(index)
+                    val isCurrent = focused && index == sanitized.length.coerceAtMost(cellCount - 1)
+                    val borderColor by animateColorAsState(
+                        targetValue = when {
+                            isError -> colors.destructive
+                            isCurrent -> colors.primary
+                            ch != null -> colors.divider
+                            else -> Color.Transparent
+                        },
+                        animationSpec = OrigixMotion.snappySpring(),
+                        label = "otp_cell_border_$index",
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .clip(cellShape)
+                            .background(colors.inputSurface)
+                            .border(width = 1.5.dp, color = borderColor, shape = cellShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (ch != null) {
+                            if (masked) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.textPrimary),
+                                )
+                            } else {
+                                BasicText(
+                                    text = ch.toString(),
+                                    style = OrigixTheme.typography.largeTitle.merge(
+                                        TextStyle(
+                                            color = colors.textPrimary,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                    ),
+                                )
+                            }
+                        } else if (isCurrent) {
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .height(20.dp)
+                                    .background(colors.primary),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isError && !errorText.isNullOrEmpty()) {
+            BasicText(
+                text = errorText,
+                style = OrigixTheme.typography.caption.merge(TextStyle(color = colors.destructive)),
+            )
+        }
+    }
+}

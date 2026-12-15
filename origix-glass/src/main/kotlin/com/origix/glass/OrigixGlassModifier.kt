@@ -295,8 +295,14 @@ private class OrigixGlassNode(
             return
         }
 
-        val activeBackdrop = if (useLiveBackdrop) {
+        val activeSources = currentValueOf(LocalOrigixActiveSources)
+        val candidateBackdrop = if (useLiveBackdrop) {
             backdropState ?: currentValueOf(LocalOrigixGlassBackdrop)
+        } else {
+            null
+        }
+        val activeBackdrop = if (candidateBackdrop != null && candidateBackdrop !in activeSources) {
+            candidateBackdrop
         } else {
             null
         }

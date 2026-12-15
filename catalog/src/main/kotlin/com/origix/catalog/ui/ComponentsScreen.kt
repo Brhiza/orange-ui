@@ -47,16 +47,13 @@ import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
 import com.origix.glass.OrigixGlassSourceBox
 import com.origix.glass.rememberOrigixGlassBackdrop
-import com.origix.ui.OrigixBottomSheet
-import com.origix.ui.OrigixButton
-import com.origix.ui.OrigixDialog
+import com.origix.navigation.rememberOrigixDrawerState
 import com.origix.ui.OrigixIconButton
 import com.origix.ui.OrigixMenuItem
 import com.origix.ui.OrigixPopupMenu
 import com.origix.ui.OrigixPullToRefreshBox
 import com.origix.ui.OrigixSegmentedTabRow
 import com.origix.ui.OrigixSnackbarHostState
-import com.origix.ui.OrigixTextField
 import com.origix.ui.OrigixToast
 import com.origix.ui.OrigixTopAppBar
 import kotlinx.coroutines.delay
@@ -107,8 +104,19 @@ fun ComponentsScreen(
 
     var showDialog by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
+    var showActionSheet by remember { mutableStateOf(false) }
+    var selectedActionIndex by remember { mutableIntStateOf(0) }
+    var showImageViewer by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showToast by remember { mutableStateOf(false) }
+    val drawerState = rememberOrigixDrawerState()
+
+    var channelIdx by remember { mutableIntStateOf(0) }
+    var stepperValue by remember { mutableIntStateOf(4) }
+    var otpValue by remember { mutableStateOf("2026") }
+    var textAreaValue by remember { mutableStateOf("") }
+    var composerText by remember { mutableStateOf("") }
+    var isGenerating by remember { mutableStateOf(false) }
 
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
@@ -158,7 +166,7 @@ fun ComponentsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     OrigixSegmentedTabRow(
-                        tabs = listOf("基础", "选择器", "浮层"),
+                        tabs = listOf("基础", "列表", "选择器", "浮层"),
                         selectedIndex = tabIndex,
                         onTabSelected = { tabIndex = it },
                     )
@@ -209,7 +217,37 @@ fun ComponentsScreen(
                                 searchQuery = label
                             },
                         )
-                        1 -> ComponentsPickersTab(
+                        1 -> ComponentsRichTab(
+                            channelIdx = channelIdx,
+                            onChannelChange = { channelIdx = it },
+                            stepperValue = stepperValue,
+                            onStepperChange = { stepperValue = it },
+                            otpValue = otpValue,
+                            onOtpChange = { otpValue = it },
+                            textAreaValue = textAreaValue,
+                            onTextAreaChange = { textAreaValue = it },
+                            composerText = composerText,
+                            onComposerTextChange = { composerText = it },
+                            isGenerating = isGenerating,
+                            onSendComposer = {
+                                val sent = composerText.trim()
+                                if (sent.isNotEmpty()) {
+                                    composerText = ""
+                                    isGenerating = true
+                                    snackbarHostState.show(message = "已发送：$sent")
+                                    scope.launch {
+                                        delay(900)
+                                        isGenerating = false
+                                    }
+                                }
+                            },
+                            onStopComposer = { isGenerating = false },
+                            backdropState = null,
+                            onListItemClick = { msg ->
+                                snackbarHostState.show(message = msg)
+                            },
+                        )
+                        2 -> ComponentsPickersTab(
                             dropdownIdx = dropdownIdx,
                             onDropdownChange = { dropdownIdx = it },
                             pickerHour = pickerHour,
@@ -232,6 +270,9 @@ fun ComponentsScreen(
                         else -> ComponentsFeedbackTab(
                             onOpenDialog = { showDialog = true },
                             onOpenSheet = { showSheet = true },
+                            onOpenActionSheet = { showActionSheet = true },
+                            onOpenDrawer = { drawerState.open() },
+                            onOpenImageViewer = { showImageViewer = true },
                             onShowSnackbar = {
                                 snackbarHostState.show(
                                     message = "液态玻璃提示条（支持撤销）",
@@ -303,42 +344,20 @@ fun ComponentsScreen(
         )
     }
 
-    OrigixDialog(
-        visible = showDialog,
-        onDismissRequest = { showDialog = false },
-        title = "OriginOS 7 对话框",
-        confirmText = "确认",
-        onConfirm = { showDialog = false },
-        dismissText = "取消",
-        onDismiss = { showDialog = false },
-    ) {
-        BasicText(
-            text = "同窗 L4 实时液态玻璃与 30dp G2 平滑圆角，支持输入键盘自动避让与大屏 420dp 限宽。",
-            style = OrigixTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
-        )
-        Spacer(Modifier.height(12.dp))
-        OrigixTextField(
-            value = dialogNote,
-            onValueChange = { dialogNote = it },
-            placeholder = "输入弹窗备注",
-            maxLength = 20,
-        )
-    }
-
-    OrigixBottomSheet(
-        visible = showSheet,
-        onDismissRequest = { showSheet = false },
-        title = "底部面板",
-    ) {
-        BasicText(
-            text = "支持实时背景折射、手势下拉阻尼、软键盘避让与阈值震动关闭。",
-            style = OrigixTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
-        )
-        Spacer(Modifier.height(16.dp))
-        OrigixButton(
-            text = "完成",
-            onClick = { showSheet = false },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    ComponentsOverlays(
+        showDialog = showDialog,
+        onDismissDialog = { showDialog = false },
+        dialogNote = dialogNote,
+        onDialogNoteChange = { dialogNote = it },
+        showSheet = showSheet,
+        onDismissSheet = { showSheet = false },
+        showActionSheet = showActionSheet,
+        onDismissActionSheet = { showActionSheet = false },
+        selectedActionIndex = selectedActionIndex,
+        onSelectActionIndex = { selectedActionIndex = it },
+        drawerState = drawerState,
+        showImageViewer = showImageViewer,
+        onDismissImageViewer = { showImageViewer = false },
+        onNotify = { msg -> snackbarHostState.show(message = msg) },
+    )
 }

@@ -32,6 +32,7 @@ class OrigixGlassBackdropState internal constructor(
 }
 
 val LocalOrigixGlassBackdrop = compositionLocalOf<OrigixGlassBackdropState?> { null }
+internal val LocalOrigixActiveSources = compositionLocalOf<Set<OrigixGlassBackdropState>> { emptySet() }
 
 @Composable
 fun rememberOrigixGlassBackdrop(): OrigixGlassBackdropState {
@@ -41,7 +42,8 @@ fun rememberOrigixGlassBackdrop(): OrigixGlassBackdropState {
 
 /**
  * 安全的实时液态玻璃背景源容器：
- * 在组合树层级强制屏蔽内部的 [LocalOrigixGlassBackdrop]，从结构上杜绝子控件局部重绘时引用自身祖先 Layer 导致 RenderThread 死循环。
+ * 在组合树层级强制屏蔽内部的 [LocalOrigixGlassBackdrop] 并登记活跃源集合，
+ * 即使调用方误将同源 [backdropState] 显式传入子树，也从结构上杜绝 RenderThread 递归死循环。
  */
 @Composable
 fun OrigixGlassSourceBox(
@@ -49,7 +51,11 @@ fun OrigixGlassSourceBox(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    CompositionLocalProvider(LocalOrigixGlassBackdrop provides null) {
+    val activeSources = LocalOrigixActiveSources.current
+    CompositionLocalProvider(
+        LocalOrigixGlassBackdrop provides null,
+        LocalOrigixActiveSources provides (activeSources + state),
+    ) {
         Box(
             modifier = modifier.origixGlassSource(state),
             content = content,

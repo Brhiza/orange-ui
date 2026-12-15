@@ -18,11 +18,15 @@ import com.origix.ui.OrigixButton
 import com.origix.ui.OrigixButtonStyle
 import com.origix.ui.OrigixCard
 import com.origix.ui.OrigixEmptyState
+import com.origix.ui.OrigixTooltipBox
 
 @Composable
 internal fun ComponentsFeedbackTab(
     onOpenDialog: () -> Unit,
     onOpenSheet: () -> Unit,
+    onOpenActionSheet: () -> Unit,
+    onOpenDrawer: () -> Unit,
+    onOpenImageViewer: () -> Unit,
     onShowSnackbar: () -> Unit,
     onShowToast: () -> Unit,
 ) {
@@ -75,6 +79,47 @@ internal fun ComponentsFeedbackTab(
                             style = OrigixButtonStyle.Secondary,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OrigixButton(
+                            text = "操作菜单",
+                            onClick = onOpenActionSheet,
+                            style = OrigixButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OrigixButton(
+                            text = "侧滑抽屉",
+                            onClick = onOpenDrawer,
+                            style = OrigixButtonStyle.Secondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OrigixButton(
+                            text = "大图预览",
+                            onClick = onOpenImageViewer,
+                            style = OrigixButtonStyle.Glass,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OrigixTooltipBox(
+                            tooltip = "L4 实时玻璃长按气泡说明",
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            OrigixButton(
+                                text = "长按气泡提示",
+                                onClick = onShowToast,
+                                style = OrigixButtonStyle.Secondary,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
 

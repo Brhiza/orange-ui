@@ -1,5 +1,6 @@
 package com.origix.navigation
 
+import com.origix.core.adaptive.OrigixWidthClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,5 +46,12 @@ class OrigixNavScrollBehaviorTest {
 
         assertEquals(0f, clampScrubOffset(pointerCenterPx = 0f, slotSizePx = 100f, gapPx = 10f, itemCount = 3), 0.01f)
         assertEquals(220f, clampScrubOffset(pointerCenterPx = 500f, slotSizePx = 100f, gapPx = 10f, itemCount = 3), 0.01f)
+    }
+
+    @Test
+    fun adaptiveColumnCountScalesWithWidthClass() {
+        assertEquals(1, resolveAdaptiveColumnCount(OrigixWidthClass.COMPACT, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
+        assertEquals(2, resolveAdaptiveColumnCount(OrigixWidthClass.MEDIUM, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
+        assertEquals(3, resolveAdaptiveColumnCount(OrigixWidthClass.EXPANDED, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
     }
 }

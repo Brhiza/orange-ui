@@ -87,4 +87,33 @@ class OrigixCatalogUiTest {
 
         rule.onNodeWithText("滚动自动收纳导航").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun richListAndAdvancedOverlaysWork() {
+        rule.onNodeWithText("组件").performClick()
+
+        // 切至「浮层」页验证操作菜单、侧滑抽屉与大图预览
+        rule.onNodeWithText("浮层").performClick()
+
+        rule.onNodeWithText("操作菜单").performClick()
+        rule.onNodeWithText("导出与归档选项").assertIsDisplayed()
+        rule.onNodeWithText("取消").performClick()
+
+        rule.onNodeWithText("侧滑抽屉").performClick()
+        rule.onNodeWithText("会话历史").assertIsDisplayed()
+        rule.onNodeWithText("关闭抽屉").performClick()
+
+        rule.onNodeWithText("大图预览").performClick()
+        rule.onNodeWithText("壁纸预览 · 1/1").assertIsDisplayed()
+        rule.onNodeWithContentDescription("关闭预览").performClick()
+
+        // 切至「列表」页签：滚动页签、指标卡、通用头像列表行、步进器、OTP 与 AI 输入栏
+        rule.onNodeWithText("列表").performClick()
+        rule.onNodeWithText("在线节点").assertIsDisplayed()
+        rule.onNodeWithText("NAS 主力集群").performScrollTo().assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("增加").performScrollTo().performClick()
+        rule.onNodeWithText("5").assertIsDisplayed()
+        rule.onNodeWithContentDescription("向 AI 助手或团队发送消息...").performScrollTo().assertIsDisplayed()
+    }
 }

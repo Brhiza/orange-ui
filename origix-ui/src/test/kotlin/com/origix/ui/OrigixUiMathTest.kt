@@ -1,5 +1,6 @@
 package com.origix.ui
 
+import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,5 +112,25 @@ class OrigixUiMathTest {
         assertTrue(bottomRightFlipped.flippedAbove)
         assertTrue(bottomRightFlipped.transformOrigin.pivotFractionX > 0.7f)
         assertEquals(1f, bottomRightFlipped.transformOrigin.pivotFractionY, 0.01f)
+    }
+
+    @Test
+    fun avatarStepperOtpAndImageViewerMathWorkCleanly() {
+        assertEquals("N", resolveAvatarMonogram("nas"))
+        assertEquals("A", resolveAvatarMonogram("alice"))
+        assertEquals("AB", resolveAvatarMonogram("Alice Bob"))
+        assertEquals("?", resolveAvatarMonogram("   "))
+
+        assertEquals(10, stepOrigixValue(9, +1, 1..10))
+        assertEquals(10, stepOrigixValue(10, +1, 1..10))
+        assertEquals(1, stepOrigixValue(2, -5, 1..10))
+
+        assertEquals("123456", sanitizeOtpInput("12a34b5678", length = 6))
+        assertEquals("AB90", sanitizeOtpInput("A B 9 0 1", length = 4, digitsOnly = false))
+
+        assertEquals(Offset.Zero, clampViewerPan(Offset(50f, 50f), 1000f, 2000f, zoom = 1f))
+        val zoomed = clampViewerPan(Offset(999f, -1500f), 1000f, 2000f, zoom = 2f)
+        assertEquals(500f, zoomed.x, 0.01f)
+        assertEquals(-1000f, zoomed.y, 0.01f)
     }
 }
