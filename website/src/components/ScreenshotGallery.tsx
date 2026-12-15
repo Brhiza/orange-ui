@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { SCREENSHOTS, type ScreenshotItem } from '../data/catalogData'
+
+const GALLERY_TABS: { id: 'phone' | 'fold'; label: string }[] = [
+  { id: 'phone', label: '直板手机（1080×2400）' },
+  { id: 'fold', label: '折叠屏展开（2208×2480）' },
+]
+
+export function ScreenshotGallery() {
+  const [activeTab, setActiveTab] = useState<'phone' | 'fold'>('phone')
+  const [selected, setSelected] = useState<ScreenshotItem | null>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  const filtered = SCREENSHOTS.filter((s) => s.formFactor === activeTab)
+  const baseUrl = import.meta.env.BASE_URL
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (selected && !dialog.open) {
+      dialog.showModal()
+    } else if (!selected && dialog.open) {
+      dialog.close()
+    }
+  }, [selected])
+
+  const stepSelected = (delta: number) => {
+    if (!selected) return
+    const idx = filtered.findIndex((i) => i.id === selected.id)
+    if (idx < 0) return
+    const nextIdx = (idx + delta + filtered.length) % filtered.length
+    setSelected(filtered[nextIdx])
+  }
+
+  return (
+    <section id="gallery" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">真机与模拟器实拍</h2>
+          <p className="mt-1 text-sm text-[var(--orange-text-secondary)]">
+            Android 16 硬件 GPU 渲染直出，支持直板单手胶囊与折叠屏 Duo 双形态
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="屏幕形态切换"
+          className="inline-flex border-b border-[var(--orange-divider)]"
+        >
+          {GALLERY_TABS.map((t, idx) => {
+            const isSelected = activeTab === t.id
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el
+                }}
+                type="button"
+                role="tab"
+                id={`gallery-tab-${t.id}`}
+                aria-selected={isSelected}
+                aria-controls={`gallery-panel-${t.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => setActiveTab(t.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    const nextIdx = (idx + 1) % GALLERY_TABS.length
+                    setActiveTab(GALLERY_TABS[nextIdx].id)
+                    tabRefs.current[nextIdx]?.focus()
+                  }
+                }}
+                className="orange-tab-btn px-4 py-2.5 text-sm font-medium transition-[color] duration-150"
+                style={{
+                  color: isSelected ? 'var(--orange-text)' : 'var(--orange-text-secondary)',
+                }}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`gallery-panel-${activeTab}`}
+        aria-labelledby={`gallery-tab-${activeTab}`}
+        className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {filtered.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setSelected(item)}
+            className="group flex flex-col overflow-hidden rounded-[22px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] text-left transition-[transform] duration-200 hover:-translate-y-0.5"
+            style={{ boxShadow: 'var(--orange-shadow-card)' }}
+          >
+            <div className="flex h-72 w-full items-center justify-center bg-[var(--orange-surface-tertiary)] p-3">
+              <img
+                src={`${baseUrl}screenshots/${item.file}`}
+                alt={item.title}
+                loading="lazy"
+                className="max-h-full w-auto rounded-[12px] object-contain"
+              />
+            </div>
+            <div className="border-t border-[var(--orange-divider)] px-4 py-3">
+              <div className="text-sm font-semibold text-[var(--orange-text)]">{item.title}</div>
+              <div className="mt-0.5 text-xs text-[var(--orange-text-secondary)]">{item.caption}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Native <dialog closedby="any"> Lightbox */}
+      <dialog
+        ref={dialogRef}
+        closedby="any"
+        aria-labelledby="lightbox-title"
+        onClose={() => setSelected(null)}
+        onClick={(e) => {
+          const dialog = dialogRef.current
+          if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return
+          const rect = dialog.getBoundingClientRect()
+          const outside =
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          if (outside) setSelected(null)
+        }}
+        className="orange-dialog"
+      >
+        {selected && (
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between border-b border-[var(--orange-divider)] px-5 py-3.5">
+              <div>
+                <h3 id="lightbox-title" className="text-base font-semibold">
+                  {selected.title}
+                </h3>
+                <p className="text-xs text-[var(--orange-text-secondary)]">{selected.caption}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="关闭大图"
+                onClick={() => setSelected(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--orange-surface-secondary)] text-[var(--orange-text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative flex items-center justify-center bg-[var(--orange-surface-tertiary)] p-4 sm:p-6">
+              <button
+                type="button"
+                aria-label="上一张"
+                onClick={() => stepSelected(-1)}
+                className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--orange-card-border)] bg-[var(--orange-surface)] text-[var(--orange-text)]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <img
+                src={`${baseUrl}screenshots/${selected.file}`}
+                alt={selected.title}
+                className="max-h-[72dvh] w-auto rounded-[16px] object-contain"
+              />
+              <button
+                type="button"
+                aria-label="下一张"
+                onClick={() => stepSelected(1)}
+                className="absolute right-3 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--orange-card-border)] bg-[var(--orange-surface)] text-[var(--orange-text)]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+    </section>
+  )
+}

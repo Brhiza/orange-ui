@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --orange-page: light-dark(#f2f2f5, #000000);
+  --orange-surface: light-dark(#ffffff, #141416);
+  --orange-surface-secondary: light-dark(#e9eaef, #1c1c20);
+  --orange-surface-tertiary: light-dark(#f7f8fa, #101012);
+  --orange-text: light-dark(#15161a, #f3f4f8);
+  --orange-text-secondary: light-dark(#626673, #969ba8);
+  --orange-text-muted: light-dark(#8b909e, #6e7380);
+  --orange-divider: light-dark(rgba(15, 20, 35, 0.08), rgba(255, 255, 255, 0.09));
+  --orange-card-border: light-dark(rgba(15, 20, 35, 0.06), rgba(255, 255, 255, 0.1));
+  --orange-accent: #ff6a1a;
+  --orange-shadow-card: light-dark(
+    0 2px 10px rgba(15, 23, 42, 0.04),
+    0 4px 16px rgba(0, 0, 0, 0.5)
+  );
+  --orange-shadow-float: light-dark(
+    0 12px 32px rgba(15, 23, 42, 0.1),
+    0 14px 36px rgba(0, 0, 0, 0.72)
+  );
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--orange-page);
+  color: var(--orange-text);
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    "Helvetica Neue",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--orange-page);
+  color: var(--orange-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.orange-glass-bar {
+  backdrop-filter: blur(var(--glass-blur, 22px)) saturate(var(--glass-sat, 1.35));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(var(--glass-sat, 1.35));
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.6)),
+    var(--orange-shadow-float);
+}
+
+.orange-tab-btn {
+  position: relative;
+}
+
+.orange-tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background-color: var(--orange-accent);
+}
+
+dialog.orange-dialog {
+  margin: auto;
+  border: 1px solid var(--orange-card-border);
+  border-radius: 26px;
+  background-color: var(--orange-surface);
+  color: var(--orange-text);
+  padding: 0;
+  max-width: min(94vw, 920px);
+  max-height: 92dvh;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+}
+
+dialog.orange-dialog::backdrop {
+  background: rgba(8, 10, 16, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

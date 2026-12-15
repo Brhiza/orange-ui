@@ -87,7 +87,7 @@ fun GlassLabScreen(
             state = localBackdrop,
             modifier = Modifier.fillMaxSize(),
         ) {
-            VividWallpaperCanvas(isDark = darkTheme)
+            OriginBackdropCanvas(isDark = darkTheme, accentColor = colors.primary)
         }
 
         Column(
@@ -207,43 +207,91 @@ fun GlassLabScreen(
 }
 
 @Composable
-private fun VividWallpaperCanvas(isDark: Boolean) {
+private fun OriginBackdropCanvas(
+    isDark: Boolean,
+    accentColor: Color,
+) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
             brush = Brush.linearGradient(
                 colors = if (isDark) {
-                    listOf(Color(0xFF0A1428), Color(0xFF1F1238), Color(0xFF0A2424))
+                    listOf(Color(0xFF05070C), Color(0xFF0A0E17), Color(0xFF06070A))
                 } else {
-                    listOf(Color(0xFFD6E8FF), Color(0xFFF3DFFF), Color(0xFFD8F6EE))
+                    listOf(Color(0xFFF4F5F9), Color(0xFFECEFF5), Color(0xFFF5F2EE))
                 },
             ),
         )
-        val stripeColors = listOf(
-            Color(0xFF0F77FF),
-            Color(0xFFFF5B5B),
-            Color(0xFF1EC88B),
-            Color(0xFFFFB020),
-            Color(0xFF8A5CFF),
-        )
-        val step = size.height / 7f
-        stripeColors.forEachIndexed { idx, c ->
-            val y = step * (idx + 1.15f)
-            drawLine(
-                color = c.copy(alpha = if (isDark) 0.62f else 0.56f),
-                start = Offset(-60f, y),
-                end = Offset(size.width + 60f, y + 180f),
-                strokeWidth = 34.dp.toPx(),
-            )
-        }
+
+        val topGlowRadius = size.maxDimension * 0.56f
+        val leftGlowRadius = size.maxDimension * 0.52f
+        val warmGlowRadius = size.maxDimension * 0.44f
+
         drawCircle(
-            color = Color(0xFFFF4D8D).copy(alpha = 0.55f),
-            radius = size.minDimension * 0.24f,
-            center = Offset(size.width * 0.78f, size.height * 0.28f),
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accentColor.copy(alpha = if (isDark) 0.20f else 0.13f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * 0.84f, size.height * 0.16f),
+                radius = topGlowRadius,
+            ),
+            radius = topGlowRadius,
+            center = Offset(size.width * 0.84f, size.height * 0.16f),
         )
         drawCircle(
-            color = Color(0xFF00B4D8).copy(alpha = 0.55f),
-            radius = size.minDimension * 0.28f,
-            center = Offset(size.width * 0.24f, size.height * 0.68f),
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF6B8DD6).copy(alpha = if (isDark) 0.22f else 0.12f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * 0.14f, size.height * 0.72f),
+                radius = leftGlowRadius,
+            ),
+            radius = leftGlowRadius,
+            center = Offset(size.width * 0.14f, size.height * 0.72f),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFE2A87E).copy(alpha = if (isDark) 0.12f else 0.10f),
+                    Color.Transparent,
+                ),
+                center = Offset(size.width * 0.78f, size.height * 0.56f),
+                radius = warmGlowRadius,
+            ),
+            radius = warmGlowRadius,
+            center = Offset(size.width * 0.78f, size.height * 0.56f),
+        )
+
+        val arcBrush1 = Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color.White.copy(alpha = if (isDark) 0.06f else 0.35f),
+                Color.Transparent,
+            ),
+            start = Offset(0f, size.height * 0.22f),
+            end = Offset(size.width, size.height * 0.44f),
+        )
+        drawLine(
+            brush = arcBrush1,
+            start = Offset(-40f, size.height * 0.26f),
+            end = Offset(size.width + 40f, size.height * 0.40f),
+            strokeWidth = 2.dp.toPx(),
+        )
+        val arcBrush2 = Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                accentColor.copy(alpha = if (isDark) 0.08f else 0.07f),
+                Color.Transparent,
+            ),
+            start = Offset(0f, size.height * 0.54f),
+            end = Offset(size.width, size.height * 0.72f),
+        )
+        drawLine(
+            brush = arcBrush2,
+            start = Offset(-40f, size.height * 0.58f),
+            end = Offset(size.width + 40f, size.height * 0.68f),
+            strokeWidth = 3.dp.toPx(),
         )
     }
 }
