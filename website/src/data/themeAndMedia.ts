@@ -190,6 +190,13 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     caption: '1080×2400 · OrangeNavStyle.Classic 通栏贴底，不强绑悬浮胶囊',
   },
   {
+    id: 'phone-extended-kit',
+    formFactor: 'phone',
+    file: 'phone-extended-kit.png',
+    title: '原子磁贴、月历与扩展组件',
+    caption: '1080×2400 · AtomTile、Sparkline、Breadcrumb、Calendar 与评分条',
+  },
+  {
     id: 'fold-glass-lab',
     formFactor: 'fold',
     file: 'fold-glass-lab.png',
@@ -258,5 +265,12 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     file: 'tablet-settings-dark.png',
     title: '平板三栏纯黑 OLED 设置',
     caption: '2560×1600 · 常驻侧栏 + 360dp 封顶主栏 + 详情预览与橘子橙',
+  },
+  {
+    id: 'tablet-extended-kit',
+    formFactor: 'tablet',
+    file: 'tablet-extended-kit.png',
+    title: '平板扩展套件（日历与数据表）',
+    caption: '2560×1600 · 双列原子磁贴、月历区间选与可排序 DataTable',
   },
 ]

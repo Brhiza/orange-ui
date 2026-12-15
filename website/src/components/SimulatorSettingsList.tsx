@@ -1,21 +1,8 @@
-import { Check, ChevronRight } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { SeedPreset } from '../data/themeAndMedia'
 import type { FormFactor } from './SimulatorTabs'
 
-const STATS = [
-  { title: '渲染帧率', value: '120', unit: 'Hz', delta: '+0.4%', progress: 94 },
-  { title: '组件跳过率', value: '100', unit: '%', delta: 'Skippable', progress: 100 },
-  { title: '模块数', value: '5', unit: '个', delta: '零 M3', progress: 88 },
-  { title: '预置组件', value: '50+', unit: '项', delta: 'v0.5', progress: 92 },
-]
-
-const ITEMS = [
-  { avatar: '核', title: 'orange-core', sub: 'G2 圆角 · 1500/0.50 弹簧 · 动态取色', badge: 2 },
-  { avatar: '玻', title: 'orange-glass', sub: 'AGSL 折射 · 跟手高光 · 三档降采样', badge: 0 },
-  { avatar: '导', title: 'orange-navigation', sub: '手机底栏 / 折叠屏 Duo 侧栏 / 双栏', badge: 4 },
-]
-
-interface ListSettingsShared {
+export function SimulatorSettingsTab(props: {
   formFactor: FormFactor
   simDark: boolean
   seed: SeedPreset
@@ -25,89 +12,13 @@ interface ListSettingsShared {
   textPrimary: string
   textSecondary: string
   divider: string
-}
-
-export function SimulatorListTab(props: ListSettingsShared & { onToast: (msg: string) => void }) {
-  const { formFactor, accent, cardBg, secondaryBg, textPrimary, textSecondary, divider, onToast } = props
-  const visibleStats = formFactor === 'tablet' ? STATS.slice(0, 3) : formFactor === 'fold' ? STATS : STATS.slice(0, 2)
-  const gridClass =
-    formFactor === 'tablet' ? 'grid grid-cols-3 gap-2.5' : formFactor === 'fold' ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5'
-  return (
-    <div className="space-y-3">
-      <div className={gridClass}>
-        {visibleStats.map((item) => (
-          <div
-            key={item.title}
-            className="rounded-[18px] p-3"
-            style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}
-          >
-            <div className="flex items-center justify-between text-[11px]" style={{ color: textSecondary }}>
-              <span>{item.title}</span>
-              <span className="font-medium" style={{ color: accent }}>
-                {item.delta}
-              </span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-semibold tracking-tight" style={{ color: textPrimary }}>
-                {item.value}
-              </span>
-              <span className="text-xs" style={{ color: textSecondary }}>
-                {item.unit}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: secondaryBg }}>
-              <div className="h-full rounded-full" style={{ width: `${item.progress}%`, backgroundColor: accent }} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-[18px] overflow-hidden" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
-        {ITEMS.map((row, idx) => (
-          <button
-            key={row.title}
-            type="button"
-            onClick={() => onToast(`已选中 ${row.title}`)}
-            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-[background-color] duration-150"
-            style={{ borderTop: idx > 0 ? `1px solid ${divider}` : 'none' }}
-          >
-            <div
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-xs font-semibold"
-              style={{ backgroundColor: `${accent}20`, color: accent }}
-            >
-              {row.avatar}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium" style={{ color: textPrimary }}>
-                {row.title}
-              </div>
-              <div className="truncate text-[11px]" style={{ color: textSecondary }}>
-                {row.sub}
-              </div>
-            </div>
-            {row.badge > 0 && (
-              <span className="rounded-full bg-[#F41222] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                {row.badge}
-              </span>
-            )}
-            <ChevronRight className="h-3.5 w-3.5 shrink-0" style={{ color: textSecondary }} />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-export function SimulatorSettingsTab(
-  props: ListSettingsShared & {
-    touchLight: boolean
-    autoMinimize: boolean
-    onSimDarkChange: (v: boolean) => void
-    onTouchLightChange: (v: boolean) => void
-    onAutoMinimizeChange: (v: boolean) => void
-    onSeedChange: (id: string) => void
-  },
-) {
+  touchLight: boolean
+  autoMinimize: boolean
+  onSimDarkChange: (v: boolean) => void
+  onTouchLightChange: (v: boolean) => void
+  onAutoMinimizeChange: (v: boolean) => void
+  onSeedChange: (id: string) => void
+}) {
   const {
     formFactor,
     simDark,

@@ -1,7 +1,9 @@
-import type { CSSProperties } from 'react'
-import { Minus, Plus, Send, Sparkles, Square } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import type { GlassTierSpec, SeedPreset } from '../data/themeAndMedia'
-import { SimulatorListTab, SimulatorSettingsTab } from './SimulatorSettingsList'
+import { SimulatorControlsTab } from './SimulatorControlsExtra'
+import { SimulatorDataTab } from './SimulatorDataExtra'
+import type { OverlayKind } from './SimulatorOverlays'
+import { SimulatorSettingsTab } from './SimulatorSettingsList'
 
 export type DeviceTabId = 'glass' | 'controls' | 'list' | 'settings'
 export type FormFactor = 'phone' | 'fold' | 'tablet'
@@ -33,11 +35,9 @@ export interface SimTabProps {
   onComposerTextChange: (v: string) => void
   isGenerating: boolean
   onToggleGenerate: () => void
-  onOpenSheet: () => void
+  onOpenOverlay: (kind: OverlayKind) => void
   onToast: (msg: string) => void
 }
-
-const CHIPS = ['全部', '液态玻璃', '折叠适配', '设置项']
 
 export function SimulatorTabs(props: SimTabProps) {
   const {
@@ -67,9 +67,11 @@ export function SimulatorTabs(props: SimTabProps) {
     onComposerTextChange,
     isGenerating,
     onToggleGenerate,
-    onOpenSheet,
+    onOpenOverlay,
     onToast,
   } = props
+
+  const [atomActive, setAtomActive] = useState(true)
 
   const accent = simDark ? seed.darkHex : seed.hex
   const onAccent = simDark ? seed.onDarkAccent : seed.onAccent
@@ -141,21 +143,44 @@ export function SimulatorTabs(props: SimTabProps) {
           />
         </div>
 
+        {/* AtomTile + Glass Stack */}
         <div className={formFactor === 'phone' ? 'space-y-2.5' : 'grid grid-cols-2 gap-2.5'}>
-          <div style={glassStyle(-0.08)} className="p-3.5">
-            <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
-              L1 工具栏与胶囊层
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setAtomActive((v) => !v)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') setAtomActive((v) => !v)
+            }}
+            style={{
+              ...glassStyle(0.02),
+              border: `1px solid ${atomActive ? accent : simDark ? glassTier.rimDark : glassTier.rimLight}`,
+            }}
+            className="cursor-pointer p-3.5 transition-[border-color] duration-150"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span style={{ color: atomActive ? accent : textSecondary }}>原子磁贴 · AtomTile</span>
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                style={{ backgroundColor: atomActive ? accent : secondaryBg, color: atomActive ? onAccent : textSecondary }}
+              >
+                {atomActive ? '高刷' : '标准'}
+              </span>
             </div>
-            <div className="mt-1 text-xs" style={{ color: textSecondary }}>
-              模糊 {glassTier.blurPx}dp · 饱和 {glassTier.saturate}x · 实时同窗采样
+            <div className="mt-1.5 text-lg font-semibold" style={{ color: textPrimary }}>
+              {atomActive ? '120 Hz' : '60 Hz'}
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: textSecondary }}>
+              点击切换高刷与趋势微图状态
             </div>
           </div>
-          <div style={glassStyle(0.1)} className="p-3.5">
+
+          <div style={glassStyle(-0.04)} className="p-3.5">
             <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
-              L4 浮层与操作菜单
+              L1 / L4 双层液态玻璃
             </div>
             <div className="mt-1 text-xs" style={{ color: textSecondary }}>
-              内发光双描边 · 零背景字色污染
+              模糊 {glassTier.blurPx}dp · 饱和 {glassTier.saturate}x · 双光源描边
             </div>
           </div>
         </div>
@@ -164,163 +189,61 @@ export function SimulatorTabs(props: SimTabProps) {
   }
 
   if (tab === 'controls') {
-    const digits = otpVal.padEnd(6, ' ').slice(0, 6).split('')
     return (
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {CHIPS.map((c, idx) => {
-            const active = selectedChip === idx
-            return (
-              <button
-                key={c}
-                type="button"
-                onClick={() => onChipChange(idx)}
-                className="rounded-full px-3 py-1 text-xs font-medium transition-[background-color,color] duration-150"
-                style={{
-                  backgroundColor: active ? accent : secondaryBg,
-                  color: active ? onAccent : textSecondary,
-                }}
-              >
-                {c}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="rounded-[18px] p-3.5" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium" style={{ color: textPrimary }}>
-              微调步进器
-            </span>
-            <div className="inline-flex items-center gap-2 rounded-full px-2 py-1" style={{ backgroundColor: secondaryBg }}>
-              <button
-                type="button"
-                aria-label="减少"
-                onClick={() => onStepperChange(Math.max(1, stepperVal - 1))}
-                className="flex h-6 w-6 items-center justify-center rounded-full"
-                style={{ backgroundColor: cardBg, color: textPrimary }}
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="min-w-5 text-center font-mono text-xs font-semibold" style={{ color: textPrimary }}>
-                {stepperVal}
-              </span>
-              <button
-                type="button"
-                aria-label="增加"
-                onClick={() => onStepperChange(Math.min(12, stepperVal + 1))}
-                className="flex h-6 w-6 items-center justify-center rounded-full"
-                style={{ backgroundColor: cardBg, color: textPrimary }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${divider}` }}>
-            <div className="flex items-center justify-between text-xs" style={{ color: textSecondary }}>
-              <span>响应阈值</span>
-              <span className="font-mono">{sliderVal}%</span>
-            </div>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              value={sliderVal}
-              aria-label="响应阈值"
-              onChange={(e) => onSliderChange(Number(e.target.value))}
-              className="mt-1.5 w-full cursor-pointer"
-              style={{ accentColor: accent }}
-            />
-          </div>
-
-          <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${divider}` }}>
-            <div className="flex items-center justify-between text-xs" style={{ color: textSecondary }}>
-              <span>6 位安全验证码</span>
-              <span className="font-mono">OrangeOtpField</span>
-            </div>
-            <label className="relative mt-2 block cursor-text">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={otpVal}
-                aria-label="安全验证码"
-                onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="absolute inset-0 h-full w-full opacity-0"
-              />
-              <div className="grid grid-cols-6 gap-1.5">
-                {digits.map((ch, idx) => {
-                  const focused = idx === Math.min(5, otpVal.length)
-                  return (
-                    <div
-                      key={idx}
-                      className="flex h-9 items-center justify-center rounded-[10px] font-mono text-sm font-semibold"
-                      style={{
-                        backgroundColor: secondaryBg,
-                        color: textPrimary,
-                        border: `1.5px solid ${focused ? accent : 'transparent'}`,
-                      }}
-                    >
-                      {ch.trim()}
-                    </div>
-                  )
-                })}
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenSheet}
-            className="flex-1 rounded-full py-2.5 text-xs font-semibold transition-[opacity] duration-150 hover:opacity-90"
-            style={{ backgroundColor: accent, color: onAccent }}
-          >
-            唤起 L4 操作表
-          </button>
-        </div>
-
-        <div
-          className="flex items-center gap-2 rounded-full px-3 py-1.5"
-          style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} />
-          <input
-            type="text"
-            value={composerText}
-            onChange={(e) => onComposerTextChange(e.target.value)}
-            placeholder="AI 对话输入底栏"
-            aria-label="AI 对话输入"
-            className="min-w-0 flex-1 bg-transparent text-xs outline-none"
-            style={{ color: textPrimary }}
-          />
-          <button
-            type="button"
-            aria-label={isGenerating ? '停止生成' : '发送消息'}
-            onClick={() => {
-              onToggleGenerate()
-              onToast(isGenerating ? '已停止流式输出' : '已发送至对话底栏')
-            }}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-            style={{ backgroundColor: accent, color: onAccent }}
-          >
-            {isGenerating ? <Square className="h-3 w-3" /> : <Send className="h-3 w-3" />}
-          </button>
-        </div>
-      </div>
+      <SimulatorControlsTab
+        simDark={simDark}
+        accent={accent}
+        onAccent={onAccent}
+        cardBg={cardBg}
+        secondaryBg={secondaryBg}
+        textPrimary={textPrimary}
+        textSecondary={textSecondary}
+        divider={divider}
+        stepperVal={stepperVal}
+        onStepperChange={onStepperChange}
+        sliderVal={sliderVal}
+        onSliderChange={onSliderChange}
+        otpVal={otpVal}
+        onOtpChange={onOtpChange}
+        selectedChip={selectedChip}
+        onChipChange={onChipChange}
+        composerText={composerText}
+        onComposerTextChange={onComposerTextChange}
+        isGenerating={isGenerating}
+        onToggleGenerate={onToggleGenerate}
+        onOpenOverlay={onOpenOverlay}
+        onToast={onToast}
+      />
     )
   }
 
-  const shared = { formFactor, simDark, seed, accent, cardBg, secondaryBg, textPrimary, textSecondary, divider }
   if (tab === 'list') {
-    return <SimulatorListTab {...shared} onToast={onToast} />
+    return (
+      <SimulatorDataTab
+        formFactor={formFactor}
+        accent={accent}
+        onAccent={onAccent}
+        cardBg={cardBg}
+        secondaryBg={secondaryBg}
+        textPrimary={textPrimary}
+        textSecondary={textSecondary}
+        divider={divider}
+        onToast={onToast}
+      />
+    )
   }
 
   return (
     <SimulatorSettingsTab
-      {...shared}
+      formFactor={formFactor}
+      simDark={simDark}
+      seed={seed}
+      accent={accent}
+      cardBg={cardBg}
+      secondaryBg={secondaryBg}
+      textPrimary={textPrimary}
+      textSecondary={textSecondary}
+      divider={divider}
       touchLight={touchLight}
       autoMinimize={autoMinimize}
       onSimDarkChange={onSimDarkChange}

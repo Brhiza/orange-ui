@@ -10,7 +10,7 @@
 面向 Android **手机、折叠屏与平板**的 Jetpack Compose UI 组件库，灵感来自 OriginOS 7 与 iPhone Duo。  
 **零 Material 3 依赖**，支持 **Duo 液态胶囊 / OS7 原版贴边**双风格导航，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
 
-> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、纯黑 OLED、6 套强调色、4 档液态玻璃质感与 50+ 组件速查）
+> 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、Duo / OS7 原版导航、纯黑 OLED 与 65+ 组件速查）
 
 ---
 
@@ -22,7 +22,7 @@
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
 - **动态品牌色系统**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设），并支持 Android 12+ 壁纸动态取色。
-- **50+ 全场景组件**：涵盖数据仪表盘指标卡、通用列表、头像/头像组、步进器、OTP 验证码格、多行文本域、AI 对话输入底栏、同窗操作表、全屏双指缩放预览、模态玻璃侧滑抽屉与预测性返回导航栈。
+- **65+ 全场景组件**：涵盖月历区间选、纵向时间线、字母索引条、星级评分、倒计时按钮、标签输入、原子状态磁贴、趋势微图、可排序数据表、安全数字键盘、路径面包屑、同窗加载遮罩与预测性返回导航栈。
 
 ---
 
@@ -55,7 +55,7 @@
   </tr>
   <tr>
     <td align="center" width="33%"><img src="docs/images/phone-classic-nav.png" width="100%"/><br/><sub><b>OS7 原版通栏贴底导航（Classic）</b></sub></td>
-    <td align="center" width="33%"></td>
+    <td align="center" width="33%"><img src="docs/images/phone-extended-kit.png" width="100%"/><br/><sub><b>原子磁贴、Sparkline 与月历扩展</b></sub></td>
     <td align="center" width="33%"></td>
   </tr>
 </table>
@@ -87,6 +87,11 @@
     <td align="center" width="33%"><img src="docs/images/tablet-glass-lab.png" width="100%"/><br/><sub><b>左侧常驻宽侧栏与双列液态玻璃</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/tablet-dashboard-list.png" width="100%"/><br/><sub><b>3 列仪表盘指标卡与通用列表</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/tablet-settings-dark.png" width="100%"/><br/><sub><b>三栏设置、纯黑 OLED 与橘子橙主题</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/tablet-extended-kit.png" width="100%"/><br/><sub><b>双列原子磁贴、月历与可排序数据表</b></sub></td>
+    <td align="center" width="33%"></td>
+    <td align="center" width="33%"></td>
   </tr>
 </table>
 

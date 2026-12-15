@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import com.orange.glass.rememberOrangeGlassBackdrop
 import com.orange.navigation.OrangeCenteredContent
 import com.orange.navigation.rememberOrangeDrawerState
 import com.orange.ui.OrangeIconButton
+import com.orange.ui.OrangeLoadingOverlay
 import com.orange.ui.OrangeMenuItem
 import com.orange.ui.OrangePopupMenu
 import com.orange.ui.OrangePullToRefreshBox
@@ -75,7 +77,7 @@ fun ComponentsScreen(
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var menuAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
-    var tabIndex by remember { mutableIntStateOf(0) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -108,6 +110,7 @@ fun ComponentsScreen(
     var showActionSheet by remember { mutableStateOf(false) }
     var selectedActionIndex by remember { mutableIntStateOf(0) }
     var showImageViewer by remember { mutableStateOf(false) }
+    var showLoadingOverlay by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showToast by remember { mutableStateOf(false) }
     val drawerState = rememberOrangeDrawerState()
@@ -174,7 +177,7 @@ fun ComponentsScreen(
                     OrangeCenteredContent(maxWidth = tabletMaxWidth) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             OrangeSegmentedTabRow(
-                                tabs = listOf("基础", "列表", "选择器", "浮层"),
+                                tabs = listOf("基础", "列表", "选择器", "扩展", "浮层"),
                                 selectedIndex = tabIndex,
                                 onTabSelected = { tabIndex = it },
                             )
@@ -275,6 +278,10 @@ fun ComponentsScreen(
                                     pickedColor = pickedColor,
                                     onColorChange = { pickedColor = it },
                                 )
+                                3 -> ComponentsExtendedTab(
+                                    onOpenLoadingOverlay = { showLoadingOverlay = true },
+                                    onNotify = { msg -> snackbarHostState.show(message = msg) },
+                                )
                                 else -> ComponentsFeedbackTab(
                                     onOpenDialog = { showDialog = true },
                                     onOpenSheet = { showSheet = true },
@@ -369,5 +376,12 @@ fun ComponentsScreen(
         showImageViewer = showImageViewer,
         onDismissImageViewer = { showImageViewer = false },
         onNotify = { msg -> snackbarHostState.show(message = msg) },
+    )
+
+    OrangeLoadingOverlay(
+        visible = showLoadingOverlay,
+        message = "正在校验扩展组件状态…",
+        cancelText = "取消",
+        onDismissRequest = { showLoadingOverlay = false },
     )
 }

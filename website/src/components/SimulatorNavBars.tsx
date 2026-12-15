@@ -7,7 +7,7 @@ export type NavStyleMode = 'duo' | 'classic'
 export const SIM_NAV_ITEMS: { id: DeviceTabId; label: string; icon: typeof Layers }[] = [
   { id: 'glass', label: '玻璃', icon: Layers },
   { id: 'controls', label: '控件', icon: Sliders },
-  { id: 'list', label: '列表', icon: List },
+  { id: 'list', label: '数据', icon: List },
   { id: 'settings', label: '设置', icon: Settings },
 ]
 

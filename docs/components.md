@@ -19,6 +19,9 @@
 | `OrangeAdaptiveColumns` | `orange-navigation` | 自动按断点分配 1 / 2 / 3 列的轻量卡片网格 |
 | `OrangeModalDrawer` | `orange-navigation` | 同窗实时玻璃模态侧滑抽屉，支持手势关闭 |
 | `OrangeNavHost` | `orange-navigation` | 轻量栈式路由容器，带视差弹簧与 Android 14+ 预测性返回手势 |
+| `OrangePermanentSidebar` | `orange-navigation` | 平板横屏（`>= 900dp`）左侧 `224dp` 常驻宽侧边栏，支持头部标题与徽标 |
+| `OrangeClassicBottomBar / Rail` | `orange-navigation` | OriginOS 7 原版通栏贴底栏与折叠屏左侧 `80dp` 全高贴边侧栏 |
+| `OrangeBreadcrumb` | `orange-ui` | 可横向滚动路径面包屑导航，支持点击历史层级回跳 |
 
 ---
 
@@ -32,6 +35,11 @@
 | `OrangeAvatarGroup` | 叠放头像组，超出 `maxVisible` 自动渲染 `+N` 胶囊 |
 | `OrangeCard` / `OrangeGlassCard` | G2 `12dp` 圆角基础卡与搭载 `AGSL` + 点触光感的悬浮玻璃卡 |
 | `OrangeExpandableCard` | 标题栏点击展开/收起内容的折叠卡片（带旋转指示箭头与弹簧显隐） |
+| `OrangeAtomTile` | 交互状态原子磁贴卡片，支持大字数值、微色激活底纹、开关槽位与趋势微图 |
+| `OrangeSparkline` | 轻量零依赖平滑趋势折线与渐变面积微图 |
+| `OrangeDataTable` | 可横向滚动数据表格，支持列头排序指示与行点击事件 |
+| `OrangeTimeline` | 纵向流程时间线（已完成、进行中、待处理、告警四态节点） |
+| `OrangeIndexBar` | 侧边 A–Z 字母快速定位条，支持拖拽滑动并左侧浮出气泡提示 |
 | `OrangeStatCard` | 仪表盘指标卡，支持大字数值、单位、涨跌/状态 `OrangeTag` 与内嵌进度条 |
 | `OrangeTag` | 5 种语义色调（`Neutral / Primary / Success / Warning / Destructive`）胶囊标签，支持填充与描边两种样式 |
 | `OrangeStatusDot` | 运行状态指示圆点，支持 `pulsing = true` 呼吸动画 |
@@ -59,6 +67,11 @@
 | `OrangeSlider` / `OrangeGearSlider` | 连续滑块与支持档位刻度震动的齿轮滑块 |
 | `OrangeRangeSlider` | 双端区间范围滑块 |
 | `OrangeComposerBar` | 悬浮 `L1` 玻璃底部输入栏（1–4 行自动增高 + 发送态/流式生成停止按钮），开箱适配 AI 对话与 IM 场景 |
+| `OrangeCalendar` | 阳历月历选择器（单选 / 起止日期区间选 / 日程标记点） |
+| `OrangeRatingBar` | 原生绘制星级评分条，支持点按与横向拖拽调节整星或半星 |
+| `OrangeCountdownButton` | 验证码获取 / 防连点倒计时按钮（自动每秒读秒并归零回调） |
+| `OrangeTagInput` | 多标签胶囊输入框（支持添加、自动去重与点击删除） |
+| `OrangeNumberPad` | G2 圆角安全数字与记账键盘（0–9、小数点/清空与确认） |
 
 ---
 
@@ -93,6 +106,7 @@
 | `OrangeSwipeActionRow` | 左滑弹性展开操作胶囊的行容器 |
 | `OrangeLinearProgressIndicator` / `Circular` | 确定态与无限流动/旋转加载指示器 |
 | `OrangeEmptyState` | 空数据占位引导（标题、描述与主操作按钮） |
+| `OrangeLoadingOverlay` | 同窗 `L4` 液态玻璃加载遮罩（支持取消按钮与 `Esc` 退层） |
 
 ---
 

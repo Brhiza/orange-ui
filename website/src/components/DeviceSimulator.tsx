@@ -8,7 +8,7 @@ import {
   SIM_NAV_ITEMS,
   type NavStyleMode,
 } from './SimulatorNavBars'
-import { SimulatorOverlays } from './SimulatorOverlays'
+import { SimulatorOverlays, type OverlayKind } from './SimulatorOverlays'
 import { SimulatorTabs, type DeviceTabId, type FormFactor } from './SimulatorTabs'
 
 interface DeviceSimulatorProps {
@@ -47,7 +47,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
   const [selectedChip, setSelectedChip] = useState(1)
   const [composerText, setComposerText] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [activeOverlay, setActiveOverlay] = useState<OverlayKind>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
 
   const accent = simDark ? seed.darkHex : seed.hex
@@ -66,7 +66,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
 
   const handleQuickAction = () => {
     if (tab === 'controls') {
-      setSheetOpen(true)
+      setActiveOverlay('sheet')
     } else {
       onSimDarkChange(!simDark)
     }
@@ -231,7 +231,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
               onComposerTextChange={setComposerText}
               isGenerating={isGenerating}
               onToggleGenerate={() => setIsGenerating((v) => !v)}
-              onOpenSheet={() => setSheetOpen(true)}
+              onOpenOverlay={(kind) => setActiveOverlay(kind)}
               onToast={triggerToast}
             />
           </div>
@@ -287,12 +287,13 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
       <SimulatorOverlays
         simDark={simDark}
         accent={accent}
+        onAccent={onAccent}
         glassPillStyle={glassPillStyle}
         toastMsg={toastMsg}
-        sheetOpen={sheetOpen}
-        onCloseSheet={() => setSheetOpen(false)}
+        activeOverlay={activeOverlay}
+        onCloseOverlay={() => setActiveOverlay(null)}
         onAction={(label) => {
-          setSheetOpen(false)
+          setActiveOverlay(null)
           triggerToast(`已执行：${label}`)
         }}
       />
