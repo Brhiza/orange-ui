@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -25,18 +24,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.origix.core.haptics.OrigixHapticType
 import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixLiquidSpec
@@ -44,9 +48,7 @@ import com.origix.core.motion.origixLiquidPress
 import com.origix.core.shape.G2RoundedCornerShape
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
-import com.origix.glass.OrigixGlassLevel
 import com.origix.glass.OrigixTouchLightScene
-import com.origix.glass.origixGlass
 import com.origix.glass.origixTouchLight
 
 @Immutable
@@ -57,7 +59,7 @@ data class OrigixDropdownOption(
 
 /**
  * OriginOS 7 下拉选择器（对标 MIUIX `SuperDropdown` / `SuperSpinner`）。
- * 触发区为胶囊按钮，点击后弹出带当前选中对勾与 `L4` 玻璃质感的浮动菜单。
+ * 在脚手架内自动接入同窗防溢出玻璃菜单与实时背景折射。
  */
 @Composable
 fun OrigixDropdown(
@@ -91,6 +93,7 @@ fun OrigixDropdown(
     val colors = OrigixTheme.colors
     val haptics = rememberOrigixHaptics()
     var expanded by remember { mutableStateOf(false) }
+    var anchorBounds by remember { mutableStateOf<Rect?>(null) }
     val clampedIndex = selectedIndex.coerceIn(0, options.lastIndex)
     val triggerShape = remember { G2RoundedCornerShape(14.dp) }
     val menuShape = remember { G2RoundedCornerShape(OrigixSpacing.PopupMenuCornerRadius) }
@@ -98,10 +101,14 @@ fun OrigixDropdown(
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
+                .onGloballyPositioned { coords ->
+                    anchorBounds = coords.boundsInWindow()
+                }
                 .alpha(if (enabled) 1f else 0.45f)
                 .clip(triggerShape)
                 .background(colors.inputSurface)
                 .origixLiquidPress(enabled = enabled, spec = OrigixLiquidSpec.Toolbar)
+                .semantics { role = Role.DropdownList }
                 .clickable(
                     enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
@@ -124,70 +131,61 @@ fun OrigixDropdown(
             OrigixUpDownChevron(color = colors.textSecondary)
         }
 
-        if (expanded) {
-            Popup(
-                offset = IntOffset(0, 110),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                Column(
+        OrigixAnchoredOverlayMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            anchorBoundsInWindow = anchorBounds,
+            fallbackOffset = IntOffset(0, 110),
+            preferEndAlignment = true,
+            minWidth = 188.dp,
+            maxWidth = 280.dp,
+        ) {
+            options.forEachIndexed { index, option ->
+                val isSelected = index == clampedIndex
+                Row(
                     modifier = Modifier
-                        .widthIn(min = 188.dp, max = 280.dp)
-                        .origixGlass(
-                            level = OrigixGlassLevel.L4,
-                            shape = menuShape,
-                            cornerRadius = OrigixSpacing.PopupMenuCornerRadius,
-                            useLiveBackdrop = false,
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 46.dp)
+                        .origixTouchLight(scene = OrigixTouchLightScene.MENU, shape = menuShape)
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (!isSelected) haptics.perform(OrigixHapticType.SegmentTick)
+                                onSelectedIndexChange(index)
+                                expanded = false
+                            },
                         )
-                        .padding(vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    options.forEachIndexed { index, option ->
-                        val isSelected = index == clampedIndex
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 46.dp)
-                                .origixTouchLight(scene = OrigixTouchLightScene.MENU, shape = menuShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {
-                                        if (!isSelected) haptics.perform(OrigixHapticType.SegmentTick)
-                                        onSelectedIndexChange(index)
-                                        expanded = false
-                                    },
-                                )
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                BasicText(
-                                    text = option.label,
-                                    style = OrigixTheme.typography.listTitle.merge(
-                                        TextStyle(
-                                            color = if (isSelected) colors.primary else colors.textPrimary,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        ),
-                                    ),
-                                )
-                                if (!option.subtitle.isNullOrEmpty()) {
-                                    BasicText(
-                                        text = option.subtitle,
-                                        style = OrigixTheme.typography.listSummary.merge(
-                                            TextStyle(color = colors.textSecondary),
-                                        ),
-                                    )
-                                }
-                            }
-                            if (isSelected) {
-                                Spacer(Modifier.width(8.dp))
-                                OrigixCheckmarkIcon(color = colors.primary)
-                            }
-                        }
-                        if (index < options.lastIndex) {
-                            OrigixDivider(startIndent = 16.dp, endIndent = 16.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = option.label,
+                            style = OrigixTheme.typography.listTitle.merge(
+                                TextStyle(
+                                    color = if (isSelected) colors.primary else colors.textPrimary,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
+                            ),
+                        )
+                        if (!option.subtitle.isNullOrEmpty()) {
+                            BasicText(
+                                text = option.subtitle,
+                                style = OrigixTheme.typography.listSummary.merge(
+                                    TextStyle(color = colors.textSecondary),
+                                ),
+                            )
                         }
                     }
+                    if (isSelected) {
+                        Spacer(Modifier.width(8.dp))
+                        OrigixCheckmarkIcon(color = colors.primary)
+                    }
+                }
+                if (index < options.lastIndex) {
+                    OrigixDivider(startIndent = 16.dp, endIndent = 16.dp)
                 }
             }
         }

@@ -35,11 +35,15 @@ import com.origix.ui.OrigixCard
 import com.origix.ui.OrigixCheckbox
 import com.origix.ui.OrigixCircularProgressIndicator
 import com.origix.ui.OrigixDivider
+import com.origix.ui.OrigixExpandableCard
+import com.origix.ui.OrigixFilterChip
 import com.origix.ui.OrigixFloatingToolbar
 import com.origix.ui.OrigixIconButton
 import com.origix.ui.OrigixLinearProgressIndicator
 import com.origix.ui.OrigixRadioButton
+import com.origix.ui.OrigixRangeSlider
 import com.origix.ui.OrigixSearchBar
+import com.origix.ui.OrigixSkeletonCard
 import com.origix.ui.OrigixSlider
 import com.origix.ui.OrigixSwipeAction
 import com.origix.ui.OrigixSwipeActionRow
@@ -55,6 +59,8 @@ internal fun ComponentsBasicTab(
     showBanner: Boolean,
     onDismissBanner: () -> Unit,
     onBannerAction: () -> Unit,
+    selectedChipIdx: Int,
+    onSelectChip: (Int) -> Unit,
     switchA: Boolean,
     onSwitchAChange: (Boolean) -> Unit,
     switchB: Boolean,
@@ -67,8 +73,16 @@ internal fun ComponentsBasicTab(
     onSliderValChange: (Float) -> Unit,
     gearVal: Float,
     onGearValChange: (Float) -> Unit,
+    rangeVal: ClosedFloatingPointRange<Float>,
+    onRangeValChange: (ClosedFloatingPointRange<Float>) -> Unit,
     textValue: String,
     onTextValueChange: (String) -> Unit,
+    passwordValue: String,
+    onPasswordValueChange: (String) -> Unit,
+    cardExpanded: Boolean,
+    onCardExpandedChange: (Boolean) -> Unit,
+    showSkeleton: Boolean,
+    onShowSkeletonChange: (Boolean) -> Unit,
     swipePinned: Boolean,
     onTogglePin: () -> Unit,
     onOpenDialog: () -> Unit,
@@ -100,6 +114,19 @@ internal fun ComponentsBasicTab(
             onAction = onBannerAction,
             onDismiss = onDismissBanner,
         )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf("玻璃材质", "弹簧动效", "折叠适配").forEachIndexed { idx, label ->
+            OrigixFilterChip(
+                label = label,
+                selected = selectedChipIdx == idx,
+                onSelectedChange = { onSelectChip(idx) },
+            )
+        }
     }
 
     OrigixCard(modifier = Modifier.fillMaxWidth()) {
@@ -147,7 +174,7 @@ internal fun ComponentsBasicTab(
                 OrigixIconButton(onClick = {}, useGlass = false) {
                     Image(
                         imageVector = Icons.Rounded.Notifications,
-                        contentDescription = null,
+                        contentDescription = "消息通知",
                         colorFilter = ColorFilter.tint(colors.textPrimary),
                         modifier = Modifier.size(18.dp),
                     )
@@ -161,7 +188,7 @@ internal fun ComponentsBasicTab(
                 OrigixIconButton(onClick = {}, useGlass = false) {
                     Image(
                         imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
+                        contentDescription = "分享",
                         colorFilter = ColorFilter.tint(colors.textPrimary),
                         modifier = Modifier.size(18.dp),
                     )
@@ -275,11 +302,53 @@ internal fun ComponentsBasicTab(
             }
         }
         Spacer(Modifier.height(10.dp))
+        BasicText(
+            text = "区间选择：${(rangeVal.start * 100).roundToInt()}% - ${(rangeVal.endInclusive * 100).roundToInt()}%",
+            style = OrigixTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+        )
+        OrigixRangeSlider(values = rangeVal, onValueChange = onRangeValChange, steps = 4)
+    }
+
+    OrigixExpandableCard(
+        title = "展开查看高级表单与骨架",
+        subtitle = "含聚焦描边、字数限流、密码显隐与骨架屏",
+        expanded = cardExpanded,
+        onExpandedChange = onCardExpandedChange,
+    ) {
         OrigixTextField(
             value = textValue,
             onValueChange = onTextValueChange,
-            placeholder = "输入内容",
+            label = "备注名称",
+            placeholder = "输入备注",
+            supportingText = "推荐不超过 12 字",
+            isError = textValue.length > 12,
+            errorText = "超过推荐长度 12 字",
+            maxLength = 16,
         )
+        Spacer(Modifier.height(12.dp))
+        OrigixTextField(
+            value = passwordValue,
+            onValueChange = onPasswordValueChange,
+            label = "访问密码",
+            placeholder = "输入密码",
+            isPassword = true,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "显示加载骨架屏",
+                style = OrigixTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                modifier = Modifier.weight(1f),
+            )
+            OrigixSwitch(checked = showSkeleton, onCheckedChange = onShowSkeletonChange)
+        }
+        if (showSkeleton) {
+            Spacer(Modifier.height(10.dp))
+            OrigixSkeletonCard(lines = 2)
+        }
     }
 
     OrigixSwipeActionRow(

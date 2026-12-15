@@ -1,20 +1,27 @@
 package com.origix.core.motion
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.launch
 
 /**
  * OriginOS 7 原子动效 7.0 弹簧物理与曲线预设。
@@ -75,36 +82,102 @@ data class OrigixLiquidSpec(
 }
 
 /**
- * 首帧可打断的流体按压缩放修饰符。
+ * 首帧可打断的流体按压缩放修饰符（基于 `Modifier.Node` 零额外重组）。
  */
 fun Modifier.origixLiquidPress(
     enabled: Boolean = true,
     spec: OrigixLiquidSpec = OrigixLiquidSpec.Button,
-): Modifier = composed {
-    if (!enabled) return@composed this
-    var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) spec.pressedScale else 1f,
-        animationSpec = if (pressed) {
-            spring(dampingRatio = 0.88f, stiffness = spec.pressStiffness)
-        } else {
-            spring(dampingRatio = spec.releaseDampingRatio, stiffness = spec.releaseStiffness)
-        },
-        label = "origix_liquid_press",
-    )
-    this
-        .pointerInput(enabled) {
+): Modifier = this then OrigixLiquidPressElement(enabled = enabled, spec = spec)
+
+private data class OrigixLiquidPressElement(
+    val enabled: Boolean,
+    val spec: OrigixLiquidSpec,
+) : ModifierNodeElement<OrigixLiquidPressNode>() {
+    override fun create(): OrigixLiquidPressNode = OrigixLiquidPressNode(enabled, spec)
+
+    override fun update(node: OrigixLiquidPressNode) {
+        node.updateParams(enabled, spec)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "origixLiquidPress"
+        properties["enabled"] = enabled
+        properties["spec"] = spec
+    }
+}
+
+private class OrigixLiquidPressNode(
+    private var enabled: Boolean,
+    private var spec: OrigixLiquidSpec,
+) : DelegatingNode(), PointerInputModifierNode, LayoutModifierNode {
+
+    private val scaleAnim = Animatable(1f)
+
+    private val pointerNode = delegate(
+        SuspendingPointerInputModifierNode {
             awaitPointerEventScope {
                 while (true) {
                     awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
+                    if (!enabled) {
+                        waitForUpOrCancellation()
+                        continue
+                    }
+                    coroutineScope.launch {
+                        scaleAnim.animateTo(
+                            targetValue = spec.pressedScale,
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = spec.pressStiffness),
+                        )
+                    }
                     waitForUpOrCancellation()
-                    pressed = false
+                    coroutineScope.launch {
+                        scaleAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = spec.releaseDampingRatio,
+                                stiffness = spec.releaseStiffness,
+                            ),
+                        )
+                    }
                 }
             }
+        },
+    )
+
+    fun updateParams(newEnabled: Boolean, newSpec: OrigixLiquidSpec) {
+        val enabledChanged = enabled != newEnabled
+        enabled = newEnabled
+        spec = newSpec
+        if (!newEnabled && enabledChanged) {
+            pointerNode.resetPointerInputHandler()
+            if (isAttached) {
+                coroutineScope.launch { scaleAnim.snapTo(1f) }
+            }
         }
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+    }
+
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) {
+        pointerNode.onPointerEvent(pointerEvent, pass, bounds)
+    }
+
+    override fun onCancelPointerInput() {
+        pointerNode.onCancelPointerInput()
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                val s = if (enabled) scaleAnim.value else 1f
+                scaleX = s
+                scaleY = s
+            }
         }
+    }
 }

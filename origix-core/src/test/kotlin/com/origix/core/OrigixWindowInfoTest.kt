@@ -1,7 +1,11 @@
 package com.origix.core
 
 import androidx.compose.ui.unit.dp
+import com.origix.core.adaptive.OrigixFoldPosture
+import com.origix.core.adaptive.OrigixHingeInfo
+import com.origix.core.adaptive.OrigixHingeOrientation
 import com.origix.core.adaptive.OrigixWidthClass
+import com.origix.core.adaptive.classifyOrigixPosture
 import com.origix.core.adaptive.classifyOrigixWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,5 +38,36 @@ class OrigixWindowInfoTest {
         val info = classifyOrigixWindow(widthDp = 900.dp, heightDp = 700.dp)
         assertEquals(OrigixWidthClass.EXPANDED, info.widthClass)
         assertTrue(info.isFoldInner)
+    }
+
+    @Test
+    fun foldablePostureAndHingeBoundsArePreserved() {
+        assertEquals(
+            OrigixFoldPosture.BOOK,
+            classifyOrigixPosture(isHalfOpened = true, orientation = OrigixHingeOrientation.VERTICAL),
+        )
+        assertEquals(
+            OrigixFoldPosture.TABLETOP,
+            classifyOrigixPosture(isHalfOpened = true, orientation = OrigixHingeOrientation.HORIZONTAL),
+        )
+        assertEquals(
+            OrigixFoldPosture.FLAT,
+            classifyOrigixPosture(isHalfOpened = false, orientation = OrigixHingeOrientation.HORIZONTAL),
+        )
+
+        val hinge = OrigixHingeInfo(
+            isSeparating = true,
+            orientation = OrigixHingeOrientation.HORIZONTAL,
+            hingeHeightDp = 24.dp,
+        )
+        val tabletopInfo = classifyOrigixWindow(
+            widthDp = 720.dp,
+            heightDp = 640.dp,
+            posture = OrigixFoldPosture.TABLETOP,
+            hinge = hinge,
+        )
+        assertEquals(OrigixFoldPosture.TABLETOP, tabletopInfo.posture)
+        assertEquals(24.dp, tabletopInfo.hinge.hingeHeightDp)
+        assertTrue(tabletopInfo.useTwoPaneLayout)
     }
 }

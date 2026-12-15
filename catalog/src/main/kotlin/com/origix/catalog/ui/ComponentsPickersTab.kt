@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.origix.core.theme.OrigixTheme
 import com.origix.ui.OrigixCard
 import com.origix.ui.OrigixColorPicker
+import com.origix.ui.OrigixDatePicker
 import com.origix.ui.OrigixDropdown
 import com.origix.ui.OrigixDropdownOption
 import com.origix.ui.OrigixTimePicker
@@ -27,6 +28,10 @@ internal fun ComponentsPickersTab(
     pickerHour: Int,
     pickerMinute: Int,
     onTimeChange: (Int, Int) -> Unit,
+    dateYear: Int,
+    dateMonth: Int,
+    dateDay: Int,
+    onDateChange: (Int, Int, Int) -> Unit,
     pickedColor: Color,
     onColorChange: (Color) -> Unit,
 ) {
@@ -55,6 +60,30 @@ internal fun ComponentsPickersTab(
                 onSelectedIndexChange = onDropdownChange,
             )
         }
+    }
+
+    OrigixCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            BasicText(
+                text = "滚轮日期选择器",
+                style = OrigixTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+            )
+            BasicText(
+                text = "%04d-%02d-%02d".format(dateYear, dateMonth, dateDay),
+                style = OrigixTheme.typography.button.merge(TextStyle(color = colors.primary)),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        OrigixDatePicker(
+            year = dateYear,
+            month = dateMonth,
+            day = dateDay,
+            onDateChange = onDateChange,
+        )
     }
 
     OrigixCard(modifier = Modifier.fillMaxWidth()) {

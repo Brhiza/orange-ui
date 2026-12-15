@@ -20,6 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +81,10 @@ fun OrigixNavigationRail(
                     .clip(itemShape)
                     .background(if (selected) colors.navSelectionPill else androidx.compose.ui.graphics.Color.Transparent)
                     .origixTouchLight(scene = OrigixTouchLightScene.BOTTOM_NAV, shape = itemShape)
+                    .semantics {
+                        role = Role.Tab
+                        this.selected = selected
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

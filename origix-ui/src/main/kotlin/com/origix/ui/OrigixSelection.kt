@@ -20,6 +20,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.origix.core.haptics.OrigixHapticType
 import com.origix.core.haptics.rememberOrigixHaptics
@@ -73,6 +78,10 @@ fun OrigixCheckbox(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.42f)
             .size(22.dp)
+            .semantics {
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                stateDescription = if (checked) "已选中" else "未选中"
+            }
             .then(clickMod),
     ) {
         val r = 6.dp.toPx()
@@ -158,6 +167,10 @@ fun OrigixRadioButton(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.42f)
             .size(22.dp)
+            .semantics {
+                this.selected = selected
+                stateDescription = if (selected) "已选中" else "未选中"
+            }
             .then(clickMod),
     ) {
         val stroke = 1.8.dp.toPx()

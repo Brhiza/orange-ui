@@ -38,6 +38,7 @@ dependencies {
     api(project(":origix-core"))
     api(project(":origix-glass"))
     api(project(":origix-ui"))
+    implementation(libs.androidx.activity.compose)
 }
 
 publishing {
@@ -45,7 +46,21 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "io.github.origix"
             artifactId = "origix-navigation"
-            version = "0.2.0-alpha01"
+            version = "0.3.0-alpha01"
+            pom {
+                name.set("Origix Navigation")
+                description.set("OriginOS 7 adaptive bottom bar, rail, hinge-aware two-pane split, and predictive back navigation host.")
+                url.set("https://github.com/origix/origix")
+                licenses {
+                    license {
+                        name.set("The Apache License, Version 2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                    }
+                }
+                scm {
+                    url.set("https://github.com/origix/origix")
+                }
+            }
             afterEvaluate {
                 from(components["release"])
             }

@@ -39,6 +39,7 @@ dependencies {
     api(project(":origix-glass"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    testImplementation(libs.junit)
 }
 
 publishing {
@@ -46,7 +47,21 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "io.github.origix"
             artifactId = "origix-ui"
-            version = "0.2.0-alpha01"
+            version = "0.3.0-alpha01"
+            pom {
+                name.set("Origix UI")
+                description.set("OriginOS 7 Jetpack Compose UI component library with in-window glass overlays and MIUIX-grade interaction.")
+                url.set("https://github.com/origix/origix")
+                licenses {
+                    license {
+                        name.set("The Apache License, Version 2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                    }
+                }
+                scm {
+                    url.set("https://github.com/origix/origix")
+                }
+            }
             afterEvaluate {
                 from(components["release"])
             }

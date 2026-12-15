@@ -20,6 +20,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.origix.core.motion.OrigixMotion
@@ -45,7 +48,13 @@ fun OrigixLinearProgressIndicator(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
+            .height(height)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = progress.coerceIn(0f, 1f),
+                    range = 0f..1f,
+                )
+            },
     ) {
         val radius = size.height / 2f
         drawRoundRect(
@@ -125,7 +134,16 @@ fun OrigixCircularProgressIndicator(
         animationSpec = OrigixMotion.snappySpring(),
         label = "circular_progress",
     )
-    Canvas(modifier = modifier.size(size)) {
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = progress.coerceIn(0f, 1f),
+                    range = 0f..1f,
+                )
+            },
+    ) {
         val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
         drawArc(
             color = trackColor,
