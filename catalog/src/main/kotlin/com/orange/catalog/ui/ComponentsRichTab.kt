@@ -165,7 +165,7 @@ internal fun ComponentsRichTab(
         )
         Spacer(Modifier.height(10.dp))
         OrangeDivider()
-        OrangeKeyValueRow(label = "制品坐标", value = "io.github.orange:0.5.0", monospace = true)
+        OrangeKeyValueRow(label = "制品坐标", value = "io.github.brhiza:0.5.0", monospace = true)
         OrangeDivider()
         OrangeKeyValueRow(label = "运行形态", value = "纯 Compose + AGSL", valueColor = colors.primary)
     }

@@ -53,15 +53,21 @@ publishing {
             pom {
                 name.set("Orange Core")
                 description.set("OriginOS 7 theme tokens, G2 corners, haptics, overscroll physics, and foldable hinge posture for Jetpack Compose.")
-                url.set("https://github.com/orange-ui/orange-ui")
+                url.set("https://github.com/Brhiza/orange-ui")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
                         url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
                     }
                 }
+                developers {
+                    developer {
+                        id.set("Brhiza")
+                        name.set("Brhiza")
+                    }
+                }
                 scm {
-                    url.set("https://github.com/orange-ui/orange-ui")
+                    url.set("https://github.com/Brhiza/orange-ui")
                 }
             }
             afterEvaluate {

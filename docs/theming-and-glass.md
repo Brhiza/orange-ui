@@ -1,0 +1,117 @@
+# 主题系统与液态玻璃材质指南
+
+## 1. 双态语义色板与自定义品牌色
+
+`OrangeColorScheme` 同时覆盖浅色模式（中性浅灰底 `#F2F2F5` + 纯白分组卡 `#FFFFFF`）与深色 OLED 模式（纯黑页面 `#000000` + `#202020` 分组卡）。
+
+### 三种配色模式
+
+1. **默认 OriginOS 7 蓝**：不传额外参数即可获得标准校准色板。
+2. **任意品牌种子色**：传入 `seedColor` 自动在 HSL 空间规范主色明暗对比度，并按 WCAG 亮度自动计算 `onPrimary`（亮黄等高亮度主色会自动配深黑文字）。
+3. **Android 12+ 动态取色**：设置 `dynamicColor = true`，自动读取壁纸 `system_accent1` 色系；低于 Android 12 时回退默认色板。
+
+```kotlin
+// 方式 1：使用自带橘子橙主题
+OrangeTheme(seedColor = OrangeColorSeedPreset.Tangerine.seedColor) { ... }
+
+// 方式 2：自定义品牌色 + 底面轻微染色（默认 false 保持中性灰/纯黑）
+OrangeTheme(seedColor = Color(0xFF6750A4), tintSurfaces = true) { ... }
+
+// 方式 3：壁纸动态取色
+OrangeTheme(dynamicColor = true) { ... }
+```
+
+### 内置 6 组强调色预设（`OrangeColorSeedPreset`）
+
+| 预设 | 名称 | 说明 |
+|---|---|---|
+| `OriginBlue` | OriginOS 蓝 | 标准 `#0F77FF` / `#2785FF` 双态基准 |
+| `Tangerine` | 橘子橙 | `#FF6A1A` 品牌活力橙 |
+| `Crimson` | 绯红 | `#E53955` |
+| `Emerald` | 翠绿 | `#10A86B` |
+| `Amber` | 琥珀 | `#E68A00` |
+| `Dynamic` | 动态取色 | Android 12+ 系统壁纸强调色 |
+
+---
+
+## 2. 液态玻璃 6 级场景预设（`OrangeGlassLevel`）
+
+| 级别 | 典型场景 | 特点 |
+|---|---|---|
+| `L0` | 极薄高透卡片、图标角标 | 轻模糊、高透射底色 |
+| `L1` | 工具栏、搜索栏、Duo 悬浮胶囊、热区钮 | 高平衡透明度、边缘光学折射与清晰高光描边 |
+| `L2` | 浮动内容面板、玻璃卡 `OrangeGlassCard` | 较深模糊 + 高折射范围 |
+| `L3` | 深色媒体覆盖层、深色 HUD 控制条 | 低饱和保护、高文字可读性 |
+| `L4` | 对话框、底部面板、操作表、弹出菜单、侧滑抽屉 | 最强隔离遮罩 + 充分阴影穿透保护 |
+| `L5` | 紧凑型浮层、悬浮工具栏 | 高亮内描边 + 轻巧轮廓 |
+
+---
+
+## 3. 质感档位与高刷性能调优
+
+### 界面质感（`OrangeTexturedTier`）
+
+- **`REAL`（真实）**：轻模糊 + 高边缘折射与色散微偏，玻璃立体感最强。
+- **`NATURAL`（自然，默认）**：平衡背景折射与内容可读性。
+- **`SOFT`（柔和）**：关闭折射着色计算，仅保留实时模糊与遮罩，适合中低端设备或文字密集页面。
+- **`OFF`（关闭）**：退回半透明纯色底 + 高光细边框，零离屏渲染开销。
+
+### 性能分辨率档位（`OrangeGlassQuality`）
+
+针对多张玻璃同屏滚动的 120Hz 高刷设备，可通过 `LocalOrangeGlassQuality` 全局降采样：
+
+```kotlin
+CompositionLocalProvider(LocalOrangeGlassQuality provides OrangeGlassQuality.Balanced) {
+    // 子树内所有 orangeGlass 自动启用 0.75x 离屏采样
+}
+```
+
+| 档位 | `captureScale` | 策略 |
+|---|---|---|
+| `High`（默认） | `1.0f` | 全分辨率采集 + 完整 AGSL 折射与跟手镜面高光 |
+| `Balanced` | `0.75f` | 75% 分辨率采集，渲染像素减少 ~44%，肉眼几无差异 |
+| `LowPower` | `0.50f` | 50% 分辨率采集并自动将折射降至 `SOFT` 纯模糊模式 |
+
+---
+
+## 4. 实时采样原理与同窗隔离规范
+
+`orangeGlass` 想要折射底层页面，需要把被遮挡的内容录制到同级 `OrangeGlassBackdropState` 中，并确保**被玻璃修饰的节点位于 `OrangeGlassSourceBox` 之外的同级上层**：
+
+```kotlin
+val backdrop = rememberOrangeGlassBackdrop()
+
+Box(Modifier.fillMaxSize()) {
+    // 1. 底层背景源（库内部已通过 LocalOrangeActiveSources 杜绝递归绘制）
+    OrangeGlassSourceBox(state = backdrop, modifier = Modifier.fillMaxSize()) {
+        MainScrollableContent()
+    }
+
+    // 2. 同级上层浮层（如顶栏、底栏或悬浮面板）
+    MyFloatingBar(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .orangeGlass(
+                level = OrangeGlassLevel.L1,
+                shape = G2RoundedCornerShape(27.dp),
+                backdropState = backdrop,
+                interactiveSpecular = true, // 开启手指按压边缘镜面高光
+            ),
+    )
+}
+```
+
+> **提示**：当页面内使用 `OrangeAdaptiveScaffold` 或 `OrangeScaffold` 时，浮层宿主（`OrangeOverlayHost`）与背景源容器已自动接线，所有 `OrangeDialog`、`OrangeBottomSheet`、`OrangeActionSheet`、`OrangeModalDrawer` 和 `OrangePopupMenu` 会自动享受同窗实时折射。
+
+---
+
+## 5. 点触光感（`OrangeTouchLight`）
+
+基于 8 套场景参数（`BUTTON`、`PANEL`、`MENU`、`DIALOG`、`BOTTOM_NAV`、`SEARCH_VIEW`、`TITLE`、`LONG_TITLE`），按下时从手指落点向四周扩散瞬时光波：
+
+```kotlin
+Modifier.orangeTouchLight(
+    scene = OrangeTouchLightScene.BUTTON,
+    shape = G2RoundedCornerShape(14.dp),
+)
+```

@@ -48,15 +48,21 @@ publishing {
             pom {
                 name.set("Orange Preference")
                 description.set("OriginOS 7 grouped settings cards and preference items for Jetpack Compose.")
-                url.set("https://github.com/orange-ui/orange-ui")
+                url.set("https://github.com/Brhiza/orange-ui")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
                         url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
                     }
                 }
+                developers {
+                    developer {
+                        id.set("Brhiza")
+                        name.set("Brhiza")
+                    }
+                }
                 scm {
-                    url.set("https://github.com/orange-ui/orange-ui")
+                    url.set("https://github.com/Brhiza/orange-ui")
                 }
             }
             afterEvaluate {
