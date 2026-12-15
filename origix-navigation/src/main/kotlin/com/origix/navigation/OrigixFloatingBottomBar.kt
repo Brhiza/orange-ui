@@ -61,20 +61,23 @@ fun OrigixFloatingBottomBar(
 ) {
     if (items.isEmpty()) return
     val colors = OrigixTheme.colors
+    val windowInfo = OrigixTheme.windowInfo
     val haptics = rememberOrigixHaptics()
     val pillShape = remember { G2RoundedCornerShape(OrigixSpacing.FloatingBarRadius) }
     val innerCapsuleShape = remember { G2RoundedCornerShape(23.dp) }
+    val barMaxWidth = if (windowInfo.isFoldInner) 340.dp else 420.dp
+    val verticalPad = if (windowInfo.isFoldInner) 12.dp else 10.dp
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = verticalPad),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = barMaxWidth)
                 .fillMaxWidth()
                 .height(OrigixSpacing.FloatingBarHeight)
                 .origixGlass(

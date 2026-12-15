@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -38,11 +39,19 @@ import com.origix.ui.OrigixSnackbarHostState
 import com.origix.ui.rememberOrigixOverlayHostState
 import com.origix.ui.rememberOrigixSnackbarHostState
 
+/** 导航容器布局模式。 */
+enum class OrigixNavLayoutMode {
+    /** 自动：手机与折叠屏展开内屏（`< 840dp`）采用底部居中悬浮胶囊，超宽横屏平板（`>= 840dp`）切至中下拇指区侧栏。 */
+    Auto,
+    FloatingBottomBar,
+    FloatingSideRail,
+}
+
 /**
  * OriginOS 7 折叠屏自适应脚手架：
- * - 组合树层面隔离背景源 [OrigixGlassSourceBox] 与同级浮层（底栏、侧栏、提示条、同窗弹窗），杜绝循环绘制；
- * - 外屏/直板（`< 600.dp`）显示底部悬浮胶囊导航栏与底边柔渐隐遮罩；
- * - Fold6 展开内屏（`>= 600.dp`）自动切换为左侧玻璃导航栏。
+ * - 组合树层面隔离背景源 [OrigixGlassSourceBox] 与同级浮层（底栏、侧栏、提示条、同窗弹窗）；
+ * - 手机外屏与 Fold6 展开内屏（`< 840dp`）均采用拇指友好的底部居中悬浮液态玻璃胶囊（内屏收敛为精致 `340dp` 胶囊并释放全宽给双栏内容）；
+ * - 超宽平板（`>= 840dp`）或指定 `FloatingSideRail` 时，将紧凑悬浮玻璃侧栏停靠在垂直偏下拇指舒适区（不再高挂左上角）。
  */
 @Composable
 fun OrigixAdaptiveScaffold(
@@ -50,6 +59,8 @@ fun OrigixAdaptiveScaffold(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    navLayoutMode: OrigixNavLayoutMode = OrigixNavLayoutMode.Auto,
+    railSide: OrigixRailSide = OrigixRailSide.Start,
     backdropState: OrigixGlassBackdropState = rememberOrigixGlassBackdrop(),
     overlayHostState: OrigixOverlayHostState = rememberOrigixOverlayHostState(),
     snackbarHostState: OrigixSnackbarHostState = rememberOrigixSnackbarHostState(),
@@ -63,6 +74,11 @@ fun OrigixAdaptiveScaffold(
     val bottomPaddingDp = with(density) {
         if (bottomBarHeightPx > 0) bottomBarHeightPx.toDp() else 84.dp + navBarBottom
     }
+    val useRail = when (navLayoutMode) {
+        OrigixNavLayoutMode.Auto -> windowInfo.useNavigationRail
+        OrigixNavLayoutMode.FloatingBottomBar -> false
+        OrigixNavLayoutMode.FloatingSideRail -> true
+    }
 
     CompositionLocalProvider(LocalOrigixOverlayHost provides overlayHostState) {
         Box(
@@ -70,7 +86,9 @@ fun OrigixAdaptiveScaffold(
                 .fillMaxSize()
                 .background(colors.pageBackground),
         ) {
-            if (windowInfo.useNavigationRail) {
+            if (useRail) {
+                val railStartPad = if (railSide == OrigixRailSide.Start) 96.dp else 0.dp
+                val railEndPad = if (railSide == OrigixRailSide.End) 96.dp else 0.dp
                 OrigixGlassSourceBox(
                     state = backdropState,
                     modifier = Modifier
@@ -78,7 +96,7 @@ fun OrigixAdaptiveScaffold(
                         .background(colors.pageBackground),
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        content(PaddingValues(start = 104.dp, bottom = navBarBottom))
+                        content(PaddingValues(start = railStartPad, end = railEndPad, bottom = navBarBottom))
                     }
                 }
                 CompositionLocalProvider(LocalOrigixGlassBackdrop provides backdropState) {
@@ -87,7 +105,13 @@ fun OrigixAdaptiveScaffold(
                         selectedIndex = selectedIndex,
                         onSelect = onSelect,
                         backdropState = backdropState,
-                        modifier = Modifier.align(Alignment.CenterStart),
+                        side = railSide,
+                        modifier = Modifier.align(
+                            BiasAlignment(
+                                horizontalBias = if (railSide == OrigixRailSide.Start) -1f else 1f,
+                                verticalBias = 0.35f,
+                            ),
+                        ),
                     )
                     if (navBarBottom > 0.dp) {
                         Box(
@@ -109,7 +133,7 @@ fun OrigixAdaptiveScaffold(
                         hostState = snackbarHostState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(start = 104.dp, bottom = 16.dp)
+                            .padding(start = railStartPad, end = railEndPad, bottom = 16.dp)
                             .navigationBarsPadding(),
                     )
                     OrigixOverlayHost(state = overlayHostState)

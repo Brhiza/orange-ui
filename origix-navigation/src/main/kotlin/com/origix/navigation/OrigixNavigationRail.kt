@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -38,9 +39,17 @@ import com.origix.glass.OrigixGlassLevel
 import com.origix.glass.OrigixTouchLightScene
 import com.origix.glass.origixGlass
 import com.origix.glass.origixTouchLight
+import com.origix.ui.OrigixBadge
+
+/** 侧边悬浮导航栏停靠方向。 */
+enum class OrigixRailSide {
+    Start,
+    End,
+}
 
 /**
- * 折叠屏展开态（`>= 600.dp`）左侧玻璃导航栏（宽 `84.dp`，每项锁定高度 `60.dp`）。
+ * 超宽横屏平板（`>= 840.dp`）或显式指定侧栏模式时使用的紧凑竖向悬浮玻璃胶囊，
+ * 默认停靠在中下拇指舒适区（告别左上角），支持左右靠边与徽标提示。
  */
 @Composable
 fun OrigixNavigationRail(
@@ -49,54 +58,66 @@ fun OrigixNavigationRail(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     backdropState: OrigixGlassBackdropState? = null,
+    side: OrigixRailSide = OrigixRailSide.Start,
 ) {
     val colors = OrigixTheme.colors
     val haptics = rememberOrigixHaptics()
-    val railShape = remember { G2RoundedCornerShape(24.dp) }
-    val itemShape = remember { G2RoundedCornerShape(16.dp) }
+    val railShape = remember { G2RoundedCornerShape(28.dp) }
+    val itemShape = remember { G2RoundedCornerShape(18.dp) }
+    val startPad = if (side == OrigixRailSide.Start) 12.dp else 0.dp
+    val endPad = if (side == OrigixRailSide.End) 12.dp else 0.dp
 
     Column(
         modifier = modifier
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
-            .width(OrigixSpacing.NavigationRailWidth)
-            .fillMaxHeight()
+            .padding(start = startPad, end = endPad, top = 12.dp, bottom = 16.dp)
+            .width(76.dp)
             .origixGlass(
                 level = OrigixGlassLevel.L1,
                 shape = railShape,
-                cornerRadius = 24.dp,
+                cornerRadius = 28.dp,
                 backdropState = backdropState,
             )
-            .padding(horizontal = 8.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items.forEachIndexed { index, item ->
-            val selected = index == selectedIndex
+            val isSelected = index == selectedIndex
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(OrigixSpacing.NavigationRailItemHeight)
                     .clip(itemShape)
-                    .background(if (selected) colors.navSelectionPill else androidx.compose.ui.graphics.Color.Transparent)
+                    .background(if (isSelected) colors.navSelectionPill else Color.Transparent)
                     .origixTouchLight(scene = OrigixTouchLightScene.BOTTOM_NAV, shape = itemShape)
                     .semantics {
                         role = Role.Tab
-                        this.selected = selected
+                        selected = isSelected
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            if (!selected) haptics.perform(OrigixHapticType.SegmentTick)
+                            if (!isSelected) haptics.perform(OrigixHapticType.SegmentTick)
                             onSelect(index)
                         },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    item.icon(selected)
+                    Box {
+                        item.icon(isSelected)
+                        if (item.badgeCount > 0) {
+                            OrigixBadge(
+                                count = item.badgeCount,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 6.dp, y = (-3).dp),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     BasicText(
                         text = item.label,
@@ -104,8 +125,8 @@ fun OrigixNavigationRail(
                         overflow = TextOverflow.Ellipsis,
                         style = OrigixTheme.typography.caption.merge(
                             TextStyle(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) colors.primary else colors.navNormalText,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) colors.primary else colors.navNormalText,
                             ),
                         ),
                     )
