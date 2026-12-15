@@ -58,6 +58,8 @@ fun SettingsDemoScreen(
     onSeedPresetChange: (Int) -> Unit = {},
     glassQualityIndex: Int = 0,
     onGlassQualityChange: (Int) -> Unit = {},
+    navStyleIndex: Int = 0,
+    onNavStyleChange: (Int) -> Unit = {},
     navModeIndex: Int = 0,
     onNavModeChange: (Int) -> Unit = {},
     compactRail: Boolean = false,
@@ -70,6 +72,7 @@ fun SettingsDemoScreen(
     val tiers = OrangeTexturedTier.entries
     val seedPresets = OrangeColorSeedPreset.entries
     val glassQualities = OrangeGlassQuality.entries
+    val navStyles = listOf("Duo 液态胶囊", "OS7 原版贴边")
     val navModes = listOf("自动适配", "右侧热区", "左侧左手", "底部居中", "常驻侧栏")
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
@@ -140,6 +143,14 @@ fun SettingsDemoScreen(
                     }
 
                     OrangePreferenceCategory(title = "大屏导航与握持") {
+                        OrangeDropdownPreference(
+                            title = "导航风格",
+                            summary = "切换 Duo 悬浮胶囊或 OS7 原版贴边栏",
+                            options = navStyles,
+                            selectedIndex = navStyleIndex,
+                            onSelectedIndexChange = onNavStyleChange,
+                        )
+                        OrangePreferenceDivider()
                         OrangeDropdownPreference(
                             title = "导航位置",
                             summary = "切换侧栏与热区停靠",

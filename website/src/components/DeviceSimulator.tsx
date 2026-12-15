@@ -1,11 +1,19 @@
 import { useState, type CSSProperties } from 'react'
-import { Layers, List, Plus, Settings, Sliders, Sparkles } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import type { GlassTierSpec, SeedPreset } from '../data/themeAndMedia'
+import {
+  FoldClassicLeftRail,
+  FoldDuoRightRail,
+  PhoneNavBar,
+  SIM_NAV_ITEMS,
+  type NavStyleMode,
+} from './SimulatorNavBars'
 import { SimulatorOverlays } from './SimulatorOverlays'
 import { SimulatorTabs, type DeviceTabId, type FormFactor } from './SimulatorTabs'
 
 interface DeviceSimulatorProps {
   formFactor: FormFactor
+  navStyle: NavStyleMode
   simDark: boolean
   onSimDarkChange: (v: boolean) => void
   seed: SeedPreset
@@ -16,16 +24,10 @@ interface DeviceSimulatorProps {
   onNavMinimizedChange: (v: boolean) => void
 }
 
-const NAV_ITEMS: { id: DeviceTabId; label: string; icon: typeof Layers }[] = [
-  { id: 'glass', label: '玻璃', icon: Layers },
-  { id: 'controls', label: '控件', icon: Sliders },
-  { id: 'list', label: '列表', icon: List },
-  { id: 'settings', label: '设置', icon: Settings },
-]
-
 export function DeviceSimulator(props: DeviceSimulatorProps) {
   const {
     formFactor,
+    navStyle,
     simDark,
     onSimDarkChange,
     seed,
@@ -50,7 +52,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
 
   const accent = simDark ? seed.darkHex : seed.hex
   const onAccent = simDark ? seed.onDarkAccent : seed.onAccent
-  const activeTabItem = NAV_ITEMS.find((i) => i.id === tab) ?? NAV_ITEMS[0]
+  const activeTabItem = SIM_NAV_ITEMS.find((i) => i.id === tab) ?? SIM_NAV_ITEMS[0]
   const isPhone = formFactor === 'phone'
   const isFold = formFactor === 'fold'
   const isTablet = formFactor === 'tablet'
@@ -60,6 +62,14 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
     window.setTimeout(() => {
       setToastMsg((cur) => (cur === msg ? null : cur))
     }, 1800)
+  }
+
+  const handleQuickAction = () => {
+    if (tab === 'controls') {
+      setSheetOpen(true)
+    } else {
+      onSimDarkChange(!simDark)
+    }
   }
 
   const backdropCss: CSSProperties =
@@ -101,7 +111,6 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
       }}
     >
       <div className="flex h-full w-full">
-        {/* Tablet Permanent Left Sidebar (>= 900dp) */}
         {isTablet && (
           <aside
             aria-label="模拟平板常驻侧栏"
@@ -117,12 +126,11 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
                   🍊 Orange UI
                 </div>
                 <div className="text-[11px]" style={{ color: simDark ? '#8E93A2' : '#656976' }}>
-                  OriginOS 7 · v0.5
+                  v0.5
                 </div>
               </div>
-
               <nav className="mt-4 space-y-1">
-                {NAV_ITEMS.map((item) => {
+                {SIM_NAV_ITEMS.map((item) => {
                   const Icon = item.icon
                   const active = tab === item.id
                   return (
@@ -143,10 +151,9 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
                 })}
               </nav>
             </div>
-
             <button
               type="button"
-              onClick={() => (tab === 'controls' ? setSheetOpen(true) : onSimDarkChange(!simDark))}
+              onClick={handleQuickAction}
               style={{ backgroundColor: accent, color: onAccent }}
               className="flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-[opacity] duration-150 hover:opacity-90"
             >
@@ -156,7 +163,17 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
           </aside>
         )}
 
-        {/* Right Main Viewport */}
+        {isFold && navStyle === 'classic' && (
+          <FoldClassicLeftRail
+            tab={tab}
+            onTabChange={setTab}
+            simDark={simDark}
+            accent={accent}
+            onAccent={onAccent}
+            onQuickAction={handleQuickAction}
+          />
+        )}
+
         <div className="relative flex min-w-0 flex-1 flex-col">
           <div
             className="relative z-10 flex items-center justify-between px-5 py-3.5"
@@ -177,11 +194,11 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
           <div
             className="flex-1 overflow-y-auto px-4 pt-3.5"
             style={{
-              paddingRight: isFold ? '92px' : '16px',
-              paddingBottom: isTablet ? '24px' : '96px',
+              paddingRight: isFold && navStyle === 'duo' ? '92px' : '16px',
+              paddingBottom: isTablet || (isPhone && navStyle === 'classic') ? '20px' : '96px',
             }}
             onScroll={(e) => {
-              if (isTablet) return
+              if (isTablet || navStyle === 'classic') return
               const top = e.currentTarget.scrollTop
               if (top > 48 && !navMinimized) onNavMinimizedChange(true)
               if (top < 12 && navMinimized) onNavMinimizedChange(false)
@@ -218,115 +235,53 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
               onToast={triggerToast}
             />
           </div>
+
+          {isPhone && navStyle === 'classic' && (
+            <PhoneNavBar
+              navStyle="classic"
+              tab={tab}
+              onTabChange={setTab}
+              simDark={simDark}
+              accent={accent}
+              onAccent={onAccent}
+              glassPillStyle={glassPillStyle}
+              navMinimized={navMinimized}
+              onExpandNav={() => onNavMinimizedChange(false)}
+              onQuickAction={handleQuickAction}
+            />
+          )}
         </div>
       </div>
 
-      {/* Phone Floating Bottom Capsule + Hot-Corner (Compact < 600dp, or narrow tablet fallback) */}
-      {(isPhone || isTablet) && (
-        <div
-          className={`pointer-events-none absolute inset-x-4 bottom-4 z-20 flex items-center justify-between gap-2.5 ${isTablet ? 'md:hidden' : ''}`}
-        >
-          {navMinimized ? (
-            <button
-              type="button"
-              aria-label="展开底部导航"
-              onClick={() => onNavMinimizedChange(false)}
-              style={glassPillStyle}
-              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full transition-[transform] duration-200 active:scale-95"
-            >
-              <activeTabItem.icon className="h-4.5 w-4.5" style={{ color: accent }} />
-            </button>
-          ) : (
-            <nav
-              aria-label="模拟手机导航"
-              style={glassPillStyle}
-              className="pointer-events-auto grid flex-1 grid-cols-4 items-center rounded-full p-1"
-            >
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon
-                const active = tab === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className="flex flex-col items-center justify-center rounded-full py-1.5 transition-[background-color,color] duration-150"
-                    style={{
-                      backgroundColor: active ? `${accent}18` : 'transparent',
-                      color: active ? accent : simDark ? '#9BA0AF' : '#656976',
-                    }}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span className="mt-0.5 text-[10px] font-medium">{item.label}</span>
-                  </button>
-                )
-              })}
-            </nav>
-          )}
-
-          <button
-            type="button"
-            aria-label="快捷操作热区"
-            onClick={() => (tab === 'controls' ? setSheetOpen(true) : onSimDarkChange(!simDark))}
-            style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 8px 20px rgba(0,0,0,0.2)' }}
-            className="pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[transform] duration-150 active:scale-95"
-          >
-            {tab === 'controls' ? <Plus className="h-5 w-5" /> : <Sparkles className="h-4.5 w-4.5" />}
-          </button>
+      {((isPhone && navStyle === 'duo') || isTablet) && (
+        <div className={isTablet ? 'md:hidden' : ''}>
+          <PhoneNavBar
+            navStyle="duo"
+            tab={tab}
+            onTabChange={setTab}
+            simDark={simDark}
+            accent={accent}
+            onAccent={onAccent}
+            glassPillStyle={glassPillStyle}
+            navMinimized={navMinimized}
+            onExpandNav={() => onNavMinimizedChange(false)}
+            onQuickAction={handleQuickAction}
+          />
         </div>
       )}
 
-      {/* Foldable Duo Right-Bottom Thumb Rail + Hot-Corner (600–899dp) */}
-      {isFold && (
-        <div className="pointer-events-none absolute right-3.5 bottom-4 z-20 flex flex-col items-center gap-2.5">
-          {navMinimized ? (
-            <button
-              type="button"
-              aria-label="展开 Duo 侧栏"
-              onClick={() => onNavMinimizedChange(false)}
-              style={glassPillStyle}
-              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full transition-[transform] duration-200 active:scale-95"
-            >
-              <activeTabItem.icon className="h-4.5 w-4.5" style={{ color: accent }} />
-            </button>
-          ) : (
-            <nav
-              aria-label="模拟折叠屏 Duo 导航"
-              style={glassPillStyle}
-              className="pointer-events-auto flex w-14 flex-col gap-1 rounded-[28px] p-1.5"
-            >
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon
-                const active = tab === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className="flex flex-col items-center justify-center rounded-[20px] py-2 transition-[background-color,color] duration-150"
-                    style={{
-                      backgroundColor: active ? `${accent}18` : 'transparent',
-                      color: active ? accent : simDark ? '#9BA0AF' : '#656976',
-                    }}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span className="mt-0.5 text-[10px] font-medium">{item.label}</span>
-                  </button>
-                )
-              })}
-            </nav>
-          )}
-
-          <button
-            type="button"
-            aria-label="Duo 右下角热区钮"
-            onClick={() => (tab === 'controls' ? setSheetOpen(true) : onSimDarkChange(!simDark))}
-            style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 8px 20px rgba(0,0,0,0.24)' }}
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full transition-[transform] duration-150 active:scale-95"
-          >
-            {tab === 'controls' ? <Plus className="h-5 w-5" /> : <Sparkles className="h-4.5 w-4.5" />}
-          </button>
-        </div>
+      {isFold && navStyle === 'duo' && (
+        <FoldDuoRightRail
+          tab={tab}
+          onTabChange={setTab}
+          simDark={simDark}
+          accent={accent}
+          onAccent={onAccent}
+          glassPillStyle={glassPillStyle}
+          navMinimized={navMinimized}
+          onExpandNav={() => onNavMinimizedChange(false)}
+          onQuickAction={handleQuickAction}
+        />
       )}
 
       <SimulatorOverlays

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, Laptop, Minimize2, Moon, Smartphone, Sun, Tablet } from 'lucide-react'
 import { GLASS_TIERS, SEED_PRESETS, type GlassTierSpec } from '../data/themeAndMedia'
 import { DeviceSimulator } from './DeviceSimulator'
+import type { NavStyleMode } from './SimulatorNavBars'
 import type { FormFactor } from './SimulatorTabs'
 
 interface LiveWorkbenchProps {
@@ -24,6 +25,7 @@ export function LiveWorkbench({
   onSeedChange,
 }: LiveWorkbenchProps) {
   const [formFactor, setFormFactor] = useState<FormFactor>('phone')
+  const [navStyle, setNavStyle] = useState<NavStyleMode>('duo')
   const [tierId, setTierId] = useState<GlassTierSpec['id']>('NATURAL')
   const [navMinimized, setNavMinimized] = useState(false)
 
@@ -35,11 +37,9 @@ export function LiveWorkbench({
     <section id="workbench" className="mx-auto max-w-6xl px-4 pt-6 pb-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            OriginOS 7 与 iPhone Duo 风格 Compose 组件库
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Orange UI</h1>
           <p className="mt-2 text-sm text-[var(--orange-text-secondary)]">
-            自适应直板手机（1080×2400）、折叠屏（2208×2480）与平板横屏（2560×1600），内置 AGSL 液态玻璃与 50+ 组件
+            面向手机、折叠屏与平板的 Jetpack Compose 组件库，灵感来自 OriginOS 7 与 iPhone Duo
           </p>
         </div>
 
@@ -65,26 +65,53 @@ export function LiveWorkbench({
         className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] px-4 py-3"
         style={{ boxShadow: 'var(--orange-shadow-card)' }}
       >
-        <div className="flex flex-wrap items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
-          {FORM_OPTIONS.map((opt) => {
-            const Icon = opt.icon
-            const active = formFactor === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFormFactor(opt.id)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
-                style={{
-                  backgroundColor: active ? 'var(--orange-surface)' : 'transparent',
-                  color: active ? accent : 'var(--orange-text-secondary)',
-                }}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {opt.label}
-              </button>
-            )
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
+            {FORM_OPTIONS.map((opt) => {
+              const Icon = opt.icon
+              const active = formFactor === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFormFactor(opt.id)}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
+                  style={{
+                    backgroundColor: active ? 'var(--orange-surface)' : 'transparent',
+                    color: active ? accent : 'var(--orange-text-secondary)',
+                  }}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {formFactor !== 'tablet' && (
+            <div className="flex items-center gap-1 rounded-full bg-[var(--orange-surface-secondary)] p-1">
+              {([
+                { id: 'duo', label: 'Duo 胶囊' },
+                { id: 'classic', label: 'OS7 原版' },
+              ] as const).map((item) => {
+                const active = navStyle === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setNavStyle(item.id)}
+                    className="rounded-full px-2.5 py-1 text-xs font-medium transition-[background-color,color] duration-150"
+                    style={{
+                      backgroundColor: active ? 'var(--orange-surface)' : 'transparent',
+                      color: active ? accent : 'var(--orange-text-secondary)',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -142,7 +169,7 @@ export function LiveWorkbench({
             {simDark ? '浅色' : '纯黑 OLED'}
           </button>
 
-          {formFactor !== 'tablet' && (
+          {formFactor !== 'tablet' && navStyle === 'duo' && (
             <button
               type="button"
               onClick={() => setNavMinimized((v) => !v)}
@@ -160,6 +187,7 @@ export function LiveWorkbench({
 
       <DeviceSimulator
         formFactor={formFactor}
+        navStyle={navStyle}
         simDark={simDark}
         onSimDarkChange={onSimDarkChange}
         seed={seed}

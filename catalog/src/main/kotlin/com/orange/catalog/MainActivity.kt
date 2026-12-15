@@ -49,6 +49,7 @@ import com.orange.navigation.OrangeAdaptiveScaffold
 import com.orange.navigation.OrangeHotCornerButton
 import com.orange.navigation.OrangeNavItem
 import com.orange.navigation.OrangeNavLayoutMode
+import com.orange.navigation.OrangeNavStyle
 import com.orange.navigation.OrangeRailSide
 import com.orange.navigation.rememberOrangeNavScrollBehavior
 import com.orange.ui.rememberOrangeSnackbarHostState
@@ -139,12 +140,14 @@ private fun OrangeCatalogRoot(
     onAutoMinimizeNavChange: (Boolean) -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var navStyleIndex by rememberSaveable { mutableIntStateOf(0) }
     var navModeIndex by rememberSaveable { mutableIntStateOf(0) }
     var compactRail by rememberSaveable { mutableStateOf(false) }
     val colors = OrangeTheme.colors
     val snackbarHostState = rememberOrangeSnackbarHostState()
     val navScrollBehavior = rememberOrangeNavScrollBehavior()
 
+    val navStyle = if (navStyleIndex == 1) OrangeNavStyle.Classic else OrangeNavStyle.Duo
     val navLayoutMode = when (navModeIndex) {
         1, 2 -> OrangeNavLayoutMode.FloatingSideRail
         3 -> OrangeNavLayoutMode.FloatingBottomBar
@@ -199,6 +202,7 @@ private fun OrangeCatalogRoot(
         selectedIndex = selectedTab,
         onSelect = { selectedTab = it },
         navLayoutMode = navLayoutMode,
+        navStyle = navStyle,
         railSide = railSide,
         compactRail = compactRail,
         navScrollBehavior = if (autoMinimizeNav) navScrollBehavior else null,
@@ -294,6 +298,8 @@ private fun OrangeCatalogRoot(
                 onSeedPresetChange = onSeedPresetChange,
                 glassQualityIndex = glassQualityIndex,
                 onGlassQualityChange = onGlassQualityChange,
+                navStyleIndex = navStyleIndex,
+                onNavStyleChange = { navStyleIndex = it },
                 navModeIndex = navModeIndex,
                 onNavModeChange = { navModeIndex = it },
                 compactRail = compactRail,

@@ -50,13 +50,25 @@ export const COMPONENT_LIST: ComponentSpec[] = [
     name: 'OrangeNavigationRail',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '折叠屏右侧中下 Duo 竖向胶囊，支持纯图标长按提示',
+    summary: 'Duo 右侧中下竖向胶囊，支持纯图标长按提示',
     snippet: `OrangeNavigationRail(
     items = navItems,
     selectedIndex = selectedTab,
     onSelect = { selectedTab = it },
     compactIconOnly = false,
 )`,
+  },
+  {
+    name: 'OrangeClassicBottomBar / Rail',
+    module: 'orange-navigation',
+    category: '导航脚手架',
+    summary: 'OS7 原版通栏贴底栏与折叠屏左侧全高 80dp 窄侧栏',
+    snippet: `OrangeAdaptiveScaffold(
+    navItems = items,
+    selectedIndex = tab,
+    onSelect = { tab = it },
+    navStyle = OrangeNavStyle.Classic,
+) { padding -> Content(padding) }`,
   },
   {
     name: 'OrangeTwoPaneLayout',

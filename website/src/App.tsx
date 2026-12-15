@@ -109,7 +109,7 @@ export default function App() {
 
       <footer className="border-t border-[var(--orange-divider)] py-6 text-center text-xs text-[var(--orange-text-secondary)]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
-          <span>Orange UI（橘子） · Apache-2.0</span>
+          <span>Orange UI · Apache-2.0</span>
           <a
             href="https://github.com/Brhiza/orange-ui"
             target="_blank"

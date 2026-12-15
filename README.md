@@ -7,8 +7,8 @@
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![API](https://img.shields.io/badge/API-26%2B%20(AGSL%2033%2B)-green.svg)](https://developer.android.com/about/versions/13)
 
-面向 Android **标准直板手机**、**大屏折叠屏**与**横屏平板**的 **OriginOS 7 + iPhone Duo Liquid Glass 风格 Jetpack Compose UI 组件库**。  
-参考 `compose-miuix-ui/miuix` 模块化工程架构，按 **vivo 直板机 / vivo X Fold6 / 平板** 设计标尺校准，**零 Material 3 依赖**，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
+面向 Android **手机、折叠屏与平板**的 Jetpack Compose UI 组件库，灵感来自 OriginOS 7 与 iPhone Duo。  
+**零 Material 3 依赖**，支持 **Duo 液态胶囊 / OS7 原版贴边**双风格导航，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
 
 > 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、纯黑 OLED、6 套强调色、4 档液态玻璃质感与 50+ 组件速查）
 
@@ -17,7 +17,7 @@
 ## 核心特性
 
 - **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与纯黑 OLED 深色（`#000000`）双态色板。
-- **直板手机单手体验（`< 600dp`）**：底部停靠 `54dp` 悬浮玻璃胶囊（`OrangeFloatingBottomBar`）+ **右下角独立拇指热区圆钮（`OrangeHotCornerButton`）**，列表下滑自动收纳为单圆钮、单列聚焦表单与卡片排布。
+- **双风格导航可选（`OrangeNavStyle`）**：默认提供 Duo 悬浮液态玻璃胶囊 + 右下角热区钮；也可一行切回 **OS7 原版贴边风格**（直板机通栏贴底栏 `OrangeClassicBottomBar` / 折叠屏左侧全高窄侧栏 `OrangeClassicNavigationRail`）。
 - **折叠屏大屏与 Duo 交互（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；接入 `Jetpack WindowManager` 感知 `FLAT / BOOK / TABLETOP` 实体铰链避让与 `4:6` 主从双栏。
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
@@ -53,6 +53,11 @@
     <td align="center" width="33%"><img src="docs/images/phone-settings-tangerine-dark.png" width="100%"/><br/><sub><b>纯黑 OLED 与橘子橙强调色</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/phone-image-viewer.png" width="100%"/><br/><sub><b>全屏双指缩放与下拉关闭预览</b></sub></td>
   </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/phone-classic-nav.png" width="100%"/><br/><sub><b>OS7 原版通栏贴底导航（Classic）</b></sub></td>
+    <td align="center" width="33%"></td>
+    <td align="center" width="33%"></td>
+  </tr>
 </table>
 
 ### 折叠屏展开态实拍（2208×2480）
@@ -67,6 +72,11 @@
     <td align="center" width="33%"><img src="docs/images/fold-dashboard-list.png" width="100%"/><br/><sub><b>响应式 2×2 指标卡、滚动页签与列表</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/fold-action-sheet.png" width="100%"/><br/><sub><b>同窗 L4 实时玻璃操作表</b></sub></td>
     <td align="center" width="33%"><img src="docs/images/fold-modal-drawer.png" width="100%"/><br/><sub><b>同窗模态玻璃侧滑抽屉</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/fold-classic-nav.png" width="100%"/><br/><sub><b>OS7 原版左侧全高窄侧栏（Classic）</b></sub></td>
+    <td align="center" width="33%"></td>
+    <td align="center" width="33%"></td>
   </tr>
 </table>
 
@@ -197,4 +207,4 @@ OrangeTheme(
 ## 开源协议与说明
 
 - 本项目基于 [Apache License 2.0](LICENSE) 开源。
-- 架构组织与交互完备度致敬 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)；所有源码、AGSL 着色器与视觉 Token 均为 **Clean-Room 独立原创实现**，不包含任何厂商专有代码或二进制资源。
+- 遵循 **Clean-Room 独立原创实现**，全部源码、AGSL 着色器与视觉 Token 均为自主编写，不包含任何厂商专有代码或二进制资源。

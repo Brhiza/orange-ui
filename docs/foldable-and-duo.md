@@ -1,6 +1,6 @@
-# 折叠屏适配与 iPhone Duo 导航指南
+# 自适应布局与双风格导航指南
 
-Orange UI 针对直板手机、大屏折叠屏（vivo X Fold6 为设计基准）与平板电脑提供统一而符合人体工学的自适应布局骨架。
+Orange UI 针对直板手机、大屏折叠屏与平板电脑提供自适应布局骨架，并支持 **Duo 液态胶囊** 与 **OS7 原版贴边** 两套导航视觉风格。
 
 ---
 
@@ -10,8 +10,8 @@ Orange UI 针对直板手机、大屏折叠屏（vivo X Fold6 为设计基准）
 
 | 宽度断点 | 典型形态 | 主导航策略 | 双栏分屏 |
 |---|---|---|---|
-| `COMPACT` (`< 600dp`) | 直板机、折叠屏外屏 | 底部 `54dp` 悬浮玻璃胶囊 | 单栏（遇硬件半折转双栏） |
-| `MEDIUM` (`600–839dp`) / `840–899dp` | 折叠屏展开内屏（含 Fold6 `841dp`） | iPhone Duo 右侧中下竖向胶囊 | `4:6` 主从双栏 + 铰链避让 |
+| `COMPACT` (`< 600dp`) | 直板机、折叠屏外屏 | Duo：底部 `54dp` 悬浮胶囊 / 原版：通栏贴底栏 | 单栏（遇硬件半折转双栏） |
+| `MEDIUM` (`600–839dp`) / `840–899dp` | 折叠屏展开内屏（含 Fold6 `841dp`） | Duo：右侧中下竖向胶囊 / 原版：左侧 `80dp` 贴边栏 | `4:6` 主从双栏 + 铰链避让 |
 | `EXPANDED` (`>= 900dp`) | 平板横屏、桌面分屏窗 | 左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`） | 左栏封顶 `360dp`，右侧铺满详情 |
 
 当设备处于半折状态时，`windowInfo.posture` 会自动识别为：
@@ -32,7 +32,7 @@ Orange UI 针对直板手机、大屏折叠屏（vivo X Fold6 为设计基准）
 1. **滚动自动收纳 / 展开**：传给脚手架 `navScrollBehavior = rememberOrangeNavScrollBehavior()`，页面向下浏览超过阈值后，导航胶囊平滑形变为一颗 `54dp` 单圆钮（内容区预留宽度锁稳不跳变），点击或上滑、切页时弹性展开。
 2. **手指拖拽扫选（Scrubbing）**：在底部胶囊、竖向侧栏或分段页签上按住直接横向/竖向滑动，指示胶囊会按滑动方向产生液态拉伸（`Scale + Rim Highlight`），经过每个页签瞬时切页并带 `SegmentTick` 触感反馈。
 3. **纯图标模式长按标签**：设置 `compactRail = true` 将侧栏收窄至 `58dp` 纯图标胶囊，长按任意图标会在内侧浮出玻璃提示气泡。
-4. **左手镜像与模式强制**：支持 `railSide = OrangeRailSide.Start` 切至左侧，或通过 `navLayoutMode = OrangeNavLayoutMode.FloatingBottomBar` 强制始终使用底栏。
+4. **左手镜像与原版贴边风格**：支持 `railSide = OrangeRailSide.Start` 切至左侧，或传 `navStyle = OrangeNavStyle.Classic` 切回 OS7 原版通栏贴底栏（`OrangeClassicBottomBar`）/ 折叠屏左侧全高贴边栏（`OrangeClassicNavigationRail`）。
 
 ---
 

@@ -183,6 +183,13 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     caption: '1080×2400 · 双指缩放、双击放大、下拉关闭与白色状态栏自适应',
   },
   {
+    id: 'phone-classic-nav',
+    formFactor: 'phone',
+    file: 'phone-classic-nav.png',
+    title: 'OS7 原版贴底导航',
+    caption: '1080×2400 · OrangeNavStyle.Classic 通栏贴底，不强绑悬浮胶囊',
+  },
+  {
     id: 'fold-glass-lab',
     formFactor: 'fold',
     file: 'fold-glass-lab.png',
@@ -223,6 +230,13 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     file: 'fold-modal-drawer.png',
     title: '模态玻璃侧滑抽屉',
     caption: '2208×2480 · 320dp 限宽玻璃抽屉，支持拖拽与边缘关闭',
+  },
+  {
+    id: 'fold-classic-nav',
+    formFactor: 'fold',
+    file: 'fold-classic-nav.png',
+    title: 'OS7 原版左侧窄侧栏',
+    caption: '2208×2480 · OrangeNavStyle.Classic 左侧 80dp 全高贴边侧栏',
   },
   {
     id: 'tablet-glass-lab',

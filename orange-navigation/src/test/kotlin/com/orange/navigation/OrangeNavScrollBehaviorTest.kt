@@ -87,4 +87,28 @@ class OrangeNavScrollBehaviorTest {
             ),
         )
     }
+
+    @Test
+    fun navKindRoutesDuoClassicAndTabletCleanly() {
+        assertEquals(
+            OrangeResolvedNavKind.FloatingBottomBar,
+            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Duo, useRail = false, usePermanentSidebar = false),
+        )
+        assertEquals(
+            OrangeResolvedNavKind.FloatingSideRail,
+            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Duo, useRail = true, usePermanentSidebar = false),
+        )
+        assertEquals(
+            OrangeResolvedNavKind.ClassicBottomBar,
+            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = false, usePermanentSidebar = false),
+        )
+        assertEquals(
+            OrangeResolvedNavKind.ClassicSideRail,
+            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = true, usePermanentSidebar = false),
+        )
+        assertEquals(
+            OrangeResolvedNavKind.PermanentSidebar,
+            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = true, usePermanentSidebar = true),
+        )
+    }
 }

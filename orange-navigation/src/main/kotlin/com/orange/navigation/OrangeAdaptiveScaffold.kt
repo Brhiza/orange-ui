@@ -3,9 +3,11 @@ package com.orange.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.LocalOrangeGlassBackdrop
@@ -43,26 +46,62 @@ import com.orange.ui.OrangeSnackbarHostState
 import com.orange.ui.rememberOrangeOverlayHostState
 import com.orange.ui.rememberOrangeSnackbarHostState
 
+/** 导航视觉风格：[Duo] 为悬浮液态玻璃胶囊 + 右下角热区；[Classic] 为 OriginOS 7 原版全宽/贴边导航。 */
+enum class OrangeNavStyle {
+    Duo,
+    Classic,
+}
+
 /** 导航容器布局模式。 */
 enum class OrangeNavLayoutMode {
-    /** 自动：手机 `< 600dp` 用悬浮底栏；折叠屏 `600–899dp` 用 Duo 右侧胶囊；平板 `>= 900dp` 用左侧常驻宽侧栏。 */
+    /** 自动：按屏幕宽度与 [OrangeNavStyle] 匹配底栏、折叠屏侧栏或平板常驻宽侧栏。 */
     Auto,
     FloatingBottomBar,
     FloatingSideRail,
+    ClassicBottomBar,
+    ClassicSideRail,
     PermanentSidebar,
 }
 
-private enum class OrangeResolvedNavKind {
-    BottomBar,
-    FloatingRail,
+internal enum class OrangeResolvedNavKind {
+    FloatingBottomBar,
+    ClassicBottomBar,
+    FloatingSideRail,
+    ClassicSideRail,
     PermanentSidebar,
+}
+
+internal fun resolveNavKind(
+    mode: OrangeNavLayoutMode,
+    style: OrangeNavStyle,
+    useRail: Boolean,
+    usePermanentSidebar: Boolean,
+): OrangeResolvedNavKind = when (mode) {
+    OrangeNavLayoutMode.Auto -> when {
+        usePermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
+        useRail -> if (style == OrangeNavStyle.Classic) {
+            OrangeResolvedNavKind.ClassicSideRail
+        } else {
+            OrangeResolvedNavKind.FloatingSideRail
+        }
+        else -> if (style == OrangeNavStyle.Classic) {
+            OrangeResolvedNavKind.ClassicBottomBar
+        } else {
+            OrangeResolvedNavKind.FloatingBottomBar
+        }
+    }
+    OrangeNavLayoutMode.FloatingBottomBar -> OrangeResolvedNavKind.FloatingBottomBar
+    OrangeNavLayoutMode.ClassicBottomBar -> OrangeResolvedNavKind.ClassicBottomBar
+    OrangeNavLayoutMode.FloatingSideRail -> OrangeResolvedNavKind.FloatingSideRail
+    OrangeNavLayoutMode.ClassicSideRail -> OrangeResolvedNavKind.ClassicSideRail
+    OrangeNavLayoutMode.PermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
 }
 
 /**
- * OriginOS 7 三形态自适应脚手架（直板手机 · 折叠屏 Duo · 平板横屏常驻侧栏）：
- * - 平板横屏（`>= 900dp`）：左侧常驻 `224.dp` 宽侧栏（支持 `sidebarHeader` 与底部 `hotCornerAction`）；
- * - 折叠屏展开态（`600–899dp`）：右侧偏下拇指区停靠竖向液态玻璃胶囊 + 右下角热区钮；
- * - 直板手机 / 外屏（`< 600dp`）：底部悬浮 `54.dp` 液态玻璃胶囊 + 右下角独立圆形热区钮。
+ * Orange UI 三形态自适应脚手架（直板手机 · 折叠屏 · 平板横屏），支持 Duo 悬浮胶囊与 OriginOS 7 原版贴边双风格：
+ * - 平板横屏（`>= 900dp`）：左侧常驻 `224.dp` 宽侧栏；
+ * - 折叠屏展开（`600–899dp`）：支持 Duo 右侧竖向胶囊，或原版左侧全高 `80.dp` 窄侧栏；
+ * - 直板手机 / 外屏（`< 600dp`）：支持 Duo 底部悬浮玻璃胶囊 + 热区，或原版通栏贴底导航栏。
  */
 @Composable
 fun OrangeAdaptiveScaffold(
@@ -71,6 +110,7 @@ fun OrangeAdaptiveScaffold(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     navLayoutMode: OrangeNavLayoutMode = OrangeNavLayoutMode.Auto,
+    navStyle: OrangeNavStyle = OrangeNavStyle.Duo,
     railSide: OrangeRailSide = OrangeRailSide.End,
     compactRail: Boolean = false,
     railMinimized: Boolean = false,
@@ -91,16 +131,12 @@ fun OrangeAdaptiveScaffold(
     val bottomPaddingDp = with(density) {
         if (bottomBarHeightPx > 0) bottomBarHeightPx.toDp() else 84.dp + navBarBottom
     }
-    val navKind = when (navLayoutMode) {
-        OrangeNavLayoutMode.Auto -> when {
-            windowInfo.usePermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
-            windowInfo.useNavigationRail -> OrangeResolvedNavKind.FloatingRail
-            else -> OrangeResolvedNavKind.BottomBar
-        }
-        OrangeNavLayoutMode.FloatingBottomBar -> OrangeResolvedNavKind.BottomBar
-        OrangeNavLayoutMode.FloatingSideRail -> OrangeResolvedNavKind.FloatingRail
-        OrangeNavLayoutMode.PermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
-    }
+    val navKind = resolveNavKind(
+        mode = navLayoutMode,
+        style = navStyle,
+        useRail = windowInfo.useNavigationRail,
+        usePermanentSidebar = windowInfo.usePermanentSidebar,
+    )
     val effectiveMinimized = railMinimized || (navScrollBehavior?.isMinimized == true)
     val expandHandler: (() -> Unit)? = remember(navScrollBehavior, onRailExpandRequest) {
         if (navScrollBehavior != null || onRailExpandRequest != null) {
@@ -142,29 +178,35 @@ fun OrangeAdaptiveScaffold(
                             header = sidebarHeader,
                             footer = hotCornerAction,
                         )
-                        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                            OrangeGlassSourceBox(
-                                state = backdropState,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(colors.pageBackground),
-                            ) {
-                                content(PaddingValues(bottom = navBarBottom))
-                            }
-                            CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                                OrangeSnackbarHost(
-                                    hostState = snackbarHostState,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 16.dp)
-                                        .navigationBarsPadding(),
-                                )
-                                OrangeOverlayHost(state = overlayHostState)
-                            }
-                        }
+                        OrangeSidebarContentHost(
+                            backdropState = backdropState,
+                            snackbarHostState = snackbarHostState,
+                            overlayHostState = overlayHostState,
+                            navBarBottom = navBarBottom,
+                            pageBackground = colors.pageBackground,
+                            content = content,
+                        )
                     }
                 }
-                OrangeResolvedNavKind.FloatingRail -> {
+                OrangeResolvedNavKind.ClassicSideRail -> {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        OrangeClassicNavigationRail(
+                            items = navItems,
+                            selectedIndex = selectedIndex,
+                            onSelect = onSelect,
+                            footer = hotCornerAction,
+                        )
+                        OrangeSidebarContentHost(
+                            backdropState = backdropState,
+                            snackbarHostState = snackbarHostState,
+                            overlayHostState = overlayHostState,
+                            navBarBottom = navBarBottom,
+                            pageBackground = colors.pageBackground,
+                            content = content,
+                        )
+                    }
+                }
+                OrangeResolvedNavKind.FloatingSideRail -> {
                     val railReserve = when {
                         railMinimized && navScrollBehavior == null -> 0.dp
                         compactRail -> 74.dp
@@ -185,22 +227,10 @@ fun OrangeAdaptiveScaffold(
                     }
 
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                        if (navBarBottom > 0.dp) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(navBarBottom + 18.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0.0f to Color.Transparent,
-                                            0.35f to colors.pageBackground.copy(alpha = 0.85f),
-                                            0.62f to colors.pageBackground,
-                                            1.0f to colors.pageBackground,
-                                        ),
-                                    ),
-                            )
-                        }
+                        BottomSystemBarScrim(
+                            navBarBottom = navBarBottom,
+                            pageBackground = colors.pageBackground,
+                        )
 
                         Column(
                             modifier = Modifier
@@ -240,7 +270,45 @@ fun OrangeAdaptiveScaffold(
                         OrangeOverlayHost(state = overlayHostState)
                     }
                 }
-                OrangeResolvedNavKind.BottomBar -> {
+                OrangeResolvedNavKind.ClassicBottomBar -> {
+                    val classicBottomPad = with(density) {
+                        if (bottomBarHeightPx > 0) bottomBarHeightPx.toDp() else 56.dp + navBarBottom
+                    }
+                    OrangeGlassSourceBox(
+                        state = backdropState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.pageBackground),
+                    ) {
+                        content(PaddingValues(bottom = classicBottomPad))
+                    }
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .onSizeChanged {
+                                    if (it.height > 0) {
+                                        bottomBarHeightPx = it.height
+                                    }
+                                },
+                        ) {
+                            OrangeClassicBottomBar(
+                                items = navItems,
+                                selectedIndex = selectedIndex,
+                                onSelect = onSelect,
+                                backdropState = backdropState,
+                            )
+                        }
+                        OrangeSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = classicBottomPad + 8.dp),
+                        )
+                        OrangeOverlayHost(state = overlayHostState)
+                    }
+                }
+                OrangeResolvedNavKind.FloatingBottomBar -> {
                     OrangeGlassSourceBox(
                         state = backdropState,
                         modifier = Modifier
@@ -295,4 +363,61 @@ fun OrangeAdaptiveScaffold(
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.OrangeSidebarContentHost(
+    backdropState: OrangeGlassBackdropState,
+    snackbarHostState: OrangeSnackbarHostState,
+    overlayHostState: OrangeOverlayHostState,
+    navBarBottom: Dp,
+    pageBackground: Color,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+        OrangeGlassSourceBox(
+            state = backdropState,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pageBackground),
+        ) {
+            content(PaddingValues(bottom = navBarBottom))
+        }
+        CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+            BottomSystemBarScrim(
+                navBarBottom = navBarBottom,
+                pageBackground = pageBackground,
+            )
+            OrangeSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+                    .navigationBarsPadding(),
+            )
+            OrangeOverlayHost(state = overlayHostState)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.BottomSystemBarScrim(
+    navBarBottom: Dp,
+    pageBackground: Color,
+) {
+    if (navBarBottom <= 0.dp) return
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(navBarBottom + 18.dp)
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.35f to pageBackground.copy(alpha = 0.88f),
+                    0.55f to pageBackground,
+                    1.0f to pageBackground,
+                ),
+            ),
+    )
 }

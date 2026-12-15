@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * iPhone Duo 风格导航栏滚动联动状态：
+ * 悬浮导航栏滚动联动状态：
  * 列表向下阅读滚动时自动把悬浮导航胶囊收纳为单枚圆形入口，向上回滑即刻弹性展开。
  */
 @Stable
