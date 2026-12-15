@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.theme.OrigixTheme
 
@@ -35,6 +37,7 @@ fun OrigixCheckbox(
     enabled: Boolean = true,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val fill by animateColorAsState(
         targetValue = if (checked) colors.primary else Color.Transparent,
         animationSpec = OrigixMotion.snappySpring(),
@@ -57,7 +60,10 @@ fun OrigixCheckbox(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             role = Role.Checkbox,
-            onClick = { onCheckedChange(!checked) },
+            onClick = {
+                haptics.perform(OrigixHapticType.Tick)
+                onCheckedChange(!checked)
+            },
         )
     } else {
         Modifier
@@ -121,6 +127,7 @@ fun OrigixRadioButton(
     enabled: Boolean = true,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val ringColor by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.checkboxFrame,
         animationSpec = OrigixMotion.snappySpring(),
@@ -138,7 +145,10 @@ fun OrigixRadioButton(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             role = Role.RadioButton,
-            onClick = onClick,
+            onClick = {
+                haptics.perform(OrigixHapticType.Tick)
+                onClick()
+            },
         )
     } else {
         Modifier

@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixLiquidSpec
 import com.origix.core.motion.origixLiquidPress
 import com.origix.core.shape.G2RoundedCornerShape
@@ -53,6 +55,7 @@ fun OrigixButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val bgColor = when (style) {
         OrigixButtonStyle.Primary -> colors.primary
@@ -78,7 +81,10 @@ fun OrigixButton(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(OrigixHapticType.Click)
+                    onClick()
+                },
             )
             .padding(contentPadding),
         horizontalArrangement = Arrangement.Center,
@@ -129,6 +135,7 @@ fun OrigixIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val haptics = rememberOrigixHaptics()
     val shape = remember(size) { G2RoundedCornerShape(size / 2f) }
     val bgMod = if (useGlass) {
         Modifier.origixGlass(level = OrigixGlassLevel.L1, shape = shape, cornerRadius = size / 2f)
@@ -148,7 +155,10 @@ fun OrigixIconButton(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(OrigixHapticType.Click)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -167,6 +177,7 @@ fun OrigixFloatingActionButton(
     useGlass: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val haptics = rememberOrigixHaptics()
     val shape = remember(size) { G2RoundedCornerShape(size / 2f) }
     val bgMod = if (useGlass) {
         Modifier.origixGlass(level = OrigixGlassLevel.L1, shape = shape, cornerRadius = size / 2f)
@@ -184,7 +195,10 @@ fun OrigixFloatingActionButton(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(OrigixHapticType.Click)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {

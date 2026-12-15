@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.shape.G2RoundedCornerShape
 import com.origix.core.theme.OrigixSpacing
@@ -55,6 +57,7 @@ fun OrigixFloatingBottomBar(
 ) {
     if (items.isEmpty()) return
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val pillShape = remember { G2RoundedCornerShape(OrigixSpacing.FloatingBarRadius) }
     val innerCapsuleShape = remember { G2RoundedCornerShape(23.dp) }
 
@@ -107,7 +110,10 @@ fun OrigixFloatingBottomBar(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onClick = { onSelect(index) },
+                                onClick = {
+                                    if (!selected) haptics.perform(OrigixHapticType.SegmentTick)
+                                    onSelect(index)
+                                },
                             ),
                         contentAlignment = Alignment.Center,
                     ) {

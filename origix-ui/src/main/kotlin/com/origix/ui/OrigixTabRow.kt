@@ -25,6 +25,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.shape.G2RoundedCornerShape
 import com.origix.core.theme.OrigixSpacing
@@ -42,6 +44,7 @@ fun OrigixSegmentedTabRow(
 ) {
     if (tabs.isEmpty()) return
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val outerShape = remember { G2RoundedCornerShape(20.dp) }
     val pillShape = remember { G2RoundedCornerShape(17.dp) }
 
@@ -80,7 +83,10 @@ fun OrigixSegmentedTabRow(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { onTabSelected(index) },
+                            onClick = {
+                                if (!selected) haptics.perform(OrigixHapticType.SegmentTick)
+                                onTabSelected(index)
+                            },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {

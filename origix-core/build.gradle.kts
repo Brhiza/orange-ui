@@ -48,7 +48,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "io.github.origix"
             artifactId = "origix-core"
-            version = "0.1.0-alpha01"
+            version = "0.2.0-alpha01"
             afterEvaluate {
                 from(components["release"])
             }

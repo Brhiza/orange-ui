@@ -1,0 +1,120 @@
+package com.origix.core.motion
+
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateTo
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import kotlin.math.max
+
+/**
+ * OriginOS 7 顶栏折叠与内容重叠状态。
+ */
+@Stable
+class OrigixTopAppBarState(
+    initialHeightOffsetLimit: Float = -160f,
+    initialHeightOffset: Float = 0f,
+    initialContentOffset: Float = 0f,
+) {
+    var heightOffsetLimit: Float by mutableFloatStateOf(initialHeightOffsetLimit.coerceAtMost(0f))
+
+    var heightOffset: Float by mutableFloatStateOf(
+        initialHeightOffset.coerceIn(initialHeightOffsetLimit.coerceAtMost(0f), 0f),
+    )
+
+    var contentOffset: Float by mutableFloatStateOf(initialContentOffset.coerceAtMost(0f))
+
+    /** 大标题折叠进度：`0f` 为完全展开，`1f` 为完全折叠。 */
+    val collapsedFraction: Float
+        get() = if (heightOffsetLimit < -0.5f) {
+            (heightOffset / heightOffsetLimit).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+    /** 内容滚入顶栏下方的重叠进度（`0f..1f`），用于驱动顶栏渐进式液态玻璃显隐。 */
+    val overlappedFraction: Float
+        get() {
+            val threshold = max(-heightOffsetLimit, 48f)
+            val contentOverlap = (-contentOffset / threshold).coerceIn(0f, 1f)
+            return max(collapsedFraction, contentOverlap)
+        }
+
+    companion object {
+        val Saver: Saver<OrigixTopAppBarState, *> = listSaver(
+            save = { listOf(it.heightOffsetLimit, it.heightOffset, it.contentOffset) },
+            restore = { OrigixTopAppBarState(it[0], it[1], it[2]) },
+        )
+    }
+}
+
+/**
+ * 顶栏联动滚动控制器（对标 MIUIX `MiuixScrollBehavior`）。
+ */
+@Stable
+class OrigixTopAppBarScrollBehavior(
+    val state: OrigixTopAppBarState,
+) {
+    val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (available.y >= 0f || state.heightOffsetLimit >= 0f) return Offset.Zero
+            val prev = state.heightOffset
+            val next = (prev + available.y).coerceIn(state.heightOffsetLimit, 0f)
+            state.heightOffset = next
+            return Offset(0f, next - prev)
+        }
+
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            state.contentOffset = (state.contentOffset + consumed.y).coerceAtMost(0f)
+            if (available.y > 0f && state.heightOffsetLimit < 0f) {
+                val prev = state.heightOffset
+                val next = (prev + available.y).coerceIn(state.heightOffsetLimit, 0f)
+                state.heightOffset = next
+                return Offset(0f, next - prev)
+            }
+            return Offset.Zero
+        }
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            val fraction = state.collapsedFraction
+            if (fraction > 0.01f && fraction < 0.99f) {
+                val target = if (fraction < 0.5f) 0f else state.heightOffsetLimit
+                AnimationState(initialValue = state.heightOffset).animateTo(
+                    targetValue = target,
+                    animationSpec = OrigixMotion.snappySpring(),
+                ) {
+                    state.heightOffset = value
+                }
+            }
+            return Velocity.Zero
+        }
+    }
+}
+
+@Composable
+fun rememberOrigixTopAppBarScrollBehavior(
+    collapseDistance: Dp = 56.dp,
+): OrigixTopAppBarScrollBehavior {
+    val limitPx = -with(LocalDensity.current) { collapseDistance.toPx().coerceAtLeast(1f) }
+    val state = rememberSaveable(limitPx, saver = OrigixTopAppBarState.Saver) {
+        OrigixTopAppBarState(initialHeightOffsetLimit = limitPx)
+    }
+    return remember(state) { OrigixTopAppBarScrollBehavior(state) }
+}

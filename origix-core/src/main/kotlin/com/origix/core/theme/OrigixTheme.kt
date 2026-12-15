@@ -9,22 +9,25 @@ import com.origix.core.adaptive.OrigixWindowInfo
 import com.origix.core.adaptive.classifyOrigixWindow
 import com.origix.core.adaptive.rememberOrigixWindowInfo
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.LocalOrigixHapticsEnabled
 
 val LocalOrigixColors = staticCompositionLocalOf { lightOrigixColorScheme() }
 val LocalOrigixTypography = staticCompositionLocalOf { OrigixTypography() }
 val LocalOrigixTexturedTier = staticCompositionLocalOf { OrigixTexturedTier.NATURAL }
 val LocalOrigixTouchLightEnabled = staticCompositionLocalOf { true }
+val LocalOrigixHapticsEnabled = LocalOrigixHapticsEnabled
 val LocalOrigixIsDark = staticCompositionLocalOf { false }
 val LocalOrigixWindowInfo = staticCompositionLocalOf { classifyOrigixWindow(392.dp, 844.dp) }
 
 /**
- * Origix 主题入口，统一提供双态色板、字阶、三档界面质感、点触光感开关与折叠屏窗口断点。
+ * Origix 主题入口，统一提供双态色板、字阶、三档界面质感、点触光感、触感反馈与折叠屏窗口断点。
  */
 @Composable
 fun OrigixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     texturedTier: OrigixTexturedTier = OrigixTexturedTier.NATURAL,
     touchLightEnabled: Boolean = true,
+    hapticsEnabled: Boolean = true,
     colorScheme: OrigixColorScheme = if (darkTheme) darkOrigixColorScheme() else lightOrigixColorScheme(),
     typography: OrigixTypography = OrigixTypography(),
     windowInfo: OrigixWindowInfo = rememberOrigixWindowInfo(),
@@ -35,6 +38,7 @@ fun OrigixTheme(
         LocalOrigixTypography provides typography,
         LocalOrigixTexturedTier provides texturedTier,
         LocalOrigixTouchLightEnabled provides touchLightEnabled,
+        LocalOrigixHapticsEnabled provides hapticsEnabled,
         LocalOrigixIsDark provides darkTheme,
         LocalOrigixWindowInfo provides windowInfo,
         content = content,
@@ -53,6 +57,9 @@ object OrigixTheme {
 
     val touchLightEnabled: Boolean
         @Composable @ReadOnlyComposable get() = LocalOrigixTouchLightEnabled.current
+
+    val hapticsEnabled: Boolean
+        @Composable @ReadOnlyComposable get() = LocalOrigixHapticsEnabled.current
 
     val isDark: Boolean
         @Composable @ReadOnlyComposable get() = LocalOrigixIsDark.current

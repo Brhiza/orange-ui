@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.shape.G2RoundedCornerShape
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
@@ -48,6 +50,7 @@ fun OrigixPopupMenu(
 ) {
     if (!expanded || items.isEmpty()) return
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val shape = remember { G2RoundedCornerShape(OrigixSpacing.PopupMenuCornerRadius) }
 
     Popup(
@@ -62,6 +65,7 @@ fun OrigixPopupMenu(
                     level = OrigixGlassLevel.L4,
                     shape = shape,
                     cornerRadius = OrigixSpacing.PopupMenuCornerRadius,
+                    useLiveBackdrop = false,
                 )
                 .padding(vertical = 6.dp),
         ) {
@@ -75,6 +79,7 @@ fun OrigixPopupMenu(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {
+                                haptics.perform(OrigixHapticType.Click)
                                 item.onClick()
                                 onDismissRequest()
                             },

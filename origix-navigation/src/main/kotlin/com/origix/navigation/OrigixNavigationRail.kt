@@ -24,6 +24,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.shape.G2RoundedCornerShape
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
@@ -45,6 +47,7 @@ fun OrigixNavigationRail(
     backdropState: OrigixGlassBackdropState? = null,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val railShape = remember { G2RoundedCornerShape(24.dp) }
     val itemShape = remember { G2RoundedCornerShape(16.dp) }
 
@@ -77,7 +80,10 @@ fun OrigixNavigationRail(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { onSelect(index) },
+                        onClick = {
+                            if (!selected) haptics.perform(OrigixHapticType.SegmentTick)
+                            onSelect(index)
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {

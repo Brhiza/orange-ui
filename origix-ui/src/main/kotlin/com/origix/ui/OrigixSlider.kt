@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
@@ -38,23 +41,43 @@ fun OrigixSlider(
     enabled: Boolean = true,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     var dragging by remember { mutableStateOf(false) }
+    var lastHapticStep by remember { mutableIntStateOf(-1) }
+    var wasAtBoundary by remember { mutableStateOf(false) }
     val thumbSize by animateDpAsState(
         targetValue = if (dragging) 25.dp else OrigixSpacing.SliderThumbSize,
         animationSpec = OrigixMotion.snappySpring(),
         label = "slider_thumb_size",
     )
 
-    fun mapOffsetToValue(x: Float, width: Float, thumbPx: Float): Float {
+    fun mapOffsetToFraction(x: Float, width: Float, thumbPx: Float): Float {
         val usable = (width - thumbPx).coerceAtLeast(1f)
         val fraction = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
-        val snapped = if (steps > 0) {
+        return if (steps > 0) {
             val segments = steps + 1
             (fraction * segments).roundToInt().toFloat() / segments
         } else {
             fraction
         }
-        return valueRange.start + (valueRange.endInclusive - valueRange.start) * snapped
+    }
+
+    fun emitAndHaptic(snappedFraction: Float, fromTap: Boolean) {
+        val mapped = valueRange.start + (valueRange.endInclusive - valueRange.start) * snappedFraction
+        if (steps > 0) {
+            val stepIdx = (snappedFraction * (steps + 1)).roundToInt()
+            if (fromTap || stepIdx != lastHapticStep) {
+                haptics.perform(OrigixHapticType.SegmentTick)
+                lastHapticStep = stepIdx
+            }
+        } else {
+            val atEdge = snappedFraction <= 0.001f || snappedFraction >= 0.999f
+            if (fromTap || (atEdge && !wasAtBoundary)) {
+                haptics.perform(OrigixHapticType.Tick)
+            }
+            wasAtBoundary = atEdge
+        }
+        onValueChange(mapped)
     }
 
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
@@ -68,7 +91,8 @@ fun OrigixSlider(
             .pointerInput(enabled, valueRange, steps) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { offset ->
-                    onValueChange(mapOffsetToValue(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                    val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx())
+                    emitAndHaptic(f, fromTap = true)
                 }
             }
             .pointerInput(enabled, valueRange, steps) {
@@ -76,13 +100,15 @@ fun OrigixSlider(
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         dragging = true
-                        onValueChange(mapOffsetToValue(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                        val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx())
+                        emitAndHaptic(f, fromTap = true)
                     },
                     onDragEnd = { dragging = false },
                     onDragCancel = { dragging = false },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        onValueChange(mapOffsetToValue(change.position.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx()))
+                        val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrigixSpacing.SliderThumbSize.toPx())
+                        emitAndHaptic(f, fromTap = false)
                     },
                 )
             },

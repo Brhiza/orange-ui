@@ -41,6 +41,10 @@ data class OrigixColorScheme(
     val navSelectionPill: Color,
     val navNormalText: Color,
     val scrim: Color,
+    val bannerSurface: Color = floatingSurface,
+    val toastSurface: Color = dialogSurface,
+    val success: Color = Color(0xFF12B85A),
+    val warning: Color = Color(0xFFFF9500),
 )
 
 /**
@@ -80,6 +84,10 @@ fun lightOrigixColorScheme(): OrigixColorScheme = OrigixColorScheme(
     navSelectionPill = Color(0xCCEDEDED),
     navNormalText = Color(0xA6000000),
     scrim = Color(0x4D000000),
+    bannerSurface = Color(0xFFE6E6EB),
+    toastSurface = Color(0xFFFFFFFF),
+    success = Color(0xFF12B85A),
+    warning = Color(0xFFFF9500),
 )
 
 /**
@@ -119,4 +127,8 @@ fun darkOrigixColorScheme(): OrigixColorScheme = OrigixColorScheme(
     navSelectionPill = Color(0x33E0E0E0),
     navNormalText = Color(0xA6FFFFFF),
     scrim = Color(0x73000000),
+    bannerSurface = Color(0xFF282828),
+    toastSurface = Color(0xFF171717),
+    success = Color(0xFF22C96B),
+    warning = Color(0xFFFFA41C),
 )

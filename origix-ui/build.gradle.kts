@@ -37,6 +37,7 @@ android {
 dependencies {
     api(project(":origix-core"))
     api(project(":origix-glass"))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui.tooling.preview)
 }
 
@@ -45,7 +46,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "io.github.origix"
             artifactId = "origix-ui"
-            version = "0.1.0-alpha01"
+            version = "0.2.0-alpha01"
             afterEvaluate {
                 from(components["release"])
             }

@@ -1,11 +1,15 @@
 package com.origix.catalog.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,245 +21,267 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.origix.core.motion.OrigixMotion
+import com.origix.core.motion.origixOverScroll
+import com.origix.core.motion.rememberOrigixTopAppBarScrollBehavior
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
-import com.origix.ui.OrigixBadge
+import com.origix.glass.OrigixGlassSourceBox
+import com.origix.glass.rememberOrigixGlassBackdrop
 import com.origix.ui.OrigixBottomSheet
 import com.origix.ui.OrigixButton
-import com.origix.ui.OrigixButtonStyle
-import com.origix.ui.OrigixCard
-import com.origix.ui.OrigixCheckbox
 import com.origix.ui.OrigixDialog
-import com.origix.ui.OrigixDivider
 import com.origix.ui.OrigixFloatingActionButton
 import com.origix.ui.OrigixIconButton
 import com.origix.ui.OrigixMenuItem
 import com.origix.ui.OrigixPopupMenu
-import com.origix.ui.OrigixRadioButton
-import com.origix.ui.OrigixSearchBar
+import com.origix.ui.OrigixPullToRefreshBox
 import com.origix.ui.OrigixSegmentedTabRow
-import com.origix.ui.OrigixSlider
-import com.origix.ui.OrigixSwitch
-import com.origix.ui.OrigixTextField
+import com.origix.ui.OrigixSnackbarHostState
+import com.origix.ui.OrigixToast
 import com.origix.ui.OrigixTopAppBar
-import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
-fun ComponentsScreen(contentPadding: PaddingValues) {
+fun ComponentsScreen(
+    contentPadding: PaddingValues,
+    snackbarHostState: OrigixSnackbarHostState,
+) {
     val colors = OrigixTheme.colors
+    val layoutDir = LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    val collapseFraction = (scrollState.value / 160f).coerceIn(0f, 1f)
+    val scrollBehavior = rememberOrigixTopAppBarScrollBehavior(collapseDistance = 52.dp)
+    val contentBackdrop = rememberOrigixGlassBackdrop()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+
+    var tabIndex by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     var textValue by remember { mutableStateOf("") }
-    var tabIndex by remember { mutableIntStateOf(0) }
+    var showBanner by remember { mutableStateOf(true) }
     var switchA by remember { mutableStateOf(true) }
     var switchB by remember { mutableStateOf(false) }
     var sliderVal by remember { mutableFloatStateOf(0.62f) }
     var gearVal by remember { mutableFloatStateOf(0.50f) }
     var checkA by remember { mutableStateOf(true) }
     var radioIdx by remember { mutableIntStateOf(0) }
+    var swipePinned by remember { mutableStateOf(false) }
+
+    var dropdownIdx by remember { mutableIntStateOf(0) }
+    var pickerHour by remember { mutableIntStateOf(9) }
+    var pickerMinute by remember { mutableIntStateOf(30) }
+    var pickedColor by remember { mutableStateOf(Color(0xFF0F77FF)) }
 
     var showDialog by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showToast by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
+    val startPad = contentPadding.calculateStartPadding(layoutDir)
+    val endPad = contentPadding.calculateEndPadding(layoutDir)
+    val bottomPad = contentPadding.calculateBottomPadding()
+    val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = startPad, end = endPad)
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+    ) {
+        OrigixGlassSourceBox(
+            state = contentBackdrop,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding),
+                .background(colors.pageBackground),
         ) {
-            OrigixTopAppBar(
-                title = "组件库",
-                largeTitle = true,
-                collapseFraction = collapseFraction,
-                actions = {
-                    Box {
-                        OrigixIconButton(onClick = { showMenu = true }) {
-                            androidx.compose.foundation.Image(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = null,
-                                colorFilter = ColorFilter.tint(colors.textPrimary),
-                                modifier = Modifier.size(20.dp),
+            OrigixPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    if (!isRefreshing) {
+                        isRefreshing = true
+                        scope.launch {
+                            delay(650)
+                            isRefreshing = false
+                            snackbarHostState.show(
+                                message = "组件状态已刷新",
+                                accentColor = colors.success,
                             )
                         }
-                        OrigixPopupMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            offset = IntOffset(0, 120),
-                            items = listOf(
-                                OrigixMenuItem("新建样式") { showSheet = true },
-                                OrigixMenuItem("校验规范") { showDialog = true },
-                                OrigixMenuItem("重置参数", destructive = true) {
-                                    sliderVal = 0.5f
-                                    gearVal = 0.5f
-                                },
-                            ),
-                        )
                     }
                 },
-            )
-
-            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = OrigixSpacing.CardHorizontalMargin),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .fillMaxSize()
+                    .background(colors.pageBackground),
             ) {
-                OrigixSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "搜索控件",
-                    leadingIcon = {
-                        androidx.compose.foundation.Image(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(colors.textTertiary),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                )
-
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .origixOverScroll()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = OrigixSpacing.CardHorizontalMargin)
+                        .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                 OrigixSegmentedTabRow(
-                    tabs = listOf("全部", "基础", "浮层"),
+                    tabs = listOf("基础", "选择器", "浮层"),
                     selectedIndex = tabIndex,
                     onTabSelected = { tabIndex = it },
                 )
 
-                OrigixCard(modifier = Modifier.fillMaxWidth()) {
-                    BasicText(
-                        text = "按钮与徽标",
-                        style = OrigixTheme.typography.sectionHeader.merge(TextStyle(color = colors.textSecondary)),
+                when (tabIndex) {
+                    0 -> ComponentsBasicTab(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        showBanner = showBanner,
+                        onDismissBanner = { showBanner = false },
+                        onBannerAction = {
+                            snackbarHostState.show(
+                                message = "已同步 OriginOS 7 组件参数",
+                                actionLabel = "查看",
+                                onAction = { showDialog = true },
+                            )
+                        },
+                        switchA = switchA,
+                        onSwitchAChange = { switchA = it },
+                        switchB = switchB,
+                        onSwitchBChange = { switchB = it },
+                        checkA = checkA,
+                        onCheckAChange = { checkA = it },
+                        radioIdx = radioIdx,
+                        onRadioIdxChange = { radioIdx = it },
+                        sliderVal = sliderVal,
+                        onSliderValChange = { sliderVal = it },
+                        gearVal = gearVal,
+                        onGearValChange = { gearVal = it },
+                        textValue = textValue,
+                        onTextValueChange = { textValue = it },
+                        swipePinned = swipePinned,
+                        onTogglePin = { swipePinned = !swipePinned },
+                        onOpenDialog = { showDialog = true },
+                        onOpenSheet = { showSheet = true },
+                        onToolbarAction = { label -> showToast = true; searchQuery = label },
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OrigixButton(
-                            text = "主按钮",
-                            onClick = { showDialog = true },
-                            style = OrigixButtonStyle.Primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OrigixButton(
-                            text = "次按钮",
-                            onClick = { showSheet = true },
-                            style = OrigixButtonStyle.Secondary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OrigixButton(
-                            text = "危险",
-                            onClick = {},
-                            style = OrigixButtonStyle.Destructive,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OrigixButton(
-                            text = "玻璃",
-                            onClick = {},
-                            style = OrigixButtonStyle.Glass,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OrigixBadge(count = 12)
-                        OrigixBadge()
-                    }
-                }
-
-                OrigixCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicText(
-                            text = "环形拇指开关",
-                            style = OrigixTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                            modifier = Modifier.weight(1f),
-                        )
-                        OrigixSwitch(checked = switchA, onCheckedChange = { switchA = it })
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    OrigixDivider()
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicText(
-                            text = "复选与单选",
-                            style = OrigixTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OrigixCheckbox(checked = checkA, onCheckedChange = { checkA = it })
-                            OrigixRadioButton(selected = radioIdx == 0, onClick = { radioIdx = 0 })
-                            OrigixRadioButton(selected = radioIdx == 1, onClick = { radioIdx = 1 })
-                            OrigixSwitch(checked = switchB, onCheckedChange = { switchB = it })
-                        }
-                    }
-                }
-
-                OrigixCard(modifier = Modifier.fillMaxWidth()) {
-                    BasicText(
-                        text = "连续滑块：${(sliderVal * 100).roundToInt()}%",
-                        style = OrigixTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                    1 -> ComponentsPickersTab(
+                        dropdownIdx = dropdownIdx,
+                        onDropdownChange = { dropdownIdx = it },
+                        pickerHour = pickerHour,
+                        pickerMinute = pickerMinute,
+                        onTimeChange = { h, m ->
+                            pickerHour = h
+                            pickerMinute = m
+                        },
+                        pickedColor = pickedColor,
+                        onColorChange = { pickedColor = it },
                     )
-                    OrigixSlider(value = sliderVal, onValueChange = { sliderVal = it })
-                    Spacer(Modifier.height(8.dp))
-                    BasicText(
-                        text = "档位齿轮滑块：${(gearVal * 4).roundToInt() + 1} 档",
-                        style = OrigixTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
-                    )
-                    OrigixSlider(value = gearVal, onValueChange = { gearVal = it }, steps = 3)
-                    Spacer(Modifier.height(10.dp))
-                    OrigixTextField(
-                        value = textValue,
-                        onValueChange = { textValue = it },
-                        placeholder = "输入内容",
+                    else -> ComponentsFeedbackTab(
+                        onOpenDialog = { showDialog = true },
+                        onOpenSheet = { showSheet = true },
+                        onShowSnackbar = {
+                            snackbarHostState.show(
+                                message = "液态玻璃提示条（支持撤销）",
+                                actionLabel = "撤销",
+                                accentColor = colors.primary,
+                                onAction = { showToast = true },
+                            )
+                        },
+                        onShowToast = { showToast = true },
                     )
                 }
+            }
+        }
+        }
 
-                Spacer(Modifier.height(16.dp))
+        OrigixTopAppBar(
+            title = "组件库",
+            largeTitle = true,
+            scrollBehavior = scrollBehavior,
+            glassOnScroll = true,
+            backdropState = contentBackdrop,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeightPx = it.height },
+            actions = {
+                Box {
+                    OrigixIconButton(onClick = { showMenu = true }) {
+                        Image(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(colors.textPrimary),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    OrigixPopupMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        offset = IntOffset(0, 120),
+                        items = listOf(
+                            OrigixMenuItem("打开底部面板") { showSheet = true },
+                            OrigixMenuItem("打开玻璃弹窗") { showDialog = true },
+                            OrigixMenuItem("重置参数", destructive = true) {
+                                sliderVal = 0.5f
+                                gearVal = 0.5f
+                                showBanner = true
+                                snackbarHostState.show(message = "参数已重置")
+                            },
+                        ),
+                    )
+                }
+            },
+        )
+
+        if (tabIndex == 2) {
+            val fabDodge by animateDpAsState(
+                targetValue = if (snackbarHostState.currentData != null) 70.dp else 0.dp,
+                animationSpec = OrigixMotion.snappySpring(),
+                label = "components_fab_dodge",
+            )
+            OrigixFloatingActionButton(
+                onClick = { showSheet = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = bottomPad + 20.dp + fabDodge),
+            ) {
+                Image(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
 
-        OrigixFloatingActionButton(
-            onClick = { showSheet = true },
+        OrigixToast(
+            visible = showToast,
+            message = "操作已完成",
+            onDismiss = { showToast = false },
+            backdropState = contentBackdrop,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(contentPadding)
-                .padding(20.dp),
-        ) {
-            androidx.compose.foundation.Image(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(Color.White),
-                modifier = Modifier.size(24.dp),
-            )
-        }
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomPad + 76.dp),
+        )
     }
 
     OrigixDialog(
@@ -268,7 +294,7 @@ fun ComponentsScreen(contentPadding: PaddingValues) {
         onDismiss = { showDialog = false },
     ) {
         BasicText(
-            text = "30dp G2 平滑圆角与 L4 液态玻璃材质，折叠屏展开态自动居中限宽 420dp。",
+            text = "同窗 L4 实时液态玻璃与 30dp G2 平滑圆角，展开大屏自动居中限宽 420dp。",
             style = OrigixTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
         )
     }
@@ -279,7 +305,7 @@ fun ComponentsScreen(contentPadding: PaddingValues) {
         title = "底部面板",
     ) {
         BasicText(
-            text = "支持下拉手势阻尼回弹与超过阈值自动关闭。",
+            text = "支持实时背景折射、手势下拉阻尼与阈值震动关闭。",
             style = OrigixTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
         )
         Spacer(Modifier.height(16.dp))

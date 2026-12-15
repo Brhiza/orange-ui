@@ -30,9 +30,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
+import com.origix.ui.OrigixCheckbox
+import com.origix.ui.OrigixDropdown
 import com.origix.ui.OrigixRadioButton
 import com.origix.ui.OrigixSlider
 import com.origix.ui.OrigixSwitch
@@ -192,14 +196,47 @@ fun OrigixSwitchPreference(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val haptics = rememberOrigixHaptics()
     OrigixPreferenceRowBase(
         title = title,
         summary = summary,
         enabled = enabled,
-        onClick = { onCheckedChange(!checked) },
+        onClick = {
+            haptics.perform(OrigixHapticType.Confirm)
+            onCheckedChange(!checked)
+        },
         leading = leading,
         trailing = {
             OrigixSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        },
+    )
+}
+
+@Composable
+fun OrigixCheckboxPreference(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    summary: String? = null,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val haptics = rememberOrigixHaptics()
+    OrigixPreferenceRowBase(
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        onClick = {
+            haptics.perform(OrigixHapticType.Tick)
+            onCheckedChange(!checked)
+        },
+        leading = leading,
+        trailing = {
+            OrigixCheckbox(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
@@ -216,15 +253,49 @@ fun OrigixRadioPreference(
     summary: String? = null,
     enabled: Boolean = true,
 ) {
+    val haptics = rememberOrigixHaptics()
     OrigixPreferenceRowBase(
         title = title,
         summary = summary,
         enabled = enabled,
-        onClick = onClick,
+        onClick = {
+            haptics.perform(OrigixHapticType.Tick)
+            onClick()
+        },
         trailing = {
             OrigixRadioButton(
                 selected = selected,
                 onClick = onClick,
+                enabled = enabled,
+            )
+        },
+    )
+}
+
+/**
+ * 下拉设置项（对标 MIUIX `SuperDropdown`）。
+ */
+@Composable
+fun OrigixDropdownPreference(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    summary: String? = null,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    OrigixPreferenceRowBase(
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        onClick = null,
+        leading = leading,
+        trailing = {
+            OrigixDropdown(
+                options = options,
+                selectedIndex = selectedIndex,
+                onSelectedIndexChange = onSelectedIndexChange,
                 enabled = enabled,
             )
         },

@@ -1,9 +1,12 @@
 package com.origix.catalog.ui
 
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,10 +23,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import com.origix.core.motion.origixOverScroll
 import com.origix.core.theme.OrigixTexturedTier
 import com.origix.core.theme.OrigixTheme
 import com.origix.navigation.OrigixTwoPaneLayout
+import com.origix.preference.OrigixCheckboxPreference
+import com.origix.preference.OrigixDropdownPreference
 import com.origix.preference.OrigixNavigationPreference
 import com.origix.preference.OrigixPreferenceCategory
 import com.origix.preference.OrigixPreferenceDivider
@@ -43,33 +50,40 @@ fun SettingsDemoScreen(
     onTexturedTierChange: (OrigixTexturedTier) -> Unit,
     touchLightEnabled: Boolean,
     onTouchLightChange: (Boolean) -> Unit,
+    hapticsEnabled: Boolean,
+    onHapticsChange: (Boolean) -> Unit,
 ) {
     val windowInfo = OrigixTheme.windowInfo
+    val layoutDir = LocalLayoutDirection.current
+    val tiers = OrigixTexturedTier.entries
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
+
+    val startPad = contentPadding.calculateStartPadding(layoutDir)
+    val endPad = contentPadding.calculateEndPadding(layoutDir)
+    val bottomPad = contentPadding.calculateBottomPadding()
 
     OrigixTwoPaneLayout(
         showDetailOnCompact = showDetailOnCompact,
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding),
+            .padding(start = startPad, end = endPad),
         masterPane = {
             Column(modifier = Modifier.fillMaxSize()) {
                 OrigixTopAppBar(title = "设置", largeTitle = true, collapseFraction = 0f)
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .origixOverScroll()
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    OrigixPreferenceCategory(title = "视觉与材质") {
-                        OrigixNavigationPreference(
+                    OrigixPreferenceCategory(title = "视觉与触感") {
+                        OrigixDropdownPreference(
                             title = "界面质感",
-                            summary = "控制光学折射与实时模糊档位",
-                            value = texturedTier.displayName,
-                            onClick = {
-                                selectedCategory = 0
-                                showDetailOnCompact = true
-                            },
+                            summary = "实时调节光学折射与模糊层级",
+                            options = tiers.map { it.displayName },
+                            selectedIndex = tiers.indexOf(texturedTier),
+                            onSelectedIndexChange = { onTexturedTierChange(tiers[it]) },
                         )
                         OrigixPreferenceDivider()
                         OrigixSwitchPreference(
@@ -85,9 +99,25 @@ fun SettingsDemoScreen(
                             checked = touchLightEnabled,
                             onCheckedChange = onTouchLightChange,
                         )
+                        OrigixPreferenceDivider()
+                        OrigixCheckboxPreference(
+                            title = "全局触感反馈",
+                            summary = "开关、滚轮与滑块刻度震动",
+                            checked = hapticsEnabled,
+                            onCheckedChange = onHapticsChange,
+                        )
                     }
 
                     OrigixPreferenceCategory(title = "规范与折叠屏") {
+                        OrigixNavigationPreference(
+                            title = "质感档位详解",
+                            value = texturedTier.displayName,
+                            onClick = {
+                                selectedCategory = 0
+                                showDetailOnCompact = true
+                            },
+                        )
+                        OrigixPreferenceDivider()
                         OrigixNavigationPreference(
                             title = "原子动效 7.0",
                             value = "1500 / 0.50",
@@ -106,14 +136,14 @@ fun SettingsDemoScreen(
                             },
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(bottomPad + 16.dp))
                 }
             }
         },
         detailPane = {
             val colors = OrigixTheme.colors
             val detailTitle = when (selectedCategory) {
-                0 -> "界面质感"
+                0 -> "质感档位详解"
                 1 -> "原子动效 7.0"
                 else -> "设备与窗口断点"
             }
@@ -123,7 +153,7 @@ fun SettingsDemoScreen(
                     navigationIcon = if (!windowInfo.useTwoPaneLayout) {
                         {
                             OrigixIconButton(onClick = { showDetailOnCompact = false }) {
-                                androidx.compose.foundation.Image(
+                                Image(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                     contentDescription = null,
                                     colorFilter = ColorFilter.tint(colors.textPrimary),
@@ -138,6 +168,7 @@ fun SettingsDemoScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .origixOverScroll()
                         .verticalScroll(rememberScrollState()),
                 ) {
                     when (selectedCategory) {
@@ -146,13 +177,13 @@ fun SettingsDemoScreen(
                                 title = "质感档位",
                                 footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
                             ) {
-                                OrigixTexturedTier.entries.forEachIndexed { idx, tier ->
+                                tiers.forEachIndexed { idx, tier ->
                                     OrigixRadioPreference(
                                         title = tier.displayName,
                                         selected = texturedTier == tier,
                                         onClick = { onTexturedTierChange(tier) },
                                     )
-                                    if (idx < OrigixTexturedTier.entries.lastIndex) {
+                                    if (idx < tiers.lastIndex) {
                                         OrigixPreferenceDivider()
                                     }
                                 }
@@ -173,14 +204,21 @@ fun SettingsDemoScreen(
                             OrigixPreferenceCategory(title = "当前运行态") {
                                 OrigixTextPreference(title = "可用宽度", value = "${windowInfo.widthDp.value.roundToInt()} dp")
                                 OrigixPreferenceDivider()
-                                OrigixTextPreference(title = "当前形态", value = if (windowInfo.isFoldInner) "展开大屏 (4:6 双栏)" else "单手窄屏 (单栏)")
+                                OrigixTextPreference(
+                                    title = "当前形态",
+                                    value = if (windowInfo.isFoldInner) "展开大屏 (4:6 双栏)" else "单手窄屏 (单栏)",
+                                )
                                 OrigixPreferenceDivider()
                                 OrigixTextPreference(title = "Android API", value = "API ${Build.VERSION.SDK_INT}")
                                 OrigixPreferenceDivider()
-                                OrigixTextPreference(title = "AGSL 实时着色", value = if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊")
+                                OrigixTextPreference(
+                                    title = "AGSL 实时着色",
+                                    value = if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊",
+                                )
                             }
                         }
                     }
+                    Spacer(Modifier.height(bottomPad + 16.dp))
                 }
             }
         },

@@ -4,6 +4,9 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import kotlin.math.abs
 
 /**
  * OriginOS 7 液态玻璃 clean-room AGSL 着色器。
@@ -13,7 +16,7 @@ import androidx.annotation.RequiresApi
 @RequiresApi(33)
 internal object OrigixGlassShader {
 
-    private const val AGSL_SOURCE = """
+    internal const val AGSL_SOURCE = """
         uniform shader content;
         uniform float2 resolution;
         uniform float cornerRadius;
@@ -71,8 +74,12 @@ internal object OrigixGlassShader {
                 base = half4(mix(base.r, rSample, half(0.45)), base.g, mix(base.b, bSample, half(0.45)), base.a);
             }
 
+            // 背景透明像素兜底预合成（防止透明底页在浅色模式下采样成深灰）
+            half3 canvasFallback = isDark > 0.5 ? half3(0.0) : half3(0.95);
+            half3 opaqueRgb = mix(canvasFallback, base.rgb, base.a);
+
             // 2. 饱和度增强与局部可读性防干扰保护
-            half3 rgb = adjustSaturation(base.rgb, saturation);
+            half3 rgb = adjustSaturation(opaqueRgb, saturation);
             half luma = dot(rgb, half3(0.2126, 0.7152, 0.0722));
             if (isDark < 0.5 && luma < half(0.32)) {
                 rgb = mix(rgb, half3(0.95), half(0.18));
@@ -97,51 +104,96 @@ internal object OrigixGlassShader {
             return half4(rgb, half(1.0));
         }
     """
+}
 
-    fun createRenderEffect(
+/**
+ * 复用同一个 [RuntimeShader] 并按几何与材质参数缓存 [ComposeRenderEffect]，避免滚动时逐帧重编译着色器。
+ */
+@RequiresApi(33)
+internal class OrigixGlassEffectCache {
+    private val shader = RuntimeShader(OrigixGlassShader.AGSL_SOURCE)
+    private var lastSpec: OrigixGlassSpec? = null
+    private var lastWidthPx: Float = -1f
+    private var lastHeightPx: Float = -1f
+    private var lastCornerRadiusPx: Float = -1f
+    private var lastBlurPx: Float = -1f
+    private var lastRefractionRangePx: Float = -1f
+    private var lastIntensity: Float = -1f
+    private var cachedEffect: ComposeRenderEffect? = null
+
+    fun getOrCreate(
         spec: OrigixGlassSpec,
         widthPx: Float,
         heightPx: Float,
         cornerRadiusPx: Float,
         blurPx: Float,
         refractionRangePx: Float,
-    ): RenderEffect {
-        val blurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
-        if (spec.refractionIntensity <= 0.1f && spec.innerLightIntensity <= 0.01f) {
-            return blurEffect
+        intensity: Float = 1f,
+    ): ComposeRenderEffect {
+        val alpha = intensity.coerceIn(0f, 1f)
+        val existing = cachedEffect
+        if (existing != null &&
+            lastSpec == spec &&
+            abs(lastWidthPx - widthPx) < 0.25f &&
+            abs(lastHeightPx - heightPx) < 0.25f &&
+            abs(lastCornerRadiusPx - cornerRadiusPx) < 0.25f &&
+            abs(lastBlurPx - blurPx) < 0.25f &&
+            abs(lastRefractionRangePx - refractionRangePx) < 0.25f &&
+            abs(lastIntensity - alpha) < 0.01f
+        ) {
+            return existing
         }
-        val shader = RuntimeShader(AGSL_SOURCE).apply {
-            setFloatUniform("resolution", widthPx, heightPx)
-            setFloatUniform("cornerRadius", cornerRadiusPx)
-            setFloatUniform("refractionRange", refractionRangePx)
-            setFloatUniform("refractionIntensity", spec.refractionIntensity)
-            setFloatUniform(
+
+        val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
+        val effectiveRefraction = spec.refractionIntensity * alpha
+        val effectiveLight = spec.innerLightIntensity * alpha
+        val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
+
+        val rawEffect = if (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && alpha >= 0.99f) {
+            blurEffect
+        } else {
+            shader.setFloatUniform("resolution", widthPx, heightPx)
+            shader.setFloatUniform("cornerRadius", cornerRadiusPx)
+            shader.setFloatUniform("refractionRange", refractionRangePx)
+            shader.setFloatUniform("refractionIntensity", effectiveRefraction)
+            shader.setFloatUniform(
                 "mask1",
                 spec.mask1.color.red,
                 spec.mask1.color.green,
                 spec.mask1.color.blue,
-                spec.mask1.opacity,
+                spec.mask1.opacity * alpha,
             )
-            setFloatUniform(
+            shader.setFloatUniform(
                 "mask2",
                 spec.mask2.color.red,
                 spec.mask2.color.green,
                 spec.mask2.color.blue,
-                spec.mask2.opacity,
+                spec.mask2.opacity * alpha,
             )
-            setFloatUniform(
+            shader.setFloatUniform(
                 "mask3",
                 spec.mask3.color.red,
                 spec.mask3.color.green,
                 spec.mask3.color.blue,
-                spec.mask3.opacity,
+                spec.mask3.opacity * alpha,
             )
-            setFloatUniform("saturation", spec.saturationBoost)
-            setFloatUniform("innerLightIntensity", spec.innerLightIntensity)
-            setFloatUniform("innerLightStrokePx", spec.innerLightStrokeWidthPx)
-            setFloatUniform("isDark", if (spec.isDark) 1f else 0f)
+            shader.setFloatUniform("saturation", spec.saturationBoost * alpha)
+            shader.setFloatUniform("innerLightIntensity", effectiveLight)
+            shader.setFloatUniform("innerLightStrokePx", spec.innerLightStrokeWidthPx)
+            shader.setFloatUniform("isDark", if (spec.isDark) 1f else 0f)
+            val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
+            RenderEffect.createChainEffect(glassEffect, blurEffect)
         }
-        val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
-        return RenderEffect.createChainEffect(glassEffect, blurEffect)
+
+        val composed = rawEffect.asComposeRenderEffect()
+        lastSpec = spec
+        lastWidthPx = widthPx
+        lastHeightPx = heightPx
+        lastCornerRadiusPx = cornerRadiusPx
+        lastBlurPx = blurPx
+        lastRefractionRangePx = refractionRangePx
+        lastIntensity = alpha
+        cachedEffect = composed
+        return composed
     }
 }

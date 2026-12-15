@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.origix.core.haptics.OrigixHapticType
+import com.origix.core.haptics.rememberOrigixHaptics
 import com.origix.core.motion.OrigixMotion
 import com.origix.core.theme.OrigixSpacing
 import com.origix.core.theme.OrigixTheme
@@ -35,6 +37,7 @@ fun OrigixSwitch(
     enabled: Boolean = true,
 ) {
     val colors = OrigixTheme.colors
+    val haptics = rememberOrigixHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -65,7 +68,10 @@ fun OrigixSwitch(
             interactionSource = interactionSource,
             indication = null,
             role = Role.Switch,
-            onClick = { onCheckedChange(!checked) },
+            onClick = {
+                haptics.perform(OrigixHapticType.Confirm)
+                onCheckedChange(!checked)
+            },
         )
     } else {
         Modifier

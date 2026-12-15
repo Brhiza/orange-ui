@@ -1,0 +1,63 @@
+package com.origix.core
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import com.origix.core.motion.OrigixTopAppBarScrollBehavior
+import com.origix.core.motion.OrigixTopAppBarState
+import com.origix.core.motion.calculateOverScrollOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OrigixMotionBehaviorTest {
+
+    @Test
+    fun overScrollOffsetIsZeroBoundedAndSymmetric() {
+        val maxPx = 120f
+        val viewportPx = 1600f
+
+        assertEquals(0f, calculateOverScrollOffset(0f, viewportPx, maxPx), 1e-4f)
+
+        val small = calculateOverScrollOffset(120f, viewportPx, maxPx)
+        val large = calculateOverScrollOffset(800f, viewportPx, maxPx)
+        val huge = calculateOverScrollOffset(100_000f, viewportPx, maxPx)
+
+        assertTrue(small > 0f && small < large)
+        assertTrue(large < huge && huge <= maxPx)
+        assertEquals(
+            -small,
+            calculateOverScrollOffset(-120f, viewportPx, maxPx),
+            1e-4f,
+        )
+    }
+
+    @Test
+    fun topAppBarScrollBehaviorCollapsesAndTracksOverlap() {
+        val state = OrigixTopAppBarState(initialHeightOffsetLimit = -100f)
+        val behavior = OrigixTopAppBarScrollBehavior(state)
+        val conn = behavior.nestedScrollConnection
+
+        assertEquals(0f, state.collapsedFraction, 1e-4f)
+        assertEquals(0f, state.overlappedFraction, 1e-4f)
+
+        // 向上滚动 60px：顶栏折叠 60%
+        val preConsumed1 = conn.onPreScroll(Offset(0f, -60f), NestedScrollSource.UserInput)
+        assertEquals(-60f, preConsumed1.y, 1e-4f)
+        assertEquals(0.6f, state.collapsedFraction, 1e-4f)
+        assertEquals(0.6f, state.overlappedFraction, 1e-4f)
+
+        // 继续向上滚动 80px：仅消费剩余 40px 完成折叠
+        val preConsumed2 = conn.onPreScroll(Offset(0f, -80f), NestedScrollSource.UserInput)
+        assertEquals(-40f, preConsumed2.y, 1e-4f)
+        assertEquals(1f, state.collapsedFraction, 1e-4f)
+
+        // 内容继续上滚后，顶栏保持 100% 重叠与折叠
+        conn.onPostScroll(Offset(0f, -120f), Offset.Zero, NestedScrollSource.UserInput)
+        assertEquals(1f, state.overlappedFraction, 1e-4f)
+
+        // 回到顶部后继续下拉，展开顶栏
+        val postExpand = conn.onPostScroll(Offset.Zero, Offset(0f, 100f), NestedScrollSource.UserInput)
+        assertEquals(100f, postExpand.y, 1e-4f)
+        assertEquals(0f, state.collapsedFraction, 1e-4f)
+    }
+}
