@@ -22,4 +22,19 @@ subprojects {
             }
         }
     }
+
+    plugins.withId("maven-publish") {
+        extensions.configure<org.gradle.api.publish.PublishingExtension> {
+            repositories {
+                maven {
+                    name = "staging"
+                    url = uri(
+                        providers.gradleProperty("orange.mavenDir")
+                            .orElse(rootProject.layout.buildDirectory.dir("maven-repo").map { it.asFile.absolutePath })
+                            .get(),
+                    )
+                }
+            }
+        }
+    }
 }

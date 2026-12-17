@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -35,6 +36,16 @@ jobs:
       - name: Build showcase website
         working-directory: website
         run: npm run build
+
+      - name: Overlay Maven repository onto Pages output
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: maven
+          path: website/dist/maven
+
+      - name: Strip git metadata from Maven directory
+        run: rm -rf website/dist/maven/.git
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
