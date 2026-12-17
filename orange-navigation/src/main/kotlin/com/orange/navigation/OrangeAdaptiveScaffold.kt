@@ -118,6 +118,7 @@ fun OrangeAdaptiveScaffold(
     navScrollBehavior: OrangeNavScrollBehavior? = null,
     hotCornerAction: (@Composable () -> Unit)? = null,
     sidebarHeader: (@Composable () -> Unit)? = null,
+    topBar: (@Composable () -> Unit)? = null,
     backdropState: OrangeGlassBackdropState = rememberOrangeGlassBackdrop(),
     overlayHostState: OrangeOverlayHostState = rememberOrangeOverlayHostState(),
     snackbarHostState: OrangeSnackbarHostState = rememberOrangeSnackbarHostState(),
@@ -126,8 +127,12 @@ fun OrangeAdaptiveScaffold(
     val colors = OrangeTheme.colors
     val windowInfo = OrangeTheme.windowInfo
     val density = LocalDensity.current
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val topPaddingDp = with(density) {
+        if (topBar != null && topBarHeightPx > 0) topBarHeightPx.toDp() else 0.dp
+    }
     val bottomPaddingDp = with(density) {
         if (bottomBarHeightPx > 0) bottomBarHeightPx.toDp() else 84.dp + navBarBottom
     }
@@ -182,6 +187,9 @@ fun OrangeAdaptiveScaffold(
                             backdropState = backdropState,
                             snackbarHostState = snackbarHostState,
                             overlayHostState = overlayHostState,
+                            topBar = topBar,
+                            topPaddingDp = topPaddingDp,
+                            onTopBarHeightChanged = { topBarHeightPx = it },
                             navBarBottom = navBarBottom,
                             pageBackground = colors.pageBackground,
                             content = content,
@@ -200,6 +208,9 @@ fun OrangeAdaptiveScaffold(
                             backdropState = backdropState,
                             snackbarHostState = snackbarHostState,
                             overlayHostState = overlayHostState,
+                            topBar = topBar,
+                            topPaddingDp = topPaddingDp,
+                            onTopBarHeightChanged = { topBarHeightPx = it },
                             navBarBottom = navBarBottom,
                             pageBackground = colors.pageBackground,
                             content = content,
@@ -222,11 +233,28 @@ fun OrangeAdaptiveScaffold(
                             .background(colors.pageBackground),
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
-                            content(PaddingValues(start = railStartPad, end = railEndPad, bottom = navBarBottom))
+                            content(
+                                PaddingValues(
+                                    top = topPaddingDp,
+                                    start = railStartPad,
+                                    end = railEndPad,
+                                    bottom = navBarBottom,
+                                ),
+                            )
                         }
                     }
 
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        if (topBar != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .onSizeChanged { topBarHeightPx = it.height },
+                            ) {
+                                topBar()
+                            }
+                        }
                         BottomSystemBarScrim(
                             navBarBottom = navBarBottom,
                             pageBackground = colors.pageBackground,
@@ -280,9 +308,19 @@ fun OrangeAdaptiveScaffold(
                             .fillMaxSize()
                             .background(colors.pageBackground),
                     ) {
-                        content(PaddingValues(bottom = classicBottomPad))
+                        content(PaddingValues(top = topPaddingDp, bottom = classicBottomPad))
                     }
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        if (topBar != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .onSizeChanged { topBarHeightPx = it.height },
+                            ) {
+                                topBar()
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -315,9 +353,19 @@ fun OrangeAdaptiveScaffold(
                             .fillMaxSize()
                             .background(colors.pageBackground),
                     ) {
-                        content(PaddingValues(bottom = bottomPaddingDp))
+                        content(PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp))
                     }
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        if (topBar != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .onSizeChanged { topBarHeightPx = it.height },
+                            ) {
+                                topBar()
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -370,6 +418,9 @@ private fun RowScope.OrangeSidebarContentHost(
     backdropState: OrangeGlassBackdropState,
     snackbarHostState: OrangeSnackbarHostState,
     overlayHostState: OrangeOverlayHostState,
+    topBar: (@Composable () -> Unit)?,
+    topPaddingDp: Dp,
+    onTopBarHeightChanged: (Int) -> Unit,
     navBarBottom: Dp,
     pageBackground: Color,
     content: @Composable (PaddingValues) -> Unit,
@@ -381,9 +432,19 @@ private fun RowScope.OrangeSidebarContentHost(
                 .fillMaxSize()
                 .background(pageBackground),
         ) {
-            content(PaddingValues(bottom = navBarBottom))
+            content(PaddingValues(top = topPaddingDp, bottom = navBarBottom))
         }
         CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+            if (topBar != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { onTopBarHeightChanged(it.height) },
+                ) {
+                    topBar()
+                }
+            }
             BottomSystemBarScrim(
                 navBarBottom = navBarBottom,
                 pageBackground = pageBackground,

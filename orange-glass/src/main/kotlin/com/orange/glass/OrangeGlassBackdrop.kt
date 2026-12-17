@@ -29,6 +29,7 @@ class OrangeGlassBackdropState internal constructor(
 ) {
     internal var sourceOffsetInWindow by mutableStateOf(Offset.Zero)
     internal var recordingDepth: Int = 0
+    internal var hasRecorded: Boolean = false
 }
 
 val LocalOrangeGlassBackdrop = compositionLocalOf<OrangeGlassBackdropState?> { null }
@@ -49,6 +50,7 @@ fun rememberOrangeGlassBackdrop(): OrangeGlassBackdropState {
 fun OrangeGlassSourceBox(
     state: OrangeGlassBackdropState,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val activeSources = LocalOrangeActiveSources.current
@@ -57,7 +59,7 @@ fun OrangeGlassSourceBox(
         LocalOrangeActiveSources provides (activeSources + state),
     ) {
         Box(
-            modifier = modifier.orangeGlassSource(state),
+            modifier = modifier.orangeGlassSource(state, enabled = enabled),
             content = content,
         )
     }
@@ -68,16 +70,26 @@ fun OrangeGlassSourceBox(
  */
 fun Modifier.orangeGlassSource(
     state: OrangeGlassBackdropState,
+    enabled: Boolean = true,
 ): Modifier = this
     .onGloballyPositioned { coords ->
-        state.sourceOffsetInWindow = coords.positionInWindow()
+        val pos = coords.positionInWindow()
+        if (pos.x.isFinite() && pos.y.isFinite()) {
+            state.sourceOffsetInWindow = pos
+        }
     }
     .drawWithContent {
+        if (!enabled || size.width < 1f || size.height < 1f || state.graphicsLayer.isReleased) {
+            state.hasRecorded = false
+            drawContent()
+            return@drawWithContent
+        }
         state.recordingDepth += 1
         try {
             state.graphicsLayer.record {
                 this@drawWithContent.drawContent()
             }
+            state.hasRecorded = true
         } finally {
             state.recordingDepth -= 1
         }

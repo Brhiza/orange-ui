@@ -7,12 +7,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +37,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -52,29 +59,47 @@ fun OrangeChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
+    minHeight: Dp = 34.dp,
+    cornerRadius: Dp = 18.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+    modifiedDot: Boolean = false,
+    maxLabelWidth: Dp = Dp.Unspecified,
+    containerColor: Color? = null,
+    selectedContainerColor: Color? = null,
+    borderColor: Color? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val shape = remember { G2RoundedCornerShape(18.dp) }
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
 
     val bg by animateColorAsState(
-        targetValue = if (selected) colors.primary.copy(alpha = 0.14f) else colors.inputSurface,
+        targetValue = if (selected) {
+            selectedContainerColor ?: colors.primary.copy(alpha = 0.14f)
+        } else {
+            containerColor ?: colors.inputSurface
+        },
         animationSpec = OrangeMotion.snappySpring(),
         label = "chip_bg",
     )
     val border by animateColorAsState(
-        targetValue = if (selected) colors.primary else Color.Transparent,
+        targetValue = if (selected) colors.primary else (borderColor ?: Color.Transparent),
         animationSpec = OrangeMotion.snappySpring(),
         label = "chip_border",
     )
+    val borderWidth = when {
+        selected -> 0.9.dp
+        borderColor != null -> 0.5.dp
+        else -> 1.2.dp
+    }
 
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .defaultMinSize(minHeight = 34.dp)
+            .defaultMinSize(minHeight = minHeight)
             .clip(shape)
             .background(bg)
-            .border(width = 1.2.dp, color = border, shape = shape)
+            .border(width = borderWidth, color = border, shape = shape)
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
             .semantics {
                 role = Role.Checkbox
@@ -89,16 +114,19 @@ fun OrangeChip(
                     onClick()
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.Center,
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
             leadingIcon()
-            Spacer(Modifier.width(6.dp))
         }
         BasicText(
             text = label,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier,
             style = OrangeTheme.typography.listSummary.merge(
                 TextStyle(
                     color = if (selected) colors.primary else colors.textPrimary,
@@ -106,6 +134,10 @@ fun OrangeChip(
                 ),
             ),
         )
+        if (modifiedDot) {
+            Box(Modifier.size(5.dp).background(colors.primary, CircleShape))
+        }
+        trailingContent?.invoke(this)
     }
 }
 

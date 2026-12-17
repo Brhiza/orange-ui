@@ -12,9 +12,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +39,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -62,6 +67,12 @@ fun OrangeBottomSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     title: String? = null,
+    maxWidth: Dp? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+    showDragHandle: Boolean = true,
+    useGlass: Boolean = true,
+    containerColor: Color? = null,
+    headerTrailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
@@ -83,9 +94,16 @@ fun OrangeBottomSheet(
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 OrangeBottomSheetBody(
+                    visible = visible,
                     onDismissRequest = onDismissRequest,
                     title = title,
+                    maxWidth = maxWidth,
+                    contentPadding = contentPadding,
+                    showDragHandle = showDragHandle,
                     useLiveBackdrop = false,
+                    useGlass = useGlass,
+                    containerColor = containerColor,
+                    headerTrailing = headerTrailing,
                     content = content,
                 )
             }
@@ -129,9 +147,16 @@ fun OrangeBottomSheet(
                 ) + fadeOut(tween(160)),
             ) {
                 OrangeBottomSheetBody(
+                    visible = visible,
                     onDismissRequest = onDismissRequest,
                     title = title,
+                    maxWidth = maxWidth,
+                    contentPadding = contentPadding,
+                    showDragHandle = showDragHandle,
                     useLiveBackdrop = true,
+                    useGlass = useGlass,
+                    containerColor = containerColor,
+                    headerTrailing = headerTrailing,
                     content = content,
                 )
             }
@@ -155,9 +180,16 @@ fun OrangeBottomSheet(
 
 @Composable
 private fun OrangeBottomSheetBody(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     title: String?,
+    maxWidth: Dp?,
+    contentPadding: PaddingValues,
+    showDragHandle: Boolean,
     useLiveBackdrop: Boolean,
+    useGlass: Boolean,
+    containerColor: Color?,
+    headerTrailing: (@Composable () -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -166,14 +198,53 @@ private fun OrangeBottomSheetBody(
     val shape = remember { G2TopRoundedCornerShape(OrangeSpacing.SheetTopCornerRadius) }
     val dragOffsetY = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val resolvedMaxWidth = maxWidth ?: if (windowInfo.isLargeScreen) 540.dp else 1000.dp
 
-    LaunchedEffect(Unit) {
-        dragOffsetY.snapTo(0f)
+    LaunchedEffect(visible) {
+        if (visible) dragOffsetY.snapTo(0f)
+    }
+
+    val surfaceMod = if (useGlass) {
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L4,
+            shape = shape,
+            cornerRadius = OrangeSpacing.SheetTopCornerRadius,
+            useLiveBackdrop = useLiveBackdrop,
+        )
+    } else {
+        Modifier
+            .clip(shape)
+            .background(containerColor ?: colors.sheetSurface)
+    }
+
+    val headerDragMod = Modifier.pointerInput(Unit) {
+        detectVerticalDragGestures(
+            onDragEnd = {
+                scope.launch {
+                    if (dragOffsetY.value > 180f) {
+                        haptics.perform(OrangeHapticType.Tick)
+                        onDismissRequest()
+                    } else {
+                        dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring())
+                    }
+                }
+            },
+            onDragCancel = {
+                scope.launch { dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring()) }
+            },
+            onVerticalDrag = { change, dragAmount ->
+                change.consume()
+                scope.launch {
+                    val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
+                    dragOffsetY.snapTo(next)
+                }
+            },
+        )
     }
 
     Column(
         modifier = Modifier
-            .widthIn(max = if (windowInfo.isLargeScreen) 540.dp else 1000.dp)
+            .widthIn(max = resolvedMaxWidth)
             .fillMaxWidth()
             .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
             .clickable(
@@ -181,54 +252,43 @@ private fun OrangeBottomSheetBody(
                 indication = null,
                 onClick = {},
             )
-            .orangeGlass(
-                level = OrangeGlassLevel.L4,
-                shape = shape,
-                cornerRadius = OrangeSpacing.SheetTopCornerRadius,
-                useLiveBackdrop = useLiveBackdrop,
-            )
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            if (dragOffsetY.value > 180f) {
-                                haptics.perform(OrangeHapticType.Tick)
-                                onDismissRequest()
-                            } else {
-                                dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring())
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        scope.launch { dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring()) }
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        scope.launch {
-                            val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
-                            dragOffsetY.snapTo(next)
-                        }
-                    },
-                )
-            }
+            .then(surfaceMod)
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(contentPadding),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(OrangeSpacing.SheetHandleWidth, OrangeSpacing.SheetHandleHeight)
-                .clip(CircleShape)
-                .background(colors.divider),
-        )
-        Spacer(Modifier.height(14.dp))
-        if (!title.isNullOrEmpty()) {
-            BasicText(
-                text = title,
-                style = OrangeTheme.typography.dialogTitle.merge(TextStyle(color = colors.textPrimary)),
-            )
-            Spacer(Modifier.height(12.dp))
+        if (showDragHandle || !title.isNullOrEmpty() || headerTrailing != null) {
+            Column(modifier = Modifier.fillMaxWidth().then(headerDragMod)) {
+                if (showDragHandle) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(OrangeSpacing.SheetHandleWidth, OrangeSpacing.SheetHandleHeight)
+                            .clip(CircleShape)
+                            .background(colors.divider),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                if (!title.isNullOrEmpty() || headerTrailing != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!title.isNullOrEmpty()) {
+                            BasicText(
+                                text = title,
+                                modifier = Modifier.weight(1f),
+                                style = OrangeTheme.typography.dialogTitle.merge(TextStyle(color = colors.textPrimary)),
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                        headerTrailing?.invoke()
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
         }
         content()
         Spacer(Modifier.height(12.dp))

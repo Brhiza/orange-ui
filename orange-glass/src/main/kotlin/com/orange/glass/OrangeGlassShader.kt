@@ -6,6 +6,7 @@ import android.graphics.Shader
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import com.orange.core.theme.OrangeTexturedTier
 import kotlin.math.abs
 
 /**
@@ -175,7 +176,10 @@ internal class OrangeGlassEffectCache {
         val effectiveLight = spec.innerLightIntensity * alpha
         val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
 
-        val rawEffect = if (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f) {
+        val rawEffect = if (
+            (spec.tier == OrangeTexturedTier.SOFT && glow <= 0.01f) ||
+            (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f)
+        ) {
             blurEffect
         } else {
             shader.setFloatUniform("resolution", widthPx, heightPx)

@@ -62,8 +62,8 @@ object OrangeGlassSpecs {
         Triple(OrangeGlassLevel.L0, OrangeTexturedTier.REAL, true) to RawPreset(0.005f, 20f, 32f, 50f, 0xFF000000, 0.16f, 0xFFBFBFBF, 0.08f, 0xFFFFFFFF, 0f, 0.64f),
         Triple(OrangeGlassLevel.L0, OrangeTexturedTier.NATURAL, true) to RawPreset(0.040f, 20f, 32f, 50f, 0xFF000000, 0.30f, 0xFFBFBFBF, 0.08f, 0xFFFFFFFF, 0f, 0.64f),
         // L1 (Toolbar / Search / BottomNav / FAB)
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, false) to RawPreset(0.058f, 32f, 32f, 120f, 0xFFE6E6E6, 0.32f, 0xFF262626, 0.12f, 0xFFFFFFFF, 0f, 0.60f),
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, false) to RawPreset(0.074f, 32f, 32f, 120f, 0xFFE6E6E6, 0.32f, 0xFF262626, 0.12f, 0xFFFFFFFF, 0f, 0.60f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, false) to RawPreset(0.058f, 32f, 32f, 120f, 0xFFF7F7FA, 0.42f, 0xFF262626, 0.04f, 0xFFFFFFFF, 0f, 0.60f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, false) to RawPreset(0.074f, 32f, 32f, 120f, 0xFFF7F7FA, 0.46f, 0xFF262626, 0.04f, 0xFFFFFFFF, 0f, 0.60f),
         Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, true) to RawPreset(0.058f, 32f, 32f, 120f, 0xFF000000, 0.48f, 0xFFBFBFBF, 0.20f, 0xFFFFFFFF, 0f, 0.98f),
         Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, true) to RawPreset(0.074f, 32f, 32f, 120f, 0xFF000000, 0.48f, 0xFFBFBFBF, 0.20f, 0xFFFFFFFF, 0f, 0.98f),
         // L2 (Panels)
@@ -123,8 +123,8 @@ object OrangeGlassSpecs {
                 OrangeGlassLevel.L4 -> 0.305f
                 OrangeGlassLevel.L5 -> 0.40f
             }
-            val mask1Color = if (isDark) Color(0xFF1D1D1D) else Color(0xFFF5F5F7)
-            val mask1Alpha = if (level == OrangeGlassLevel.L4) 0.80f else 0.68f
+            val mask1Color = if (isDark) Color(0xFF141416) else Color(0xFFF6F6F9)
+            val mask1Alpha = if (level == OrangeGlassLevel.L4) 0.78f else 0.62f
             val mask2Color = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
             return OrangeGlassSpec(
                 level = level,
@@ -136,7 +136,7 @@ object OrangeGlassSpecs {
                 refractionIntensity = 0f,
                 saturationBoost = if (isDark) 15f else 35f,
                 mask1 = OrangeGlassMask(mask1Color, mask1Alpha),
-                mask2 = OrangeGlassMask(mask2Color, if (isDark) 0.20f else 0.14f),
+                mask2 = OrangeGlassMask(mask2Color, if (isDark) 0.14f else 0.10f),
                 mask3 = OrangeGlassMask(Color.Transparent, 0f),
                 innerLightIntensity = if (isDark) 0.16f else 0.28f,
                 innerLightStrokeWidthPx = 3f,

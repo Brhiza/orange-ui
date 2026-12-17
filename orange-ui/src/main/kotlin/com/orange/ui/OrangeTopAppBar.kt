@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.OrangeTopAppBarScrollBehavior
 import com.orange.core.theme.OrangeSpacing
+import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -45,7 +47,12 @@ fun OrangeTopAppBar(
     scrollBehavior: OrangeTopAppBarScrollBehavior? = null,
     glassOnScroll: Boolean = true,
     backdropState: OrangeGlassBackdropState? = null,
+    compact: Boolean = false,
+    containerColor: Color = Color.Transparent,
+    showBottomDivider: Boolean = false,
+    applyStatusBarsPadding: Boolean = true,
     navigationIcon: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable RowScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = OrangeTheme.colors
@@ -58,6 +65,22 @@ fun OrangeTopAppBar(
         0f
     }
     val glassProgress = if (glassOnScroll) overlap else 0f
+    val barHeight = if (compact) OrangeSpacing.ToolbarCompactHeight else OrangeSpacing.ToolbarHeight
+    val horizontalPad = if (compact) 10.dp else OrangeSpacing.CardHorizontalMargin
+    val bgMod = if (containerColor != Color.Transparent) {
+        Modifier.background(containerColor)
+    } else if (glassProgress > 0.01f) {
+        Modifier.background(
+            Brush.verticalGradient(
+                0f to colors.pageBackground.copy(alpha = 0.62f * glassProgress),
+                0.72f to colors.pageBackground.copy(alpha = 0.42f * glassProgress),
+                1f to colors.pageBackground.copy(alpha = 0.18f * glassProgress),
+            ),
+        )
+    } else {
+        Modifier
+    }
+    val statusPadMod = if (applyStatusBarsPadding) Modifier.statusBarsPadding() else Modifier
 
     Column(
         modifier = modifier
@@ -68,48 +91,64 @@ fun OrangeTopAppBar(
                 shape = RectangleShape,
                 cornerRadius = 0.dp,
                 backdropState = backdropState,
-            ),
+                tier = OrangeTexturedTier.SOFT,
+            )
+            .then(bgMod),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = OrangeSpacing.CardHorizontalMargin),
+                .then(statusPadMod)
+                .padding(horizontal = horizontalPad),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(OrangeSpacing.ToolbarHeight),
+                    .height(barHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (navigationIcon != null) {
                     navigationIcon()
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    val showInlineTitle = !largeTitle || f > 0.55f
-                    if (showInlineTitle) {
-                        val alpha = if (largeTitle) ((f - 0.55f) / 0.45f).coerceIn(0f, 1f) else 1f
-                        BasicText(
-                            text = title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = OrangeTheme.typography.toolbarTitle.merge(
-                                TextStyle(color = lerp(Color.Transparent, colors.textToolbar, alpha)),
-                            ),
-                        )
-                        if (!subtitle.isNullOrEmpty() && !largeTitle) {
+                if (titleContent != null) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        content = titleContent,
+                    )
+                } else {
+                    Column(modifier = Modifier.weight(1f)) {
+                        val showInlineTitle = !largeTitle || f > 0.55f
+                        if (showInlineTitle && title.isNotEmpty()) {
+                            val alpha = if (largeTitle) ((f - 0.55f) / 0.45f).coerceIn(0f, 1f) else 1f
+                            val titleStyle = if (compact) {
+                                OrangeTheme.typography.toolbarTitleCompact
+                            } else {
+                                OrangeTheme.typography.toolbarTitle
+                            }
                             BasicText(
-                                text = subtitle,
+                                text = title,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                style = OrangeTheme.typography.subtitle.merge(TextStyle(color = colors.textSecondary)),
+                                style = titleStyle.merge(
+                                    TextStyle(color = lerp(Color.Transparent, colors.textToolbar, alpha)),
+                                ),
                             )
+                            if (!subtitle.isNullOrEmpty() && !largeTitle) {
+                                BasicText(
+                                    text = subtitle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = OrangeTheme.typography.subtitle.merge(TextStyle(color = colors.textSecondary)),
+                                )
+                            }
                         }
                     }
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = actions,
                 )
@@ -149,12 +188,13 @@ fun OrangeTopAppBar(
                 }
             }
         }
-        if (glassProgress > 0.04f) {
+        if (showBottomDivider || glassProgress > 0.04f) {
+            val lineAlpha = if (showBottomDivider) colors.divider.alpha else (colors.divider.alpha * 0.45f) * glassProgress
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(OrangeSpacing.HairlineDivider)
-                    .background(colors.divider.copy(alpha = colors.divider.alpha * glassProgress)),
+                    .background(colors.divider.copy(alpha = lineAlpha)),
             )
         }
     }

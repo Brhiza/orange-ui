@@ -53,6 +53,11 @@ class OrangeTopAppBarState(
             return max(collapsedFraction, contentOverlap)
         }
 
+    fun reset() {
+        heightOffset = 0f
+        contentOffset = 0f
+    }
+
     companion object {
         val Saver: Saver<OrangeTopAppBarState, *> = listSaver(
             save = { listOf(it.heightOffsetLimit, it.heightOffset, it.contentOffset) },
@@ -68,6 +73,10 @@ class OrangeTopAppBarState(
 class OrangeTopAppBarScrollBehavior(
     val state: OrangeTopAppBarState,
 ) {
+    fun reset() {
+        state.reset()
+    }
+
     val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (available.y >= 0f || state.heightOffsetLimit >= 0f) return Offset.Zero
@@ -82,7 +91,11 @@ class OrangeTopAppBarScrollBehavior(
             available: Offset,
             source: NestedScrollSource,
         ): Offset {
-            state.contentOffset = (state.contentOffset + consumed.y).coerceAtMost(0f)
+            if (consumed.y == 0f && available.y > 0f) {
+                state.contentOffset = 0f
+            } else {
+                state.contentOffset = (state.contentOffset + consumed.y).coerceAtMost(0f)
+            }
             if (available.y > 0f && state.heightOffsetLimit < 0f) {
                 val prev = state.heightOffset
                 val next = (prev + available.y).coerceIn(state.heightOffsetLimit, 0f)
@@ -111,8 +124,13 @@ class OrangeTopAppBarScrollBehavior(
 @Composable
 fun rememberOrangeTopAppBarScrollBehavior(
     collapseDistance: Dp = 56.dp,
+    pinned: Boolean = false,
 ): OrangeTopAppBarScrollBehavior {
-    val limitPx = -with(LocalDensity.current) { collapseDistance.toPx().coerceAtLeast(1f) }
+    val limitPx = if (pinned || collapseDistance <= 0.dp) {
+        0f
+    } else {
+        -with(LocalDensity.current) { collapseDistance.toPx().coerceAtLeast(1f) }
+    }
     val state = rememberSaveable(limitPx, saver = OrangeTopAppBarState.Saver) {
         OrangeTopAppBarState(initialHeightOffsetLimit = limitPx)
     }

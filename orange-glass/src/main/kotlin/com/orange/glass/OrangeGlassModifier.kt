@@ -172,7 +172,7 @@ private class OrangeGlassNode(
     private val pointerGlowAnim = Animatable(0f)
     private var captureLayer: GraphicsLayer? = null
     private val effectCache: OrangeGlassEffectCache? =
-        if (Build.VERSION.SDK_INT >= 33) OrangeGlassEffectCache() else null
+        if (Build.VERSION.SDK_INT >= 33) runCatching { OrangeGlassEffectCache() }.getOrNull() else null
 
     private val pointerNode = delegate(
         SuspendingPointerInputModifierNode {
@@ -238,7 +238,7 @@ private class OrangeGlassNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         val pos = coordinates.positionInWindow()
-        if (pos != widgetOffsetInWindow) {
+        if (pos.x.isFinite() && pos.y.isFinite() && pos != widgetOffsetInWindow) {
             widgetOffsetInWindow = pos
             invalidateDraw()
         }
@@ -318,10 +318,14 @@ private class OrangeGlassNode(
         val layer = captureLayer
         val glow = if (interactiveSpecular) pointerGlowAnim.value else 0f
 
+        var drewLive = false
         if (Build.VERSION.SDK_INT >= 33 &&
             effectCache != null &&
             layer != null &&
+            !layer.isReleased &&
             activeBackdrop != null &&
+            activeBackdrop.hasRecorded &&
+            !activeBackdrop.graphicsLayer.isReleased &&
             activeBackdrop.recordingDepth == 0 &&
             effectiveTier != OrangeTexturedTier.OFF &&
             size.width > 2f &&
@@ -330,63 +334,78 @@ private class OrangeGlassNode(
             val captureScale = activeQuality.captureScale
             val dx = widgetOffsetInWindow.x - activeBackdrop.sourceOffsetInWindow.x
             val dy = widgetOffsetInWindow.y - activeBackdrop.sourceOffsetInWindow.y
-            val scaledW = (size.width * captureScale).roundToInt().coerceAtLeast(1)
-            val scaledH = (size.height * captureScale).roundToInt().coerceAtLeast(1)
-            val renderScaleX = scaledW.toFloat() / size.width
-            val renderScaleY = scaledH.toFloat() / size.height
-            layer.record(size = IntSize(scaledW, scaledH)) {
-                scale(scaleX = renderScaleX, scaleY = renderScaleY, pivot = Offset.Zero) {
-                    translate(-dx, -dy) {
-                        drawLayer(activeBackdrop.graphicsLayer)
+            val scaledW = (size.width * captureScale).roundToInt()
+            val scaledH = (size.height * captureScale).roundToInt()
+            if (dx.isFinite() && dy.isFinite() && scaledW in 1..4096 && scaledH in 1..4096) {
+                val renderScaleX = scaledW.toFloat() / size.width
+                val renderScaleY = scaledH.toFloat() / size.height
+                val blurPx = (spec.blurRadiusDp.dp.toPx() * captureScale).coerceAtLeast(1f)
+                val rangePx = spec.refractionRangeDp.dp.toPx() * captureScale
+                val radiusPx = cornerRadius.toPx() * captureScale
+                val targetEffect = runCatching {
+                    effectCache.getOrCreate(
+                        spec = spec,
+                        widthPx = scaledW.toFloat(),
+                        heightPx = scaledH.toFloat(),
+                        cornerRadiusPx = radiusPx,
+                        blurPx = blurPx,
+                        refractionRangePx = rangePx,
+                        intensity = alpha,
+                        pointerX = pointerOffset.x * renderScaleX,
+                        pointerY = pointerOffset.y * renderScaleY,
+                        pointerGlow = glow,
+                        strokeScale = captureScale,
+                    )
+                }.getOrNull()
+                if (targetEffect != null) {
+                    layer.record(size = IntSize(scaledW, scaledH)) {
+                        scale(scaleX = renderScaleX, scaleY = renderScaleY, pivot = Offset.Zero) {
+                            translate(-dx, -dy) {
+                                drawLayer(activeBackdrop.graphicsLayer)
+                            }
+                        }
                     }
+                    if (layer.renderEffect !== targetEffect) {
+                        layer.renderEffect = targetEffect
+                    }
+                    layer.alpha = alpha
+                    scale(scaleX = 1f / renderScaleX, scaleY = 1f / renderScaleY, pivot = Offset.Zero) {
+                        drawLayer(layer)
+                    }
+                    if (effectiveTier == OrangeTexturedTier.SOFT) {
+                        drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
+                        drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
+                    }
+                    drewLive = true
                 }
             }
-            val blurPx = (spec.blurRadiusDp.dp.toPx() * captureScale).coerceAtLeast(1f)
-            val rangePx = spec.refractionRangeDp.dp.toPx() * captureScale
-            val radiusPx = cornerRadius.toPx() * captureScale
-            val targetEffect = effectCache.getOrCreate(
-                spec = spec,
-                widthPx = scaledW.toFloat(),
-                heightPx = scaledH.toFloat(),
-                cornerRadiusPx = radiusPx,
-                blurPx = blurPx,
-                refractionRangePx = rangePx,
-                intensity = alpha,
-                pointerX = pointerOffset.x * renderScaleX,
-                pointerY = pointerOffset.y * renderScaleY,
-                pointerGlow = glow,
-                strokeScale = captureScale,
-            )
-            if (layer.renderEffect !== targetEffect) {
-                layer.renderEffect = targetEffect
-            }
-            scale(scaleX = 1f / renderScaleX, scaleY = 1f / renderScaleY, pivot = Offset.Zero) {
-                drawLayer(layer)
-            }
-            if (effectiveTier == OrangeTexturedTier.SOFT) {
-                drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
-                drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
-            }
-        } else {
-            val baseSurface = if (isDark) Color(0xD92C2C2E) else Color(0xD9F7F7FA)
-            drawRect(baseSurface.copy(alpha = baseSurface.alpha * alpha))
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val sheenAlpha = (if (isDark) 0.16f else 0.42f) * alpha
-            drawOutline(
-                outline = outline,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = sheenAlpha),
-                        Color.Transparent,
+        }
+        if (!drewLive) {
+            val isFlatBar = shape == RectangleShape && cornerRadius <= 0.dp
+            if (isFlatBar) {
+                val baseSurface = if (isDark) Color(0xEB0A0A0C) else Color(0xECF2F2F5)
+                drawRect(baseSurface.copy(alpha = baseSurface.alpha * alpha))
+            } else {
+                val baseSurface = if (isDark) Color(0xD92C2C2E) else Color(0xD9F7F7FA)
+                drawRect(baseSurface.copy(alpha = baseSurface.alpha * alpha))
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val sheenAlpha = (if (isDark) 0.16f else 0.42f) * alpha
+                drawOutline(
+                    outline = outline,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = sheenAlpha),
+                            Color.Transparent,
+                        ),
                     ),
-                ),
-            )
-            val borderColor = if (isDark) Color(0x26FFFFFF) else Color(0x14000000)
-            drawOutline(
-                outline = outline,
-                color = borderColor.copy(alpha = borderColor.alpha * alpha),
-                style = Stroke(width = 1.dp.toPx()),
-            )
+                )
+                val borderColor = if (isDark) Color(0x26FFFFFF) else Color(0x14000000)
+                drawOutline(
+                    outline = outline,
+                    color = borderColor.copy(alpha = borderColor.alpha * alpha),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
         }
         drawContent()
     }

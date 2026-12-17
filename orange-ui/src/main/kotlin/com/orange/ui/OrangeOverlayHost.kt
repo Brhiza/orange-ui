@@ -46,6 +46,9 @@ internal class OrangeOverlayEntry(
 class OrangeOverlayHostState {
     internal val entries = mutableStateListOf<OrangeOverlayEntry>()
 
+    val hasActiveOverlays: Boolean
+        get() = entries.isNotEmpty()
+
     internal fun upsert(
         id: Any,
         onDismissRequest: () -> Unit,

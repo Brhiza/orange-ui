@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -17,11 +20,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -32,11 +38,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -61,6 +72,9 @@ data class OrangeMenuItem(
     val subtitle: String? = null,
     val destructive: Boolean = false,
     val leadingIcon: (@Composable () -> Unit)? = null,
+    val enabled: Boolean = true,
+    val selected: Boolean = false,
+    val trailingContent: (@Composable () -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -143,21 +157,41 @@ internal fun calculateAnchoredMenuOffset(
 ).offset
 
 /**
- * 同窗自适应锚点玻璃菜单容器，供 [OrangePopupMenu] 与 [OrangeDropdown] 共用。
+ * 同窗自适应锚点气泡容器（支持 L4 实时玻璃折射、纯色背景、自动防溢出翻转与滚动限高）。
  */
 @Composable
-internal fun OrangeAnchoredOverlayMenu(
+fun OrangePopover(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
-    anchorBoundsInWindow: Rect?,
+    anchorBoundsInWindow: Rect? = null,
     fallbackOffset: IntOffset = IntOffset.Zero,
     preferEndAlignment: Boolean = false,
-    minWidth: androidx.compose.ui.unit.Dp = OrangeSpacing.PopupMenuMinWidth,
-    maxWidth: androidx.compose.ui.unit.Dp = OrangeSpacing.PopupMenuMaxWidth,
+    minWidth: Dp = OrangeSpacing.PopupMenuMinWidth,
+    maxWidth: Dp = OrangeSpacing.PopupMenuMaxWidth,
+    maxHeight: Dp = 360.dp,
+    useGlass: Boolean = true,
+    containerColor: Color? = null,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
     val shape = remember { G2RoundedCornerShape(OrangeSpacing.PopupMenuCornerRadius) }
+    val borderMod = if (border != null) Modifier.border(border, shape) else Modifier
+    val fallbackColors = OrangeTheme.colors
+
+    @Composable
+    fun buildSurfaceModifier(liveBackdrop: Boolean): Modifier = if (useGlass) {
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L4,
+            shape = shape,
+            cornerRadius = OrangeSpacing.PopupMenuCornerRadius,
+            useLiveBackdrop = liveBackdrop,
+        )
+    } else {
+        Modifier
+            .clip(shape)
+            .background(containerColor ?: fallbackColors.floatingSurface, shape)
+    }
 
     if (overlayHost == null || anchorBoundsInWindow == null) {
         if (!expanded) return
@@ -169,12 +203,10 @@ internal fun OrangeAnchoredOverlayMenu(
             Column(
                 modifier = Modifier
                     .widthIn(min = minWidth, max = maxWidth)
-                    .orangeGlass(
-                        level = OrangeGlassLevel.L4,
-                        shape = shape,
-                        cornerRadius = OrangeSpacing.PopupMenuCornerRadius,
-                        useLiveBackdrop = false,
-                    )
+                    .heightIn(max = maxHeight)
+                    .then(buildSurfaceModifier(liveBackdrop = false))
+                    .then(borderMod)
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 6.dp),
                 content = content,
             )
@@ -247,17 +279,15 @@ internal fun OrangeAnchoredOverlayMenu(
                         modifier = Modifier
                             .onSizeChanged { menuSize = it }
                             .widthIn(min = minWidth, max = maxWidth)
+                            .heightIn(max = maxHeight)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {},
                             )
-                            .orangeGlass(
-                                level = OrangeGlassLevel.L4,
-                                shape = shape,
-                                cornerRadius = OrangeSpacing.PopupMenuCornerRadius,
-                                useLiveBackdrop = true,
-                            )
+                            .then(buildSurfaceModifier(liveBackdrop = true))
+                            .then(borderMod)
+                            .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp),
                         content = content,
                     )
@@ -282,6 +312,30 @@ internal fun OrangeAnchoredOverlayMenu(
 }
 
 /**
+ * 同窗自适应锚点玻璃菜单容器，供 [OrangePopupMenu] 与 [OrangeDropdown] 共用。
+ */
+@Composable
+internal fun OrangeAnchoredOverlayMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    anchorBoundsInWindow: Rect?,
+    fallbackOffset: IntOffset = IntOffset.Zero,
+    preferEndAlignment: Boolean = false,
+    minWidth: Dp = OrangeSpacing.PopupMenuMinWidth,
+    maxWidth: Dp = OrangeSpacing.PopupMenuMaxWidth,
+    content: @Composable ColumnScope.() -> Unit,
+) = OrangePopover(
+    expanded = expanded,
+    onDismissRequest = onDismissRequest,
+    anchorBoundsInWindow = anchorBoundsInWindow,
+    fallbackOffset = fallbackOffset,
+    preferEndAlignment = preferEndAlignment,
+    minWidth = minWidth,
+    maxWidth = maxWidth,
+    content = content,
+)
+
+/**
  * OriginOS 7 弹出菜单（G2 `17.dp` 圆角、单行最小高度 `48.dp`、`L4` 液态玻璃质感）。
  * 传入 [anchorBoundsInWindow] 且处于脚手架内时，自动启用同窗实时折射与防溢出翻转定位。
  */
@@ -299,7 +353,7 @@ fun OrangePopupMenu(
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2RoundedCornerShape(OrangeSpacing.PopupMenuCornerRadius) }
 
-    OrangeAnchoredOverlayMenu(
+    OrangePopover(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         anchorBoundsInWindow = anchorBoundsInWindow,
@@ -307,12 +361,20 @@ fun OrangePopupMenu(
         preferEndAlignment = preferEndAlignment,
     ) {
         items.forEachIndexed { index, item ->
+            val titleColor = when {
+                !item.enabled -> colors.textTertiary
+                item.destructive -> colors.destructive
+                item.selected -> colors.primary
+                else -> colors.textPrimary
+            }
             Row(
                 modifier = Modifier
+                    .alpha(if (item.enabled) 1f else 0.48f)
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = OrangeSpacing.PopupMenuItemMinHeight)
-                    .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = shape)
+                    .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = shape, enabled = item.enabled)
                     .clickable(
+                        enabled = item.enabled,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
@@ -332,7 +394,10 @@ fun OrangePopupMenu(
                     BasicText(
                         text = item.title,
                         style = OrangeTheme.typography.listTitle.merge(
-                            TextStyle(color = if (item.destructive) colors.destructive else colors.textPrimary),
+                            TextStyle(
+                                color = titleColor,
+                                fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                         ),
                     )
                     if (!item.subtitle.isNullOrEmpty()) {
@@ -341,6 +406,10 @@ fun OrangePopupMenu(
                             style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
                         )
                     }
+                }
+                if (item.trailingContent != null) {
+                    Spacer(Modifier.width(8.dp))
+                    item.trailingContent.invoke()
                 }
             }
             if (index < items.lastIndex) {

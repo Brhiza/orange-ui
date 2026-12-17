@@ -1,7 +1,9 @@
 package com.orange.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -37,8 +40,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
@@ -57,23 +62,44 @@ fun OrangeSegmentedTabRow(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = OrangeSpacing.SegmentedTabHeight,
+    cornerRadius: Dp? = null,
+    accentSelected: Boolean = false,
+    trackColor: Color? = null,
+    thumbColor: Color? = null,
+    borderColor: Color? = null,
+    selectedBorderColor: Color? = null,
 ) {
     if (tabs.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
-    val outerShape = remember { G2RoundedCornerShape(20.dp) }
-    val pillShape = remember { G2RoundedCornerShape(17.dp) }
+    val resolvedOuterCorner = cornerRadius ?: (height / 2f)
+    val resolvedPillCorner = (resolvedOuterCorner - 3.dp).coerceAtLeast(4.dp)
+    val outerShape = remember(resolvedOuterCorner) { G2RoundedCornerShape(resolvedOuterCorner) }
+    val pillShape = remember(resolvedPillCorner) { G2RoundedCornerShape(resolvedPillCorner) }
     val clampedIdx = selectedIndex.coerceIn(0, tabs.lastIndex)
     val latestOnSelect by rememberUpdatedState(onTabSelected)
     val latestIdx by rememberUpdatedState(clampedIdx)
+    val outerBorderMod = if (borderColor != null) Modifier.border(0.5.dp, borderColor, outerShape) else Modifier
+    val resolvedThumbBg by animateColorAsState(
+        targetValue = thumbColor ?: if (accentSelected) colors.primary.copy(alpha = 0.16f) else colors.cardSurface,
+        animationSpec = OrangeMotion.snappySpring(),
+        label = "tab_thumb_bg",
+    )
+    val resolvedThumbBorder = if (selectedBorderColor != null) {
+        Modifier.border(0.6.dp, selectedBorderColor, pillShape)
+    } else {
+        Modifier
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(OrangeSpacing.SegmentedTabHeight)
+            .height(height)
             .clip(outerShape)
-            .background(colors.inputSurface)
+            .background(trackColor ?: colors.inputSurface)
+            .then(outerBorderMod)
             .padding(OrangeSpacing.SegmentedTabPadding),
     ) {
         val tabWidth = maxWidth / tabs.size
@@ -142,12 +168,23 @@ fun OrangeSegmentedTabRow(
                         scaleY = pillScaleY
                     }
                     .clip(pillShape)
-                    .background(colors.cardSurface),
+                    .background(resolvedThumbBg)
+                    .then(resolvedThumbBorder),
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { index, label ->
                     val selected = index == clampedIdx
+                    val textColor = when {
+                        !selected -> colors.textSecondary
+                        accentSelected -> colors.primary
+                        else -> colors.textPrimary
+                    }
+                    val fontSize = when {
+                        height <= 32.dp && tabs.size >= 4 -> 11.sp
+                        height <= 32.dp -> 12.sp
+                        else -> TextStyle.Default.fontSize
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -170,11 +207,13 @@ fun OrangeSegmentedTabRow(
                         BasicText(
                             text = label,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             style = OrangeTheme.typography.button.merge(
                                 TextStyle(
-                                    color = if (selected) colors.textPrimary else colors.textSecondary,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = textColor,
+                                    fontSize = fontSize,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 ),
                             ),
                         )

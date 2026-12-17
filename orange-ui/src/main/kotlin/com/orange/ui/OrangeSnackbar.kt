@@ -1,8 +1,10 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -228,7 +230,11 @@ fun OrangeToast(
         }
     }
 
-    if (visible) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + scaleIn(initialScale = 0.94f, animationSpec = OrangeMotion.snappySpring()),
+        exit = fadeOut(),
+    ) {
         Box(
             modifier = modifier
                 .orangeGlass(

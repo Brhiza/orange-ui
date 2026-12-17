@@ -35,6 +35,9 @@ fun OrangeEmptyState(
     description: String? = null,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
+    actionStyle: OrangeButtonStyle = OrangeButtonStyle.Secondary,
+    secondaryActionText: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
@@ -110,7 +113,17 @@ fun OrangeEmptyState(
                 OrangeButton(
                     text = actionText,
                     onClick = onAction,
-                    style = OrangeButtonStyle.Secondary,
+                    style = actionStyle,
+                )
+            }
+            if (!secondaryActionText.isNullOrEmpty() && onSecondaryAction != null) {
+                Spacer(Modifier.height(8.dp))
+                OrangeButton(
+                    text = secondaryActionText,
+                    onClick = onSecondaryAction,
+                    style = OrangeButtonStyle.Outlined,
+                    minHeight = 32.dp,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 )
             }
         }

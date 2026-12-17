@@ -60,4 +60,29 @@ class OrangeMotionBehaviorTest {
         assertEquals(100f, postExpand.y, 1e-4f)
         assertEquals(0f, state.collapsedFraction, 1e-4f)
     }
+
+    @Test
+    fun pinnedTopAppBarDrivesOverlapAndResetsAtTop() {
+        val state = OrangeTopAppBarState(initialHeightOffsetLimit = 0f)
+        val behavior = OrangeTopAppBarScrollBehavior(state)
+        val conn = behavior.nestedScrollConnection
+
+        val pre = conn.onPreScroll(Offset(0f, -80f), NestedScrollSource.UserInput)
+        assertEquals(0f, pre.y, 1e-4f)
+        assertEquals(0f, state.collapsedFraction, 1e-4f)
+
+        conn.onPostScroll(Offset(0f, -48f), Offset.Zero, NestedScrollSource.UserInput)
+        assertEquals(1f, state.overlappedFraction, 1e-4f)
+
+        // 到达顶部后若仍有余量下拉，应自动清零消除浮点残留
+        conn.onPostScroll(Offset.Zero, Offset(0f, 12f), NestedScrollSource.UserInput)
+        assertEquals(0f, state.contentOffset, 1e-4f)
+        assertEquals(0f, state.overlappedFraction, 1e-4f)
+
+        conn.onPostScroll(Offset(0f, -30f), Offset.Zero, NestedScrollSource.UserInput)
+        assertTrue(state.overlappedFraction > 0f)
+        behavior.reset()
+        assertEquals(0f, state.heightOffset, 1e-4f)
+        assertEquals(0f, state.contentOffset, 1e-4f)
+    }
 }

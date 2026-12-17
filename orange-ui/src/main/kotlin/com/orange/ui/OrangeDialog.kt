@@ -14,22 +14,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,6 +61,15 @@ fun OrangeDialog(
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = onDismissRequest,
     destructiveConfirm: Boolean = false,
+    confirmEnabled: Boolean = true,
+    neutralText: String? = null,
+    onNeutral: (() -> Unit)? = null,
+    maxWidth: Dp = OrangeSpacing.DialogMaxWidthFold,
+    dismissOnClickOutside: Boolean = true,
+    useGlass: Boolean = true,
+    containerColor: Color? = null,
+    scrollable: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(24.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
@@ -61,18 +77,31 @@ fun OrangeDialog(
         if (!visible) return
         Dialog(
             onDismissRequest = onDismissRequest,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = dismissOnClickOutside,
+            ),
         ) {
-            OrangeDialogCard(
-                title = title,
-                confirmText = confirmText,
-                onConfirm = onConfirm,
-                dismissText = dismissText,
-                onDismiss = onDismiss,
-                destructiveConfirm = destructiveConfirm,
-                useLiveBackdrop = false,
-                content = content,
-            )
+            Box(modifier = Modifier.imePadding()) {
+                OrangeDialogCard(
+                    title = title,
+                    confirmText = confirmText,
+                    onConfirm = onConfirm,
+                    dismissText = dismissText,
+                    onDismiss = onDismiss,
+                    destructiveConfirm = destructiveConfirm,
+                    confirmEnabled = confirmEnabled,
+                    neutralText = neutralText,
+                    onNeutral = onNeutral,
+                    maxWidth = maxWidth,
+                    useLiveBackdrop = false,
+                    useGlass = useGlass,
+                    containerColor = containerColor,
+                    scrollable = scrollable,
+                    contentPadding = contentPadding,
+                    content = content,
+                )
+            }
         }
         return
     }
@@ -100,6 +129,7 @@ fun OrangeDialog(
                         .fillMaxSize()
                         .background(colors.scrim)
                         .clickable(
+                            enabled = dismissOnClickOutside,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = onDismissRequest,
@@ -131,7 +161,15 @@ fun OrangeDialog(
                         dismissText = dismissText,
                         onDismiss = onDismiss,
                         destructiveConfirm = destructiveConfirm,
+                        confirmEnabled = confirmEnabled,
+                        neutralText = neutralText,
+                        onNeutral = onNeutral,
+                        maxWidth = maxWidth,
                         useLiveBackdrop = true,
+                        useGlass = useGlass,
+                        containerColor = containerColor,
+                        scrollable = scrollable,
+                        contentPadding = contentPadding,
                         content = content,
                     )
                 }
@@ -162,26 +200,41 @@ private fun OrangeDialogCard(
     dismissText: String?,
     onDismiss: (() -> Unit)?,
     destructiveConfirm: Boolean,
+    confirmEnabled: Boolean,
+    neutralText: String?,
+    onNeutral: (() -> Unit)?,
+    maxWidth: Dp,
     useLiveBackdrop: Boolean,
+    useGlass: Boolean,
+    containerColor: Color?,
+    scrollable: Boolean,
+    contentPadding: PaddingValues,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val windowInfo = OrangeTheme.windowInfo
     val shape = remember { G2RoundedCornerShape(OrangeSpacing.DialogCornerRadius) }
     val outerMargin = if (windowInfo.isFoldInner) OrangeSpacing.DialogMarginFold else OrangeSpacing.DialogMarginPhone
+    val surfaceMod = if (useGlass) {
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L4,
+            shape = shape,
+            cornerRadius = OrangeSpacing.DialogCornerRadius,
+            useLiveBackdrop = useLiveBackdrop,
+        )
+    } else {
+        Modifier
+            .clip(shape)
+            .background(containerColor ?: colors.dialogSurface)
+    }
 
     Column(
         modifier = Modifier
             .padding(horizontal = outerMargin)
-            .widthIn(max = OrangeSpacing.DialogMaxWidthFold)
+            .widthIn(max = maxWidth)
             .fillMaxWidth()
-            .orangeGlass(
-                level = OrangeGlassLevel.L4,
-                shape = shape,
-                cornerRadius = OrangeSpacing.DialogCornerRadius,
-                useLiveBackdrop = useLiveBackdrop,
-            )
-            .padding(24.dp),
+            .then(surfaceMod)
+            .padding(contentPadding),
     ) {
         if (!title.isNullOrEmpty()) {
             BasicText(
@@ -191,14 +244,32 @@ private fun OrangeDialogCard(
             Spacer(Modifier.height(12.dp))
         }
 
-        content()
+        if (scrollable) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                content = content,
+            )
+        } else {
+            content()
+        }
 
-        if (confirmText != null || dismissText != null) {
+        if (confirmText != null || dismissText != null || neutralText != null) {
             Spacer(Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (neutralText != null && onNeutral != null) {
+                    OrangeButton(
+                        text = neutralText,
+                        onClick = onNeutral,
+                        style = OrangeButtonStyle.Secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (dismissText != null && onDismiss != null) {
                     OrangeButton(
                         text = dismissText,
@@ -212,6 +283,7 @@ private fun OrangeDialogCard(
                         text = confirmText,
                         onClick = onConfirm,
                         style = if (destructiveConfirm) OrangeButtonStyle.Destructive else OrangeButtonStyle.Primary,
+                        enabled = confirmEnabled,
                         modifier = Modifier.weight(1f),
                     )
                 }

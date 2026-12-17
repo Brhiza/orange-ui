@@ -42,6 +42,7 @@ import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
+import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -76,6 +77,7 @@ fun OrangeClassicBottomBar(
             shape = RectangleShape,
             cornerRadius = 0.dp,
             backdropState = backdropState,
+            tier = OrangeTexturedTier.SOFT,
         )
     } else {
         Modifier.background(colors.cardSurface)
