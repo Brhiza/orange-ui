@@ -1,0 +1,124 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-preference",
+    "version": "0.5.0-alpha02",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha02"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha02"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-preference-0.5.0-alpha02.aar",
+          "url": "orange-preference-0.5.0-alpha02.aar",
+          "size": 37367,
+          "sha512": "260b46122bdfae425eb595704779ddcb17cc88d0bebf2b65b4697a7d55f5736440ea8635886c62598186cb950f8b05bf9df90585d2696f901c3fb64441db0c8a",
+          "sha256": "188480d7b687751eca2fae755b1953f0e1a3bfaba148e32ed39ac30057b71fe1",
+          "sha1": "9dbab6a942e6b55d652871aeb1c67edbacbfe63c",
+          "md5": "0d2fa796e3437c49352f374c10e3334e"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha02"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha02"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-preference-0.5.0-alpha02.aar",
+          "url": "orange-preference-0.5.0-alpha02.aar",
+          "size": 37367,
+          "sha512": "260b46122bdfae425eb595704779ddcb17cc88d0bebf2b65b4697a7d55f5736440ea8635886c62598186cb950f8b05bf9df90585d2696f901c3fb64441db0c8a",
+          "sha256": "188480d7b687751eca2fae755b1953f0e1a3bfaba148e32ed39ac30057b71fe1",
+          "sha1": "9dbab6a942e6b55d652871aeb1c67edbacbfe63c",
+          "md5": "0d2fa796e3437c49352f374c10e3334e"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-preference-0.5.0-alpha02-sources.jar",
+          "url": "orange-preference-0.5.0-alpha02-sources.jar",
+          "size": 3790,
+          "sha512": "264d19ddd68144ff4125082c324d82ce3aaf5e20da7947efa8181ecd5464c94559fbb33c51deec8a3ce7832dac302ec1efb117fbd7e32a930f9e1298ecd8e126",
+          "sha256": "c38a548e67a59dc644012dcf9eb82757923da20c39f62c76a7f300c41bacd6f9",
+          "sha1": "1f5542010ff8b789e8186f75b44c4c56f0291e97",
+          "md5": "362df55fc492d4ddd7dffc77c2d34517"
+        }
+      ]
+    }
+  ]
+}
