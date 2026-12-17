@@ -1,8 +1,8 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,7 +10,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,13 +36,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -55,7 +61,6 @@ import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -114,7 +119,7 @@ fun OrangeBottomSheet(
     val overlayId = remember { Any() }
     val transitionState = remember { MutableTransitionState(false) }
     transitionState.targetState = visible
-    val shouldRender = transitionState.currentState || transitionState.targetState
+    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
 
     val overlayContent: @Composable () -> Unit = {
         val colors = OrangeTheme.colors
@@ -131,7 +136,7 @@ fun OrangeBottomSheet(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismissRequest,
+                            onClick = { if (transitionState.targetState) onDismissRequest() },
                         ),
                 )
             }
@@ -165,12 +170,12 @@ fun OrangeBottomSheet(
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
@@ -196,12 +201,14 @@ private fun OrangeBottomSheetBody(
     val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2TopRoundedCornerShape(OrangeSpacing.SheetTopCornerRadius) }
-    val dragOffsetY = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val latestDismiss by rememberUpdatedState(onDismissRequest)
+    val latestVisible by rememberUpdatedState(visible)
+    val dismissThreshold = with(LocalDensity.current) { 80.dp.toPx() }
     val resolvedMaxWidth = maxWidth ?: if (windowInfo.isLargeScreen) 540.dp else 1000.dp
 
     LaunchedEffect(visible) {
-        if (visible) dragOffsetY.snapTo(0f)
+        if (visible) dragOffsetY = 0f
     }
 
     val surfaceMod = if (useGlass) {
@@ -217,36 +224,35 @@ private fun OrangeBottomSheetBody(
             .background(containerColor ?: colors.sheetSurface)
     }
 
-    val headerDragMod = Modifier.pointerInput(Unit) {
-        detectVerticalDragGestures(
-            onDragEnd = {
-                scope.launch {
-                    if (dragOffsetY.value > 180f) {
-                        haptics.perform(OrangeHapticType.Tick)
-                        onDismissRequest()
-                    } else {
-                        dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring())
+    val dragState = rememberDraggableState { delta ->
+        dragOffsetY = (dragOffsetY + delta).coerceAtLeast(0f)
+    }
+    val headerDragMod = Modifier.draggable(
+        state = dragState,
+        orientation = Orientation.Vertical,
+        enabled = visible,
+        onDragStopped = {
+            if (latestVisible && dragOffsetY > dismissThreshold) {
+                haptics.perform(OrangeHapticType.Tick)
+                latestDismiss()
+                // Give the owner a frame to apply the visibility change.
+                withFrameNanos { }
+            }
+            if (latestVisible) {
+                dragState.drag {
+                    animate(dragOffsetY, 0f, animationSpec = OrangeMotion.defaultSpring()) { value, _ ->
+                        if (latestVisible) dragBy(value.coerceAtLeast(0f) - dragOffsetY)
                     }
                 }
-            },
-            onDragCancel = {
-                scope.launch { dragOffsetY.animateTo(0f, OrangeMotion.defaultSpring()) }
-            },
-            onVerticalDrag = { change, dragAmount ->
-                change.consume()
-                scope.launch {
-                    val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
-                    dragOffsetY.snapTo(next)
-                }
-            },
-        )
-    }
+            }
+        },
+    )
 
     Column(
         modifier = Modifier
             .widthIn(max = resolvedMaxWidth)
             .fillMaxWidth()
-            .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
+            .offset { IntOffset(0, dragOffsetY.roundToInt().coerceAtLeast(0)) }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -294,3 +300,18 @@ private fun OrangeBottomSheetBody(
         Spacer(Modifier.height(12.dp))
     }
 }
+
+/** Retains the original positional call and JVM signature. */
+@Composable
+fun OrangeBottomSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String? = null,
+    legacyContent: @Composable ColumnScope.() -> Unit,
+) = OrangeBottomSheet(
+    visible = visible,
+    onDismissRequest = onDismissRequest,
+    title = title,
+    content = legacyContent,
+    showDragHandle = true,
+)

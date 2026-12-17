@@ -50,6 +50,7 @@ import com.orange.glass.orangeGlass
 /**
  * OriginOS 7 对话框（G2 `30.dp` 圆角、`L4` 液态玻璃质感、折叠屏 `_4_fold` 限宽与间距自适应）。
  * 在 `OrangeScaffold` / `OrangeAdaptiveScaffold` 内自动使用同窗宿主以呈现真实实时 AGSL 折射。
+ * [scrollable] 为静态内容提供内置滚动。传入 LazyColumn 等自带滚动的内容时保持默认值 false。
  */
 @Composable
 fun OrangeDialog(
@@ -109,7 +110,7 @@ fun OrangeDialog(
     val overlayId = remember { Any() }
     val transitionState = remember { MutableTransitionState(false) }
     transitionState.targetState = visible
-    val shouldRender = transitionState.currentState || transitionState.targetState
+    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
 
     val overlayContent: @Composable () -> Unit = {
         val colors = OrangeTheme.colors
@@ -132,7 +133,7 @@ fun OrangeDialog(
                             enabled = dismissOnClickOutside,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismissRequest,
+                            onClick = { if (transitionState.targetState) onDismissRequest() },
                         ),
                 )
             }
@@ -179,12 +180,12 @@ fun OrangeDialog(
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
@@ -244,17 +245,15 @@ private fun OrangeDialogCard(
             Spacer(Modifier.height(12.dp))
         }
 
-        if (scrollable) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-                content = content,
-            )
+        val scrollModifier = if (scrollable) {
+            Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
         } else {
-            content()
+            Modifier
         }
+        Column(
+            modifier = Modifier.weight(1f, fill = false).fillMaxWidth().then(scrollModifier),
+            content = content,
+        )
 
         if (confirmText != null || dismissText != null || neutralText != null) {
             Spacer(Modifier.height(20.dp))
@@ -291,3 +290,28 @@ private fun OrangeDialogCard(
         }
     }
 }
+
+/** Retains the original positional call and JVM signature. */
+@Composable
+fun OrangeDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String? = null,
+    confirmText: String? = null,
+    onConfirm: (() -> Unit)? = null,
+    dismissText: String? = null,
+    onDismiss: (() -> Unit)? = onDismissRequest,
+    destructiveConfirm: Boolean = false,
+    legacyContent: @Composable ColumnScope.() -> Unit,
+) = OrangeDialog(
+    visible = visible,
+    onDismissRequest = onDismissRequest,
+    title = title,
+    confirmText = confirmText,
+    onConfirm = onConfirm,
+    dismissText = dismissText,
+    onDismiss = onDismiss,
+    destructiveConfirm = destructiveConfirm,
+    content = legacyContent,
+    scrollable = false,
+)

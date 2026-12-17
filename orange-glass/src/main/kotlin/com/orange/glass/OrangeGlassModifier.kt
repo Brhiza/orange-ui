@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.LocalOrangeTexturedTier
 import com.orange.core.theme.OrangeTexturedTier
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * 为组件应用 OriginOS 7 液态玻璃材质（基于 `Modifier.Node`，零 `composed` 重组开销）。
@@ -172,7 +172,7 @@ private class OrangeGlassNode(
     private val pointerGlowAnim = Animatable(0f)
     private var captureLayer: GraphicsLayer? = null
     private val effectCache: OrangeGlassEffectCache? =
-        if (Build.VERSION.SDK_INT >= 33) runCatching { OrangeGlassEffectCache() }.getOrNull() else null
+        if (Build.VERSION.SDK_INT >= 33) OrangeGlassEffectCache() else null
 
     private val pointerNode = delegate(
         SuspendingPointerInputModifierNode {
@@ -295,14 +295,8 @@ private class OrangeGlassNode(
             return
         }
 
-        val activeSources = currentValueOf(LocalOrangeActiveSources)
-        val candidateBackdrop = if (useLiveBackdrop) {
+        val activeBackdrop = if (useLiveBackdrop && !currentValueOf(LocalOrangeRecordingSubtree)) {
             backdropState ?: currentValueOf(LocalOrangeGlassBackdrop)
-        } else {
-            null
-        }
-        val activeBackdrop = if (candidateBackdrop != null && candidateBackdrop !in activeSources) {
-            candidateBackdrop
         } else {
             null
         }
@@ -375,6 +369,17 @@ private class OrangeGlassNode(
                     if (effectiveTier == OrangeTexturedTier.SOFT) {
                         drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
                         drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
+                        if (glow > 0.01f) {
+                            drawOutline(
+                                outline = shape.createOutline(size, layoutDirection, this),
+                                brush = Brush.radialGradient(
+                                    listOf(Color.White.copy(alpha = glow * alpha * 0.24f), Color.Transparent),
+                                    center = pointerOffset,
+                                    radius = size.maxDimension * 0.65f,
+                                ),
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
                     }
                     drewLive = true
                 }

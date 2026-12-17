@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,6 +88,7 @@ fun OrangeSplitButton(
     ) {
         Row(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxHeight()
                 .clickable(
                     enabled = active,
@@ -112,6 +114,8 @@ fun OrangeSplitButton(
             }
             OrangeText(
                 text = displayText,
+                modifier = Modifier.weight(1f, fill = false),
+                overflow = TextOverflow.Ellipsis,
                 color = fg,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,

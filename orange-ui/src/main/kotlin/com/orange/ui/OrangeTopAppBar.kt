@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -65,6 +64,9 @@ fun OrangeTopAppBar(
         0f
     }
     val glassProgress = if (glassOnScroll) overlap else 0f
+    val glassTier = OrangeTheme.texturedTier
+    val hasLargeTitle = largeTitle && titleContent == null
+    val inlineAlpha = if (hasLargeTitle) ((f - 0.12f) / 0.26f).coerceIn(0f, 1f) else 1f
     val barHeight = if (compact) OrangeSpacing.ToolbarCompactHeight else OrangeSpacing.ToolbarHeight
     val horizontalPad = if (compact) 10.dp else OrangeSpacing.CardHorizontalMargin
     val bgMod = if (containerColor != Color.Transparent) {
@@ -82,17 +84,23 @@ fun OrangeTopAppBar(
     }
     val statusPadMod = if (applyStatusBarsPadding) Modifier.statusBarsPadding() else Modifier
 
+    val glassMod = if (containerColor.alpha < 1f && glassOnScroll) {
+        Modifier.orangeProgressiveGlass(
+            progress = glassProgress,
+            level = OrangeGlassLevel.L1,
+            shape = RectangleShape,
+            cornerRadius = 0.dp,
+            backdropState = backdropState,
+            tier = if (glassTier == OrangeTexturedTier.OFF) glassTier else OrangeTexturedTier.SOFT,
+        )
+    } else {
+        Modifier
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .orangeProgressiveGlass(
-                progress = glassProgress,
-                level = OrangeGlassLevel.L1,
-                shape = RectangleShape,
-                cornerRadius = 0.dp,
-                backdropState = backdropState,
-                tier = OrangeTexturedTier.SOFT,
-            )
+            .then(glassMod)
             .then(bgMod),
     ) {
         Column(
@@ -120,9 +128,7 @@ fun OrangeTopAppBar(
                     )
                 } else {
                     Column(modifier = Modifier.weight(1f)) {
-                        val showInlineTitle = !largeTitle || f > 0.55f
-                        if (showInlineTitle && title.isNotEmpty()) {
-                            val alpha = if (largeTitle) ((f - 0.55f) / 0.45f).coerceIn(0f, 1f) else 1f
+                        if (inlineAlpha > 0f && title.isNotEmpty()) {
                             val titleStyle = if (compact) {
                                 OrangeTheme.typography.toolbarTitleCompact
                             } else {
@@ -133,7 +139,7 @@ fun OrangeTopAppBar(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = titleStyle.merge(
-                                    TextStyle(color = lerp(Color.Transparent, colors.textToolbar, alpha)),
+                                    TextStyle(color = colors.textToolbar.copy(alpha = colors.textToolbar.alpha * inlineAlpha)),
                                 ),
                             )
                             if (!subtitle.isNullOrEmpty() && !largeTitle) {
@@ -154,11 +160,11 @@ fun OrangeTopAppBar(
                 )
             }
 
-            if (largeTitle && f < 0.999f) {
+            if (hasLargeTitle && f < 1f) {
                 val maxLargeHeight = if (subtitle.isNullOrEmpty()) 52.dp else 68.dp
                 val currentLargeHeight = maxLargeHeight * (1f - f)
                 val fontSize = lerp(28f, 18f, f)
-                val alpha = (1f - f).coerceIn(0f, 1f)
+                val alpha = 1f - inlineAlpha
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -202,3 +208,30 @@ fun OrangeTopAppBar(
 
 private fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction
+
+/** Retains the original positional call and JVM signature. */
+@Composable
+fun OrangeTopAppBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    collapseFraction: Float = 1f,
+    largeTitle: Boolean = false,
+    scrollBehavior: OrangeTopAppBarScrollBehavior? = null,
+    glassOnScroll: Boolean = true,
+    backdropState: OrangeGlassBackdropState? = null,
+    navigationIcon: (@Composable () -> Unit)? = null,
+    legacyActions: @Composable RowScope.() -> Unit = {},
+) = OrangeTopAppBar(
+    title = title,
+    modifier = modifier,
+    subtitle = subtitle,
+    collapseFraction = collapseFraction,
+    largeTitle = largeTitle,
+    scrollBehavior = scrollBehavior,
+    glassOnScroll = glassOnScroll,
+    backdropState = backdropState,
+    navigationIcon = navigationIcon,
+    actions = legacyActions,
+    compact = false,
+)

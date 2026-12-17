@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -194,6 +196,7 @@ fun OrangeIconButton(
     val shape = remember(size) { G2RoundedCornerShape(size / 2f) }
     val bgMod = if (useGlass && containerColor == null) {
         Modifier.orangeGlass(level = OrangeGlassLevel.L1, shape = shape, cornerRadius = size / 2f)
+            .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
     } else {
         val fill = containerColor ?: if (selected) colors.primary.copy(alpha = 0.14f) else colors.buttonGrayFill
         Modifier.background(fill)
@@ -207,6 +210,7 @@ fun OrangeIconButton(
             .clip(shape)
             .then(bgMod)
             .then(borderMod)
+            .semantics { this.selected = selected }
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
             .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = enabled)
             .orangeHoverFocus(

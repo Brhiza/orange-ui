@@ -71,13 +71,14 @@ fun OrangeClassicBottomBar(
     val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
     val itemShape = remember { G2RoundedCornerShape(14.dp) }
 
+    val tier = OrangeTheme.texturedTier
     val surfaceModifier = if (useGlass) {
         Modifier.orangeGlass(
             level = OrangeGlassLevel.L1,
             shape = RectangleShape,
             cornerRadius = 0.dp,
             backdropState = backdropState,
-            tier = OrangeTexturedTier.SOFT,
+            tier = if (tier == OrangeTexturedTier.OFF) tier else OrangeTexturedTier.SOFT,
         )
     } else {
         Modifier.background(colors.cardSurface)

@@ -6,10 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -19,6 +19,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * OriginOS 7 顶栏折叠与内容重叠状态。
@@ -73,12 +77,19 @@ class OrangeTopAppBarState(
 class OrangeTopAppBarScrollBehavior(
     val state: OrangeTopAppBarState,
 ) {
+    private var settleJob: Job? = null
+    private var reachedTop = false
+
     fun reset() {
+        settleJob?.cancel()
+        reachedTop = false
         state.reset()
     }
 
     val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (source == NestedScrollSource.UserInput && available.y != 0f) settleJob?.cancel()
+            if (available.y < 0f) reachedTop = false
             if (available.y >= 0f || state.heightOffsetLimit >= 0f) return Offset.Zero
             val prev = state.heightOffset
             val next = (prev + available.y).coerceIn(state.heightOffsetLimit, 0f)
@@ -91,7 +102,8 @@ class OrangeTopAppBarScrollBehavior(
             available: Offset,
             source: NestedScrollSource,
         ): Offset {
-            if (consumed.y == 0f && available.y > 0f) {
+            if (available.y > 0f && consumed.y >= 0f) {
+                reachedTop = true
                 state.contentOffset = 0f
             } else {
                 state.contentOffset = (state.contentOffset + consumed.y).coerceAtMost(0f)
@@ -105,18 +117,33 @@ class OrangeTopAppBarScrollBehavior(
             return Offset.Zero
         }
 
-        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-            val fraction = state.collapsedFraction
-            if (fraction > 0.01f && fraction < 0.99f) {
-                val target = if (fraction < 0.5f) 0f else state.heightOffsetLimit
-                AnimationState(initialValue = state.heightOffset).animateTo(
-                    targetValue = target,
-                    animationSpec = OrangeMotion.snappySpring(),
-                ) {
-                    state.heightOffset = value
-                }
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = coroutineScope {
+            settleJob?.cancel()
+            if (available.y > 0f && consumed.y >= 0f) {
+                reachedTop = true
+                state.contentOffset = 0f
             }
-            return Velocity.Zero
+            val fraction = state.collapsedFraction
+            if (fraction in 0.01f..0.99f) {
+                val target = if (reachedTop || fraction < 0.5f) 0f else state.heightOffsetLimit
+                val job = launch(start = CoroutineStart.LAZY) {
+                    AnimationState(initialValue = state.heightOffset).animateTo(
+                        targetValue = target,
+                        animationSpec = OrangeMotion.snappySpring(),
+                    ) {
+                        state.heightOffset = value.coerceIn(state.heightOffsetLimit, 0f)
+                    }
+                }
+                settleJob = job
+                try {
+                    job.join()
+                } finally {
+                    if (settleJob === job) settleJob = null
+                }
+            } else {
+                state.heightOffset = if (reachedTop || fraction < 0.5f) 0f else state.heightOffsetLimit
+            }
+            Velocity.Zero
         }
     }
 }

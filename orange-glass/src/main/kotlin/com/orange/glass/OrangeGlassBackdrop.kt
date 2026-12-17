@@ -11,13 +11,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isFinite
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 
 /**
  * 实时液态玻璃背景采样式状态容器。
@@ -29,11 +33,25 @@ class OrangeGlassBackdropState internal constructor(
 ) {
     internal var sourceOffsetInWindow by mutableStateOf(Offset.Zero)
     internal var recordingDepth: Int = 0
-    internal var hasRecorded: Boolean = false
+    internal var hasRecorded by mutableStateOf(false)
+        private set
+    private var recordedBy: Any? = null
+
+    internal fun markRecorded(source: Any) {
+        recordedBy = source
+        hasRecorded = true
+    }
+
+    internal fun clearRecording(source: Any) {
+        if (recordedBy === source) {
+            recordedBy = null
+            hasRecorded = false
+        }
+    }
 }
 
 val LocalOrangeGlassBackdrop = compositionLocalOf<OrangeGlassBackdropState?> { null }
-internal val LocalOrangeActiveSources = compositionLocalOf<Set<OrangeGlassBackdropState>> { emptySet() }
+internal val LocalOrangeRecordingSubtree = compositionLocalOf { false }
 
 @Composable
 fun rememberOrangeGlassBackdrop(): OrangeGlassBackdropState {
@@ -43,8 +61,7 @@ fun rememberOrangeGlassBackdrop(): OrangeGlassBackdropState {
 
 /**
  * 安全的实时液态玻璃背景源容器：
- * 在组合树层级强制屏蔽内部的 [LocalOrangeGlassBackdrop] 并登记活跃源集合，
- * 即使调用方误将同源 [backdropState] 显式传入子树，也从结构上杜绝 RenderThread 递归死循环。
+ * 录制子树内暂停所有实时玻璃采样，避免不同背景源之间形成渲染循环。
  */
 @Composable
 fun OrangeGlassSourceBox(
@@ -53,10 +70,9 @@ fun OrangeGlassSourceBox(
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val activeSources = LocalOrangeActiveSources.current
     CompositionLocalProvider(
         LocalOrangeGlassBackdrop provides null,
-        LocalOrangeActiveSources provides (activeSources + state),
+        LocalOrangeRecordingSubtree provides (enabled || LocalOrangeRecordingSubtree.current),
     ) {
         Box(
             modifier = modifier.orangeGlassSource(state, enabled = enabled),
@@ -71,27 +87,76 @@ fun OrangeGlassSourceBox(
 fun Modifier.orangeGlassSource(
     state: OrangeGlassBackdropState,
     enabled: Boolean = true,
-): Modifier = this
-    .onGloballyPositioned { coords ->
-        val pos = coords.positionInWindow()
-        if (pos.x.isFinite() && pos.y.isFinite()) {
-            state.sourceOffsetInWindow = pos
+): Modifier = this.then(OrangeGlassSourceElement(state, enabled))
+
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+fun Modifier.orangeGlassSource(state: OrangeGlassBackdropState): Modifier =
+    orangeGlassSource(state, enabled = true)
+
+private data class OrangeGlassSourceElement(
+    val state: OrangeGlassBackdropState,
+    val enabled: Boolean,
+) : ModifierNodeElement<OrangeGlassSourceNode>() {
+    override fun create() = OrangeGlassSourceNode(state, enabled)
+
+    override fun update(node: OrangeGlassSourceNode) {
+        node.update(state, enabled)
+    }
+}
+
+private class OrangeGlassSourceNode(
+    private var state: OrangeGlassBackdropState,
+    private var enabled: Boolean,
+) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    private var sourcePosition = Offset.Zero
+
+    fun update(state: OrangeGlassBackdropState, enabled: Boolean) {
+        if (this.state !== state || !enabled) this.state.clearRecording(this)
+        this.state = state
+        this.enabled = enabled
+    }
+
+    override fun onDetach() {
+        state.clearRecording(this)
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        val position = coordinates.positionInWindow()
+        if (position.isFinite) {
+            sourcePosition = position
+            if (enabled) state.sourceOffsetInWindow = position
         }
     }
-    .drawWithContent {
+
+    override fun ContentDrawScope.draw() {
         if (!enabled || size.width < 1f || size.height < 1f || state.graphicsLayer.isReleased) {
-            state.hasRecorded = false
+            state.clearRecording(this@OrangeGlassSourceNode)
             drawContent()
-            return@drawWithContent
+            return
         }
         state.recordingDepth += 1
         try {
             state.graphicsLayer.record {
-                this@drawWithContent.drawContent()
+                this@draw.drawContent()
             }
-            state.hasRecorded = true
+            state.sourceOffsetInWindow = sourcePosition
+            state.markRecorded(this@OrangeGlassSourceNode)
         } finally {
             state.recordingDepth -= 1
         }
         drawLayer(state.graphicsLayer)
     }
+}
+
+/** Retains the original positional call and JVM signature. */
+@Composable
+fun OrangeGlassSourceBox(
+    state: OrangeGlassBackdropState,
+    modifier: Modifier = Modifier,
+    legacyContent: @Composable BoxScope.() -> Unit,
+) = OrangeGlassSourceBox(
+    state = state,
+    modifier = modifier,
+    content = legacyContent,
+    enabled = true,
+)

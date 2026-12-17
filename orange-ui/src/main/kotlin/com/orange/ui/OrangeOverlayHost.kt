@@ -32,8 +32,13 @@ import androidx.compose.ui.window.DialogProperties
 internal class OrangeOverlayEntry(
     val id: Any,
     onDismissRequest: () -> Unit,
+    val transitionState: MutableTransitionState<Boolean>,
     content: @Composable () -> Unit,
 ) {
+    fun requestDismiss() {
+        if (transitionState.targetState) onDismissRequestState()
+    }
+
     var onDismissRequestState: () -> Unit by mutableStateOf(onDismissRequest)
     var contentState: @Composable () -> Unit by mutableStateOf(content)
 }
@@ -52,6 +57,7 @@ class OrangeOverlayHostState {
     internal fun upsert(
         id: Any,
         onDismissRequest: () -> Unit,
+        transitionState: MutableTransitionState<Boolean>,
         content: @Composable () -> Unit,
     ) {
         val existing = entries.firstOrNull { it.id == id }
@@ -59,7 +65,7 @@ class OrangeOverlayHostState {
             existing.onDismissRequestState = onDismissRequest
             existing.contentState = content
         } else {
-            entries.add(OrangeOverlayEntry(id, onDismissRequest, content))
+            entries.add(OrangeOverlayEntry(id, onDismissRequest, transitionState, content))
         }
     }
 
@@ -84,7 +90,7 @@ fun OrangeOverlayHost(
 
     if (active.isNotEmpty()) {
         BackHandler {
-            active.lastOrNull()?.onDismissRequestState?.invoke()
+            active.lastOrNull()?.requestDismiss()
         }
     }
 
@@ -97,15 +103,15 @@ fun OrangeOverlayHost(
     val keyDismissModifier = if (active.isNotEmpty()) {
         Modifier
             .focusRequester(focusRequester)
-            .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
-                    active.lastOrNull()?.onDismissRequestState?.invoke()
+                    active.lastOrNull()?.requestDismiss()
                     true
                 } else {
                     false
                 }
             }
+            .focusable()
     } else {
         Modifier
     }
@@ -139,12 +145,12 @@ fun OrangeOverlayPortal(
     val overlayHost = LocalOrangeOverlayHost.current
     val transitionState = remember { MutableTransitionState(false) }
     transitionState.targetState = visible
-    val shouldRender = transitionState.currentState || transitionState.targetState
+    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
 
     if (overlayHost == null) {
         if (!shouldRender) return
         Dialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = { if (transitionState.targetState) onDismissRequest() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -161,12 +167,12 @@ fun OrangeOverlayPortal(
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, overlayContent)
+            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)

@@ -126,7 +126,8 @@ fun OrangeChip(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier,
+            modifier = Modifier.weight(1f, fill = false)
+                .then(if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier),
             style = OrangeTheme.typography.listSummary.merge(
                 TextStyle(
                     color = if (selected) colors.primary else colors.textPrimary,

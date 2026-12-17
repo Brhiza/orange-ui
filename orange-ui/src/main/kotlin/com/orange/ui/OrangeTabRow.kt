@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -104,6 +106,7 @@ fun OrangeSegmentedTabRow(
     ) {
         val tabWidth = maxWidth / tabs.size
         val tabWidthPx = with(density) { tabWidth.toPx().coerceAtLeast(1f) }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val targetOffsetPx = tabWidthPx * clampedIdx
         var isDragging by remember { mutableStateOf(false) }
         var dragOffsetPx by remember { mutableFloatStateOf(targetOffsetPx) }
@@ -129,14 +132,15 @@ fun OrangeSegmentedTabRow(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(tabs.size, tabWidthPx) {
+                .pointerInput(tabs.size, tabWidthPx, rtl) {
+                    fun logicalX(x: Float) = if (rtl) size.width - x else x
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
                             isDragging = true
                             lastHoveredIdx = latestIdx
                             val maxOffset = (tabs.size - 1) * tabWidthPx
-                            dragOffsetPx = (offset.x - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
-                            val idx = floor(offset.x / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
+                            dragOffsetPx = (logicalX(offset.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
+                            val idx = floor(logicalX(offset.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
                             if (idx != lastHoveredIdx) {
                                 lastHoveredIdx = idx
                                 haptics.perform(OrangeHapticType.SegmentTick)
@@ -147,8 +151,8 @@ fun OrangeSegmentedTabRow(
                         onDragCancel = { isDragging = false },
                         onHorizontalDrag = { change, _ ->
                             val maxOffset = (tabs.size - 1) * tabWidthPx
-                            dragOffsetPx = (change.position.x - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
-                            val hovered = floor(change.position.x / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
+                            dragOffsetPx = (logicalX(change.position.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
+                            val hovered = floor(logicalX(change.position.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
                             if (hovered != lastHoveredIdx) {
                                 lastHoveredIdx = hovered
                                 haptics.perform(OrangeHapticType.SegmentTick)

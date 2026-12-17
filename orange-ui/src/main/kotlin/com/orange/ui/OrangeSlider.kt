@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,6 +65,10 @@ fun OrangeSlider(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnFinished by rememberUpdatedState(onValueChangeFinished)
+    val latestOnReset by rememberUpdatedState(onDoubleTapReset)
+    val hasDoubleTapReset = onDoubleTapReset != null
     var dragging by remember { mutableStateOf(false) }
     var lastHapticStep by remember { mutableIntStateOf(-1) }
     var wasAtBoundary by remember { mutableStateOf(false) }
@@ -112,7 +117,7 @@ fun OrangeSlider(
             wasAtBoundary = atEdge
             wasAtCenter = atCenter
         }
-        onValueChange(mapped)
+        latestOnValueChange(mapped)
     }
 
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
@@ -129,19 +134,19 @@ fun OrangeSlider(
                     steps = steps,
                 )
             }
-            .pointerInput(enabled, valueRange, steps, bipolarCenter, detentFraction) {
+            .pointerInput(enabled, valueRange, steps, bipolarCenter, detentFraction, hasDoubleTapReset) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
                         val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
                         emitAndHaptic(f, fromTap = true)
-                        onValueChangeFinished?.invoke()
+                        latestOnFinished?.invoke()
                     },
-                    onDoubleTap = if (onDoubleTapReset != null) {
+                    onDoubleTap = if (hasDoubleTapReset) {
                         {
                             haptics.perform(OrangeHapticType.Confirm)
-                            onDoubleTapReset()
-                            onValueChangeFinished?.invoke()
+                            latestOnReset?.invoke()
+                            latestOnFinished?.invoke()
                         }
                     } else null,
                 )
@@ -156,11 +161,11 @@ fun OrangeSlider(
                     },
                     onDragEnd = {
                         dragging = false
-                        onValueChangeFinished?.invoke()
+                        latestOnFinished?.invoke()
                     },
                     onDragCancel = {
                         dragging = false
-                        onValueChangeFinished?.invoke()
+                        latestOnFinished?.invoke()
                     },
                     onHorizontalDrag = { change, _ ->
                         change.consume()

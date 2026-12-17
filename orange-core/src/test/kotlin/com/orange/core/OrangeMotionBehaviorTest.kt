@@ -1,10 +1,16 @@
 package com.orange.core
 
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Velocity
 import com.orange.core.motion.OrangeTopAppBarScrollBehavior
 import com.orange.core.motion.OrangeTopAppBarState
 import com.orange.core.motion.calculateOverScrollOffset
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,5 +90,47 @@ class OrangeMotionBehaviorTest {
         behavior.reset()
         assertEquals(0f, state.heightOffset, 1e-4f)
         assertEquals(0f, state.contentOffset, 1e-4f)
+    }
+    @Test
+    fun topAppBarClearsOverlapWhenChildReachesTopDuringSameScroll() {
+        val state = OrangeTopAppBarState(initialHeightOffsetLimit = -100f, initialContentOffset = -150f)
+        val connection = OrangeTopAppBarScrollBehavior(state).nestedScrollConnection
+
+        connection.onPostScroll(Offset(0f, 130f), Offset(0f, 6f), NestedScrollSource.UserInput)
+
+        assertEquals(0f, state.contentOffset, 0f)
+        assertEquals(0f, state.overlappedFraction, 0f)
+    }
+
+    @Test
+    fun resetAndNewScrollCancelThePendingSnap() {
+        val clock = BroadcastFrameClock()
+        runBlocking(clock) {
+            val state = OrangeTopAppBarState(initialHeightOffsetLimit = -100f)
+            val behavior = OrangeTopAppBarScrollBehavior(state)
+            val connection = behavior.nestedScrollConnection
+
+            repeat(2) { attempt ->
+                connection.onPreScroll(Offset(0f, -65f), NestedScrollSource.UserInput)
+                val fling = launch { withTimeout(2_000L) { connection.onPostFling(Velocity.Zero, Velocity.Zero) } }
+                yield()
+                yield()
+                assertTrue(clock.hasAwaiters)
+                clock.sendFrame(1_000_000L)
+                yield()
+                assertTrue(clock.hasAwaiters)
+
+                val expected = if (attempt == 0) {
+                    behavior.reset()
+                    0f
+                } else {
+                    connection.onPreScroll(Offset(0f, -10f), NestedScrollSource.UserInput)
+                    -75f
+                }
+                clock.sendFrame(300_000_000L)
+                fling.join()
+                assertEquals(expected, state.heightOffset, 0f)
+            }
+        }
     }
 }

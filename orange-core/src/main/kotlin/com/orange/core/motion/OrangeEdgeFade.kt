@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -42,31 +43,32 @@ fun Modifier.orangeEdgeFade(
             drawContent()
             val w = size.width
             val h = size.height
-            val startPx = startWidth.toPx().coerceAtMost(w * 0.45f)
-            val endPx = endWidth.toPx().coerceAtMost(w * 0.45f)
-            if (startPx > 1f) {
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            val leftPx = (if (rtl) endWidth else startWidth).toPx().coerceAtMost(w * 0.45f)
+            val rightPx = (if (rtl) startWidth else endWidth).toPx().coerceAtMost(w * 0.45f)
+            if (leftPx > 1f) {
                 drawRect(
                     brush = Brush.horizontalGradient(
                         0f to Color.Transparent,
                         1f to Color.Black,
                         startX = 0f,
-                        endX = startPx,
+                        endX = leftPx,
                     ),
                     topLeft = Offset.Zero,
-                    size = Size(startPx, h),
+                    size = Size(leftPx, h),
                     blendMode = BlendMode.DstIn,
                 )
             }
-            if (endPx > 1f) {
+            if (rightPx > 1f) {
                 drawRect(
                     brush = Brush.horizontalGradient(
                         0f to Color.Black,
                         1f to Color.Transparent,
-                        startX = w - endPx,
+                        startX = w - rightPx,
                         endX = w,
                     ),
-                    topLeft = Offset(w - endPx, 0f),
-                    size = Size(endPx, h),
+                    topLeft = Offset(w - rightPx, 0f),
+                    size = Size(rightPx, h),
                     blendMode = BlendMode.DstIn,
                 )
             }

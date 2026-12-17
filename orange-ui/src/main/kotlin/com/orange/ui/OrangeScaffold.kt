@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -98,10 +97,9 @@ fun OrangeScaffold(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(
-                            bottom = with(density) { bottomBarHeightPx.toDp() } + 16.dp + snackbarDodge,
+                            bottom = contentPadding.calculateBottomPadding() + 16.dp + snackbarDodge,
                             end = 16.dp,
-                        )
-                        .navigationBarsPadding(),
+                        ),
                 ) {
                     floatingActionButton()
                 }
@@ -110,8 +108,7 @@ fun OrangeScaffold(
                     hostState = snackbarHostState,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = with(density) { bottomBarHeightPx.toDp() } + 12.dp)
-                        .navigationBarsPadding(),
+                        .padding(bottom = contentPadding.calculateBottomPadding() + 12.dp),
                 )
 
                 OrangeOverlayHost(state = overlayHostState)

@@ -94,7 +94,7 @@ fun OrangeActionSheet(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismissRequest,
+                            onClick = { if (transitionState.targetState) onDismissRequest() },
                         ),
                 )
             }

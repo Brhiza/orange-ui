@@ -79,7 +79,7 @@ internal object OrangeGlassShader {
 
             // 背景透明像素兜底预合成（防止透明底页在浅色模式下采样成深灰）
             half3 canvasFallback = isDark > 0.5 ? half3(0.0) : half3(0.95);
-            half3 opaqueRgb = mix(canvasFallback, base.rgb, base.a);
+            half3 opaqueRgb = base.rgb + canvasFallback * (1.0 - base.a);
 
             // 2. 饱和度增强与局部可读性防干扰保护
             half3 rgb = adjustSaturation(opaqueRgb, saturation);
@@ -124,7 +124,7 @@ internal object OrangeGlassShader {
  */
 @RequiresApi(33)
 internal class OrangeGlassEffectCache {
-    private val shader = RuntimeShader(OrangeGlassShader.AGSL_SOURCE)
+    private val shader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(OrangeGlassShader.AGSL_SOURCE) }
     private var lastSpec: OrangeGlassSpec? = null
     private var lastWidthPx: Float = -1f
     private var lastHeightPx: Float = -1f
@@ -152,7 +152,7 @@ internal class OrangeGlassEffectCache {
         strokeScale: Float = 1f,
     ): ComposeRenderEffect {
         val alpha = intensity.coerceIn(0f, 1f)
-        val glow = pointerGlow.coerceIn(0f, 1f)
+        val glow = if (spec.tier == OrangeTexturedTier.SOFT) 0f else pointerGlow.coerceIn(0f, 1f)
         val existing = cachedEffect
         val pointerMatches = glow <= 0.01f ||
             (abs(lastPointerX - pointerX) < 2f && abs(lastPointerY - pointerY) < 2f)
@@ -177,7 +177,7 @@ internal class OrangeGlassEffectCache {
         val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
 
         val rawEffect = if (
-            (spec.tier == OrangeTexturedTier.SOFT && glow <= 0.01f) ||
+            spec.tier == OrangeTexturedTier.SOFT ||
             (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f)
         ) {
             blurEffect

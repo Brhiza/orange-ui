@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +80,8 @@ fun OrangeHudPill(
         leadingContent?.invoke()
         OrangeText(
             text = text,
+            modifier = Modifier.weight(1f, fill = false),
+            overflow = TextOverflow.Ellipsis,
             color = fgColor,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
@@ -133,8 +136,11 @@ fun OrangeLoadingPill(
         )
         OrangeText(
             text = text,
+            modifier = Modifier.weight(1f, fill = false),
+            overflow = TextOverflow.Ellipsis,
             color = fgColor,
             fontSize = 12.sp,
+            maxLines = 1,
             fontWeight = FontWeight.Medium,
         )
         if (onCancel != null) {

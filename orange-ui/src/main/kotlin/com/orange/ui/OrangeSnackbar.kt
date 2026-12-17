@@ -231,12 +231,13 @@ fun OrangeToast(
     }
 
     AnimatedVisibility(
+        modifier = modifier,
         visible = visible,
         enter = fadeIn() + scaleIn(initialScale = 0.94f, animationSpec = OrangeMotion.snappySpring()),
         exit = fadeOut(),
     ) {
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .orangeGlass(
                     level = OrangeGlassLevel.L4,
                     shape = shape,

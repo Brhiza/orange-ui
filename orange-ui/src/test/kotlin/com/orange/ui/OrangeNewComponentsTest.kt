@@ -1,7 +1,10 @@
 package com.orange.ui
 
+import androidx.compose.animation.core.MutableTransitionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrangeNewComponentsTest {
@@ -49,5 +52,48 @@ class OrangeNewComponentsTest {
         assertEquals(0f, norm[0], 0.001f)
         assertEquals(0.5f, norm[1], 0.001f)
         assertEquals(1f, norm[2], 0.001f)
+    }
+    @Test
+    fun anchoredMenuFlipsWithinVerticalInsets() {
+        val placement = calculateAnchoredMenuPlacement(
+            anchorLeft = 30, anchorTop = 180, anchorRight = 60, anchorBottom = 200,
+            menuWidth = 100, menuHeight = 140, windowWidth = 320, windowHeight = 300,
+            marginPx = 12, gapPx = 6, topInsetPx = 32, bottomInsetPx = 80,
+        )
+
+        assertTrue(placement.flippedAbove)
+        assertEquals(44, placement.offset.y)
+    }
+
+    @Test
+    fun overlayConsumesDismissOnlyWhileItIsVisibleOrEntering() {
+        val host = OrangeOverlayHostState()
+        val transition = MutableTransitionState(true)
+        val id = Any()
+        var dismissals = 0
+        host.upsert(id, { dismissals++ }, transition) {}
+        val entry = host.entries.single()
+
+        entry.requestDismiss()
+        transition.targetState = false
+        entry.requestDismiss()
+        assertEquals(1, dismissals)
+        assertTrue(host.hasActiveOverlays)
+
+        transition.targetState = true
+        host.upsert(id, { dismissals += 10 }, transition) {}
+        entry.requestDismiss()
+        assertEquals(11, dismissals)
+    }
+
+    @Test
+    fun menuItemRetainsLegacyPositionalConstructionAndDestructuring() {
+        val onClick: () -> Unit = {}
+        val item = OrangeMenuItem("剪切", null, true, null, onClick)
+        val (_, _, _, _, action) = item
+
+        assertSame(onClick, action)
+        assertTrue(item.enabled)
+        assertTrue(item.copy(selected = true).copy(title = "复制").selected)
     }
 }
