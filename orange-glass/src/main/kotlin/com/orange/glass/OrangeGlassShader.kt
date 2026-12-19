@@ -46,13 +46,13 @@ internal object OrangeGlassShader {
 
         half4 main(float2 fragCoord) {
             float2 halfSize = max(resolution * 0.5, float2(1.0));
-            float clampedR = min(cornerRadius, min(halfSize.x, halfSize.y));
+            float clampedR = min(max(cornerRadius, 0.0), min(halfSize.x, halfSize.y));
             float2 p = fragCoord - halfSize;
 
             float d = sdRoundBox(p, halfSize, clampedR);
             float distInside = -d;
 
-            // 1. 边缘光学折射（仅在真实/自然档启用，靠近边缘区域按平滑梯度弯折采样坐标）
+            // 1. 边缘光学折射（仅在梯度有效时弯折采样坐标，避免小型组件中心 normalize(0) 产生 NaN/45° 伪影）
             float2 sampleCoord = fragCoord;
             float dispersion = 0.0;
             if (refractionRange > 0.5 && refractionIntensity > 0.5 && distInside > 0.0 && distInside < refractionRange) {
@@ -61,11 +61,15 @@ internal object OrangeGlassShader {
                            sdRoundBox(p - float2(eps, 0.0), halfSize, clampedR);
                 float gy = sdRoundBox(p + float2(0.0, eps), halfSize, clampedR) -
                            sdRoundBox(p - float2(0.0, eps), halfSize, clampedR);
-                float2 normal = normalize(float2(gx, gy) + float2(1e-4));
-                float t = 1.0 - clamp(distInside / refractionRange, 0.0, 1.0);
-                float bend = (t * t) * (refractionIntensity * 0.16);
-                sampleCoord = fragCoord - normal * bend;
-                dispersion = t * (refractionIntensity * 0.008);
+                float2 grad = float2(gx, gy);
+                float gradLen = length(grad);
+                if (gradLen > 1e-4) {
+                    float2 normal = grad / gradLen;
+                    float t = 1.0 - clamp(distInside / refractionRange, 0.0, 1.0);
+                    float bend = (t * t) * (refractionIntensity * 0.16);
+                    sampleCoord = fragCoord - normal * bend;
+                    dispersion = t * (refractionIntensity * 0.008);
+                }
             }
 
             float2 minUv = float2(0.5);
@@ -81,13 +85,15 @@ internal object OrangeGlassShader {
             half3 canvasFallback = isDark > 0.5 ? half3(0.0) : half3(0.95);
             half3 opaqueRgb = base.rgb + canvasFallback * (1.0 - base.a);
 
-            // 2. 饱和度增强与局部可读性防干扰保护
+            // 2. 饱和度增强与连续过渡可读性防干扰保护（避免分段突变产生硬边轮廓）
             half3 rgb = adjustSaturation(opaqueRgb, saturation);
             half luma = dot(rgb, half3(0.2126, 0.7152, 0.0722));
-            if (isDark < 0.5 && luma < half(0.32)) {
-                rgb = mix(rgb, half3(0.95), half(0.18));
-            } else if (isDark > 0.5 && luma > half(0.68)) {
-                rgb = mix(rgb, half3(0.12), half(0.22));
+            if (isDark < 0.5) {
+                half darkLift = (half(1.0) - smoothstep(half(0.10), half(0.45), luma)) * half(0.24);
+                rgb = mix(rgb, half3(0.96), darkLift);
+            } else {
+                half brightTame = smoothstep(half(0.55), half(0.88), luma) * half(0.24);
+                rgb = mix(rgb, half3(0.10), brightTame);
             }
 
             // 3. 三层透彩 Mask 融合
@@ -132,11 +138,17 @@ internal class OrangeGlassEffectCache {
     private var lastBlurPx: Float = -1f
     private var lastRefractionRangePx: Float = -1f
     private var lastIntensity: Float = -1f
+    private var lastRefractionScale: Float = -1f
     private var lastPointerX: Float = -1f
     private var lastPointerY: Float = -1f
     private var lastPointerGlow: Float = -1f
     private var lastStrokeScale: Float = -1f
     private var cachedEffect: ComposeRenderEffect? = null
+
+    fun clear() {
+        cachedEffect = null
+        lastSpec = null
+    }
 
     fun getOrCreate(
         spec: OrangeGlassSpec,
@@ -150,10 +162,16 @@ internal class OrangeGlassEffectCache {
         pointerY: Float = 0f,
         pointerGlow: Float = 0f,
         strokeScale: Float = 1f,
+        refractionScale: Float = 1f,
     ): ComposeRenderEffect {
         val alpha = intensity.coerceIn(0f, 1f)
         val glow = if (spec.tier == OrangeTexturedTier.SOFT) 0f else pointerGlow.coerceIn(0f, 1f)
         val existing = cachedEffect
+        val glowMatches = if (glow == 0f || glow == 1f) {
+            lastPointerGlow == glow
+        } else {
+            abs(lastPointerGlow - glow) < 0.02f
+        }
         val pointerMatches = glow <= 0.01f ||
             (abs(lastPointerX - pointerX) < 2f && abs(lastPointerY - pointerY) < 2f)
         if (existing != null &&
@@ -164,7 +182,8 @@ internal class OrangeGlassEffectCache {
             abs(lastBlurPx - blurPx) < 0.25f &&
             abs(lastRefractionRangePx - refractionRangePx) < 0.25f &&
             abs(lastIntensity - alpha) < 0.01f &&
-            abs(lastPointerGlow - glow) < 0.02f &&
+            abs(lastRefractionScale - refractionScale) < 0.01f &&
+            glowMatches &&
             abs(lastStrokeScale - strokeScale) < 0.01f &&
             pointerMatches
         ) {
@@ -172,7 +191,7 @@ internal class OrangeGlassEffectCache {
         }
 
         val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
-        val effectiveRefraction = spec.refractionIntensity * alpha
+        val effectiveRefraction = spec.refractionIntensity * alpha * refractionScale.coerceAtLeast(0.1f)
         val effectiveLight = spec.innerLightIntensity * alpha
         val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
 
@@ -183,7 +202,7 @@ internal class OrangeGlassEffectCache {
             blurEffect
         } else {
             shader.setFloatUniform("resolution", widthPx, heightPx)
-            shader.setFloatUniform("cornerRadius", cornerRadiusPx)
+            shader.setFloatUniform("cornerRadius", cornerRadiusPx.coerceAtLeast(0f))
             shader.setFloatUniform("refractionRange", refractionRangePx)
             shader.setFloatUniform("refractionIntensity", effectiveRefraction)
             shader.setFloatUniform(
@@ -225,6 +244,7 @@ internal class OrangeGlassEffectCache {
         lastBlurPx = blurPx
         lastRefractionRangePx = refractionRangePx
         lastIntensity = alpha
+        lastRefractionScale = refractionScale
         lastPointerX = pointerX
         lastPointerY = pointerY
         lastPointerGlow = glow

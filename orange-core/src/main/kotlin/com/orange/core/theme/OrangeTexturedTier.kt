@@ -18,6 +18,7 @@ enum class OrangeTexturedTier(val settingValue: Int, val displayName: String) {
 
     companion object {
         fun fromSettingValue(value: Int): OrangeTexturedTier = when (value) {
+            -1 -> OFF
             0 -> REAL
             1 -> NATURAL
             2 -> SOFT

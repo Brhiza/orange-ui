@@ -1,6 +1,7 @@
 package com.orange.core
 
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
@@ -132,5 +133,22 @@ class OrangeMotionBehaviorTest {
                 assertEquals(expected, state.heightOffset, 0f)
             }
         }
+    }
+
+    @Test
+    fun topAppBarStateSaverRoundTripsOffsets() {
+        val original = OrangeTopAppBarState(
+            initialHeightOffsetLimit = -120f,
+            initialHeightOffset = -60f,
+            initialContentOffset = -200f,
+        )
+        @Suppress("UNCHECKED_CAST")
+        val saver = OrangeTopAppBarState.Saver as androidx.compose.runtime.saveable.Saver<OrangeTopAppBarState, Any>
+        val saved = with(saver) { SaverScope { true }.save(original) }!!
+        val restored = saver.restore(saved)!!
+        assertEquals(-120f, restored.heightOffsetLimit, 1e-4f)
+        assertEquals(-60f, restored.heightOffset, 1e-4f)
+        assertEquals(-200f, restored.contentOffset, 1e-4f)
+        assertEquals(0.5f, restored.collapsedFraction, 1e-4f)
     }
 }

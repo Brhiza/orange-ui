@@ -3,7 +3,9 @@ package com.orange.core.motion
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -18,11 +20,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+
+/** 当前作用域内的可折叠顶栏状态，供子层 `orangeOverScroll` / `OrangePullToRefreshBox` 协作优先展开顶栏。 */
+val LocalOrangeTopAppBarState = compositionLocalOf<OrangeTopAppBarState?> { null }
 
 /**
  * OriginOS 7 顶栏折叠与内容重叠状态。
@@ -124,8 +130,8 @@ class OrangeTopAppBarScrollBehavior(
                 state.contentOffset = 0f
             }
             val fraction = state.collapsedFraction
-            if (fraction in 0.01f..0.99f) {
-                val target = if (reachedTop || fraction < 0.5f) 0f else state.heightOffsetLimit
+            val target = if (reachedTop || fraction < 0.5f) 0f else state.heightOffsetLimit
+            if (abs(target - state.heightOffset) > 0.5f) {
                 val job = launch(start = CoroutineStart.LAZY) {
                     AnimationState(initialValue = state.heightOffset).animateTo(
                         targetValue = target,
@@ -141,7 +147,7 @@ class OrangeTopAppBarScrollBehavior(
                     if (settleJob === job) settleJob = null
                 }
             } else {
-                state.heightOffset = if (reachedTop || fraction < 0.5f) 0f else state.heightOffsetLimit
+                state.heightOffset = target
             }
             Velocity.Zero
         }
@@ -158,8 +164,15 @@ fun rememberOrangeTopAppBarScrollBehavior(
     } else {
         -with(LocalDensity.current) { collapseDistance.toPx().coerceAtLeast(1f) }
     }
-    val state = rememberSaveable(limitPx, saver = OrangeTopAppBarState.Saver) {
+    val state = rememberSaveable(saver = OrangeTopAppBarState.Saver) {
         OrangeTopAppBarState(initialHeightOffsetLimit = limitPx)
+    }
+    SideEffect {
+        val safeLimit = limitPx.coerceAtMost(0f)
+        if (state.heightOffsetLimit != safeLimit) {
+            state.heightOffsetLimit = safeLimit
+        }
+        state.heightOffset = state.heightOffset.coerceIn(safeLimit, 0f)
     }
     return remember(state) { OrangeTopAppBarScrollBehavior(state) }
 }

@@ -1,5 +1,7 @@
 package com.orange.glass
 
+import android.graphics.RenderEffect as AndroidRenderEffect
+import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -7,10 +9,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,6 +44,7 @@ import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.LocalOrangeTexturedTier
 import com.orange.core.theme.OrangeTexturedTier
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -60,22 +65,26 @@ fun Modifier.orangeGlass(
     intensity: Float = 1f,
     quality: OrangeGlassQuality? = null,
     interactiveSpecular: Boolean = false,
-): Modifier = this
-    .clip(shape)
-    .then(
-        OrangeGlassElement(
-            level = level,
-            shape = shape,
-            cornerRadius = cornerRadius,
-            backdropState = backdropState,
-            tier = tier,
-            enabled = enabled,
-            useLiveBackdrop = useLiveBackdrop,
-            intensity = intensity,
-            quality = quality,
-            interactiveSpecular = interactiveSpecular,
-        ),
-    )
+): Modifier = if (!enabled) {
+    this
+} else {
+    this
+        .clip(shape)
+        .then(
+            OrangeGlassElement(
+                level = level,
+                shape = shape,
+                cornerRadius = cornerRadius,
+                backdropState = backdropState,
+                tier = tier,
+                enabled = true,
+                useLiveBackdrop = useLiveBackdrop,
+                intensity = intensity,
+                quality = quality,
+                interactiveSpecular = interactiveSpecular,
+            ),
+        )
+}
 
 /**
  * 随滚动进度 [progress]（`0f..1f`）渐显的液态玻璃材质，适用于顶栏等滚动吸顶容器。
@@ -167,9 +176,10 @@ private class OrangeGlassNode(
     PointerInputModifierNode,
     DrawModifierNode {
 
-    private var widgetOffsetInWindow: Offset = Offset.Zero
+    private var widgetOffsetInWindow: Offset = Offset.Unspecified
     private var pointerOffset: Offset = Offset.Zero
     private val pointerGlowAnim = Animatable(0f)
+    private var glowJob: Job? = null
     private var captureLayer: GraphicsLayer? = null
     private val effectCache: OrangeGlassEffectCache? =
         if (Build.VERSION.SDK_INT >= 33) OrangeGlassEffectCache() else null
@@ -181,7 +191,8 @@ private class OrangeGlassNode(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!enabled || !interactiveSpecular) continue
                     pointerOffset = down.position
-                    coroutineScope.launch {
+                    glowJob?.cancel()
+                    glowJob = coroutineScope.launch {
                         pointerGlowAnim.animateTo(
                             targetValue = 1f,
                             animationSpec = spring(dampingRatio = 0.85f, stiffness = 900f),
@@ -195,7 +206,8 @@ private class OrangeGlassNode(
                             invalidateDraw()
                         }
                     } while (event.changes.any { it.pressed })
-                    coroutineScope.launch {
+                    glowJob?.cancel()
+                    glowJob = coroutineScope.launch {
                         pointerGlowAnim.animateTo(
                             targetValue = 0f,
                             animationSpec = spring(dampingRatio = 0.9f, stiffness = 360f),
@@ -213,6 +225,9 @@ private class OrangeGlassNode(
     }
 
     override fun onDetach() {
+        glowJob?.cancel()
+        glowJob = null
+        effectCache?.clear()
         captureLayer?.let { layer ->
             requireGraphicsContext().releaseGraphicsLayer(layer)
         }
@@ -231,8 +246,9 @@ private class OrangeGlassNode(
 
     override fun onCancelPointerInput() {
         pointerNode.onCancelPointerInput()
+        glowJob?.cancel()
         if (isAttached && pointerGlowAnim.value > 0f) {
-            coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
+            glowJob = coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
         }
     }
 
@@ -277,8 +293,12 @@ private class OrangeGlassNode(
         this.quality = quality
         this.interactiveSpecular = interactiveSpecular
         if (changed) {
-            if ((!enabled || !interactiveSpecular) && isAttached) {
-                coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
+            if (!enabled || !interactiveSpecular) {
+                pointerNode.resetPointerInputHandler()
+                glowJob?.cancel()
+                if (isAttached && pointerGlowAnim.value > 0f) {
+                    glowJob = coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
+                }
             }
             invalidateDraw()
         }
@@ -313,11 +333,13 @@ private class OrangeGlassNode(
         val glow = if (interactiveSpecular) pointerGlowAnim.value else 0f
 
         var drewLive = false
-        if (Build.VERSION.SDK_INT >= 33 &&
-            effectCache != null &&
+        val hasValidOffsets = widgetOffsetInWindow.isSpecified &&
+            activeBackdrop != null &&
+            activeBackdrop.sourceOffsetInWindow.isSpecified
+        if (Build.VERSION.SDK_INT >= 31 &&
+            hasValidOffsets &&
             layer != null &&
             !layer.isReleased &&
-            activeBackdrop != null &&
             activeBackdrop.hasRecorded &&
             !activeBackdrop.graphicsLayer.isReleased &&
             activeBackdrop.recordingDepth == 0 &&
@@ -336,22 +358,36 @@ private class OrangeGlassNode(
                 val blurPx = (spec.blurRadiusDp.dp.toPx() * captureScale).coerceAtLeast(1f)
                 val rangePx = spec.refractionRangeDp.dp.toPx() * captureScale
                 val radiusPx = cornerRadius.toPx() * captureScale
-                val targetEffect = runCatching {
-                    effectCache.getOrCreate(
-                        spec = spec,
-                        widthPx = scaledW.toFloat(),
-                        heightPx = scaledH.toFloat(),
-                        cornerRadiusPx = radiusPx,
-                        blurPx = blurPx,
-                        refractionRangePx = rangePx,
-                        intensity = alpha,
-                        pointerX = pointerOffset.x * renderScaleX,
-                        pointerY = pointerOffset.y * renderScaleY,
-                        pointerGlow = glow,
-                        strokeScale = captureScale,
-                    )
-                }.getOrNull()
+                val refractionScale = (density / 3f).coerceIn(0.5f, 1.5f) * captureScale
+                val targetEffect = if (Build.VERSION.SDK_INT >= 33 && effectCache != null) {
+                    runCatching {
+                        effectCache.getOrCreate(
+                            spec = spec,
+                            widthPx = scaledW.toFloat(),
+                            heightPx = scaledH.toFloat(),
+                            cornerRadiusPx = radiusPx,
+                            blurPx = blurPx,
+                            refractionRangePx = rangePx,
+                            intensity = alpha,
+                            pointerX = pointerOffset.x * renderScaleX,
+                            pointerY = pointerOffset.y * renderScaleY,
+                            pointerGlow = glow,
+                            strokeScale = captureScale,
+                            refractionScale = refractionScale,
+                        )
+                    }.getOrNull()
+                } else {
+                    runCatching {
+                        val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
+                        AndroidRenderEffect.createBlurEffect(
+                            effectiveBlur,
+                            effectiveBlur,
+                            Shader.TileMode.CLAMP,
+                        ).asComposeRenderEffect()
+                    }.getOrNull()
+                }
                 if (targetEffect != null) {
+                    val useShaderAlpha = Build.VERSION.SDK_INT >= 33 && effectiveTier != OrangeTexturedTier.SOFT
                     layer.record(size = IntSize(scaledW, scaledH)) {
                         scale(scaleX = renderScaleX, scaleY = renderScaleY, pivot = Offset.Zero) {
                             translate(-dx, -dy) {
@@ -362,16 +398,27 @@ private class OrangeGlassNode(
                     if (layer.renderEffect !== targetEffect) {
                         layer.renderEffect = targetEffect
                     }
-                    layer.alpha = alpha
+                    // Shader 内部已将 mask/glow 乘以 alpha，仅非 Shader 路径在 layer 上应用透明度避免 alpha² 衰减
+                    layer.alpha = if (useShaderAlpha) 1f else alpha
                     scale(scaleX = 1f / renderScaleX, scaleY = 1f / renderScaleY, pivot = Offset.Zero) {
                         drawLayer(layer)
                     }
-                    if (effectiveTier == OrangeTexturedTier.SOFT) {
+                    if (effectiveTier == OrangeTexturedTier.SOFT || Build.VERSION.SDK_INT < 33) {
                         drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
                         drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        val strokeAlpha = (spec.innerLightIntensity * (if (isDark) 0.55f else 0.72f) * alpha)
+                            .coerceIn(0f, 0.55f)
+                        if (strokeAlpha > 0.01f) {
+                            drawOutline(
+                                outline = outline,
+                                color = Color.White.copy(alpha = strokeAlpha),
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
                         if (glow > 0.01f) {
                             drawOutline(
-                                outline = shape.createOutline(size, layoutDirection, this),
+                                outline = outline,
                                 brush = Brush.radialGradient(
                                     listOf(Color.White.copy(alpha = glow * alpha * 0.24f), Color.Transparent),
                                     center = pointerOffset,
@@ -380,6 +427,15 @@ private class OrangeGlassNode(
                                 style = Stroke(width = 1.dp.toPx()),
                             )
                         }
+                    } else if (!(shape == RectangleShape && cornerRadius <= 0.dp)) {
+                        // 为圆角悬浮玻璃补极细轮廓描边，防止浅底 (#F2F2F5) 下胶囊与圆形按钮融底
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        val contourColor = if (isDark) Color(0x22FFFFFF) else Color(0x18000000)
+                        drawOutline(
+                            outline = outline,
+                            color = contourColor.copy(alpha = contourColor.alpha * alpha),
+                            style = Stroke(width = 0.75.dp.toPx()),
+                        )
                     }
                     drewLive = true
                 }
@@ -387,14 +443,24 @@ private class OrangeGlassNode(
         }
         if (!drewLive) {
             val isFlatBar = shape == RectangleShape && cornerRadius <= 0.dp
-            if (isFlatBar) {
-                val baseSurface = if (isDark) Color(0xEB0A0A0C) else Color(0xECF2F2F5)
-                drawRect(baseSurface.copy(alpha = baseSurface.alpha * alpha))
+            val specFallbackAlpha = if (effectiveTier == OrangeTexturedTier.OFF) {
+                spec.mask1.opacity
             } else {
-                val baseSurface = if (isDark) Color(0xD92C2C2E) else Color(0xD9F7F7FA)
-                drawRect(baseSurface.copy(alpha = baseSurface.alpha * alpha))
+                spec.mask1.opacity.coerceIn(0.76f, 0.92f)
+            }
+            val fallbackBase = if (effectiveTier == OrangeTexturedTier.OFF) {
+                spec.mask1.color
+            } else if (isDark) {
+                Color(0xFF222226)
+            } else {
+                Color(0xFFF6F6F9)
+            }
+            if (isFlatBar) {
+                drawRect(fallbackBase.copy(alpha = specFallbackAlpha.coerceAtLeast(0.86f) * alpha))
+            } else {
+                drawRect(fallbackBase.copy(alpha = specFallbackAlpha * alpha))
                 val outline = shape.createOutline(size, layoutDirection, this)
-                val sheenAlpha = (if (isDark) 0.16f else 0.42f) * alpha
+                val sheenAlpha = (if (isDark) 0.14f else 0.36f) * alpha
                 drawOutline(
                     outline = outline,
                     brush = Brush.verticalGradient(
@@ -404,7 +470,7 @@ private class OrangeGlassNode(
                         ),
                     ),
                 )
-                val borderColor = if (isDark) Color(0x26FFFFFF) else Color(0x14000000)
+                val borderColor = if (isDark) Color(0x28FFFFFF) else Color(0x16000000)
                 drawOutline(
                     outline = outline,
                     color = borderColor.copy(alpha = borderColor.alpha * alpha),

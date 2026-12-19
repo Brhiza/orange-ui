@@ -21,6 +21,7 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -112,6 +113,7 @@ private class OrangeLiquidPressNode(
 ) : DelegatingNode(), PointerInputModifierNode, LayoutModifierNode {
 
     private val scaleAnim = Animatable(1f)
+    private var animJob: Job? = null
 
     private val pointerNode = delegate(
         SuspendingPointerInputModifierNode {
@@ -122,14 +124,16 @@ private class OrangeLiquidPressNode(
                         waitForUpOrCancellation()
                         continue
                     }
-                    coroutineScope.launch {
+                    animJob?.cancel()
+                    animJob = coroutineScope.launch {
                         scaleAnim.animateTo(
                             targetValue = spec.pressedScale,
                             animationSpec = spring(dampingRatio = 0.88f, stiffness = spec.pressStiffness),
                         )
                     }
                     waitForUpOrCancellation()
-                    coroutineScope.launch {
+                    animJob?.cancel()
+                    animJob = coroutineScope.launch {
                         scaleAnim.animateTo(
                             targetValue = 1f,
                             animationSpec = spring(
@@ -149,10 +153,16 @@ private class OrangeLiquidPressNode(
         spec = newSpec
         if (!newEnabled && enabledChanged) {
             pointerNode.resetPointerInputHandler()
+            animJob?.cancel()
             if (isAttached) {
-                coroutineScope.launch { scaleAnim.snapTo(1f) }
+                animJob = coroutineScope.launch { scaleAnim.snapTo(1f) }
             }
         }
+    }
+
+    override fun onDetach() {
+        animJob?.cancel()
+        animJob = null
     }
 
     override fun onPointerEvent(
@@ -165,6 +175,18 @@ private class OrangeLiquidPressNode(
 
     override fun onCancelPointerInput() {
         pointerNode.onCancelPointerInput()
+        animJob?.cancel()
+        if (isAttached && scaleAnim.value != 1f) {
+            animJob = coroutineScope.launch {
+                scaleAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = spec.releaseDampingRatio,
+                        stiffness = spec.releaseStiffness,
+                    ),
+                )
+            }
+        }
     }
 
     override fun MeasureScope.measure(

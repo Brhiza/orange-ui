@@ -6,6 +6,15 @@ import androidx.compose.ui.unit.dp
  * OriginOS 7（Fold6 `rom17_0` / `_4_fold`）间距、圆角与控件高度唯一真值表。
  */
 object OrangeSpacing {
+    // 通用间距与无障碍最小触控热区
+    val MinTouchTarget = 48.dp
+    val SpaceXs = 4.dp
+    val SpaceSm = 8.dp
+    val SpaceMd = 12.dp
+    val SpaceLg = 16.dp
+    val SpaceXl = 24.dp
+    val Space2Xl = 32.dp
+
     // 分组卡片与列表
     val CardCornerRadius = 12.dp
     val CardHorizontalMargin = 14.dp

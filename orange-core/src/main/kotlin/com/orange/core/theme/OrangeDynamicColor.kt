@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -67,6 +69,7 @@ fun orangeColorSchemeFromSeed(
         switchTrackOn = primary.copy(alpha = if (darkTheme) 0.30f else 0.20f),
         switchRingOn = primary,
         sliderActive = primary,
+        focusRing = primary,
     )
 }
 
@@ -89,7 +92,7 @@ fun dynamicOrangeColorScheme(
             Color(context.getColor(resId))
         }.getOrDefault(fallbackSeed)
     } else {
-        return if (darkTheme) darkOrangeColorScheme() else lightOrangeColorScheme()
+        fallbackSeed
     }
     return orangeColorSchemeFromSeed(
         seedColor = resolvedSeed,
@@ -159,6 +162,11 @@ private fun hslToColor(hue: Float, saturation: Float, lightness: Float): Color {
 }
 
 private fun accessibleOnColor(background: Color): Color {
-    val luminance = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
-    return if (luminance > 0.58f) Color(0xFF0A0A0A) else Color.White
+    val srgb = background.convert(ColorSpaces.Srgb)
+    val bgLum = srgb.luminance().coerceIn(0f, 1f)
+    val whiteContrast = 1.05f / (bgLum + 0.05f)
+    val darkColor = Color(0xFF0A0A0A)
+    val darkLum = darkColor.luminance()
+    val darkContrast = (bgLum + 0.05f) / (darkLum + 0.05f)
+    return if (darkContrast > whiteContrast) darkColor else Color.White
 }

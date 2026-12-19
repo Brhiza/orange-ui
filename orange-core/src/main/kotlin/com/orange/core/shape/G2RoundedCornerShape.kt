@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -27,7 +28,8 @@ internal data class G2CornerMetrics(
     val smoothRadius: Float,
     val rectLineShort: Float,
     val rectLineLong: Float,
-    val controlX: Float,
+    val tangentDx: Float,
+    val tangentDy: Float,
     val controlY: Float,
 )
 
@@ -36,7 +38,7 @@ private val SIN_25 = sin(Math.toRadians(25.0)).toFloat()
 
 /**
  * 计算 OriginOS 7 G2 连续曲率平滑圆角的几何控制参数。
- * 规则：25° 切入三阶贝塞尔 + 40° 中心圆弧。
+ * 规则：25° 切入三阶贝塞尔（控制点严格沿圆弧端点切线方向）+ 40° 中心圆弧，消除接缝折返尖点。
  */
 internal fun computeG2CornerMetrics(
     width: Float,
@@ -45,16 +47,18 @@ internal fun computeG2CornerMetrics(
 ): G2CornerMetrics {
     val minSide = min(width, height)
     if (radius <= 0f || minSide <= 0f) {
-        return G2CornerMetrics(G2CornerMode.NORMAL_ROUND_RECT, 0f, 0f, 0f, 0f, 0f, 0f)
+        return G2CornerMetrics(G2CornerMode.NORMAL_ROUND_RECT, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
     }
     if (radius * 2.2f > minSide) {
         val clamped = min(radius, minSide / 2f)
-        return G2CornerMetrics(G2CornerMode.NORMAL_ROUND_RECT, clamped, clamped, 0f, 0f, 0f, 0f)
+        return G2CornerMetrics(G2CornerMode.NORMAL_ROUND_RECT, clamped, clamped, 0f, 0f, 0f, 0f, 0f)
     }
     val isStandard = minSide > radius * 2.6f
     val smoothRadius = radius * (if (isStandard) 1.3f else 1.1f)
-    val controlX = radius * (if (isStandard) -0.013f else -0.008f)
-    val controlY = radius * (if (isStandard) 0.61f else 0.40f)
+    val tangentLen = radius * (if (isStandard) 0.22f else 0.14f)
+    val controlY = radius * (if (isStandard) 0.42f else 0.26f)
+    val tangentDx = tangentLen * SIN_25
+    val tangentDy = tangentLen * COS_25
     val rectLineShort = radius - radius * COS_25
     val rectLineLong = radius - radius * SIN_25
     return G2CornerMetrics(
@@ -63,9 +67,26 @@ internal fun computeG2CornerMetrics(
         smoothRadius = smoothRadius,
         rectLineShort = rectLineShort,
         rectLineLong = rectLineLong,
-        controlX = controlX,
+        tangentDx = tangentDx,
+        tangentDy = tangentDy,
         controlY = controlY,
     )
+}
+
+internal fun scaleG2Corners(
+    width: Float,
+    height: Float,
+    tlRaw: Float,
+    trRaw: Float,
+    brRaw: Float,
+    blRaw: Float,
+): FloatArray {
+    var scale = 1f
+    if (tlRaw + trRaw > width && tlRaw + trRaw > 0f) scale = min(scale, width / (tlRaw + trRaw))
+    if (blRaw + brRaw > width && blRaw + brRaw > 0f) scale = min(scale, width / (blRaw + brRaw))
+    if (tlRaw + blRaw > height && tlRaw + blRaw > 0f) scale = min(scale, height / (tlRaw + blRaw))
+    if (trRaw + brRaw > height && trRaw + brRaw > 0f) scale = min(scale, height / (trRaw + brRaw))
+    return floatArrayOf(tlRaw * scale, trRaw * scale, brRaw * scale, blRaw * scale)
 }
 
 /**
@@ -96,37 +117,61 @@ class G2RoundedCornerShape(
         bottomStart: Float,
         layoutDirection: LayoutDirection,
     ): Outline {
-        val tl = if (layoutDirection == LayoutDirection.Ltr) topStart else topEnd
-        val tr = if (layoutDirection == LayoutDirection.Ltr) topEnd else topStart
-        val br = if (layoutDirection == LayoutDirection.Ltr) bottomEnd else bottomStart
-        val bl = if (layoutDirection == LayoutDirection.Ltr) bottomStart else bottomEnd
+        if (size.width <= 0f || size.height <= 0f) {
+            return Outline.Rectangle(Rect.Zero)
+        }
+        val tlRaw = (if (layoutDirection == LayoutDirection.Ltr) topStart else topEnd).coerceAtLeast(0f)
+        val trRaw = (if (layoutDirection == LayoutDirection.Ltr) topEnd else topStart).coerceAtLeast(0f)
+        val brRaw = (if (layoutDirection == LayoutDirection.Ltr) bottomEnd else bottomStart).coerceAtLeast(0f)
+        val blRaw = (if (layoutDirection == LayoutDirection.Ltr) bottomStart else bottomEnd).coerceAtLeast(0f)
 
-        if (tl + tr + br + bl <= 0f) {
+        if (tlRaw + trRaw + brRaw + blRaw <= 0f) {
             return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
         }
-        val uniform = maxOf(tl, tr, br, bl)
-        val metrics = computeG2CornerMetrics(size.width, size.height, uniform)
-        if (metrics.mode == G2CornerMode.NORMAL_ROUND_RECT) {
+
+        // 按相邻边长比例缩减，避免单个大圆角被其他零圆角错误截断
+        val scaled = scaleG2Corners(size.width, size.height, tlRaw, trRaw, brRaw, blRaw)
+        val tl = scaled[0]
+        val tr = scaled[1]
+        val br = scaled[2]
+        val bl = scaled[3]
+
+        val tlM = computeG2CornerMetrics(size.width, size.height, tl)
+        val trM = computeG2CornerMetrics(size.width, size.height, tr)
+        val brM = computeG2CornerMetrics(size.width, size.height, br)
+        val blM = computeG2CornerMetrics(size.width, size.height, bl)
+
+        val smoothOverflow = (tlM.smoothRadius + trM.smoothRadius > size.width) ||
+            (blM.smoothRadius + brM.smoothRadius > size.width) ||
+            (tlM.smoothRadius + blM.smoothRadius > size.height) ||
+            (trM.smoothRadius + brM.smoothRadius > size.height)
+        val anyNormalFallback = (tl > 0f && tlM.mode == G2CornerMode.NORMAL_ROUND_RECT) ||
+            (tr > 0f && trM.mode == G2CornerMode.NORMAL_ROUND_RECT) ||
+            (br > 0f && brM.mode == G2CornerMode.NORMAL_ROUND_RECT) ||
+            (bl > 0f && blM.mode == G2CornerMode.NORMAL_ROUND_RECT)
+
+        if (smoothOverflow || anyNormalFallback) {
             return Outline.Rounded(
                 RoundRect(
                     left = 0f,
                     top = 0f,
                     right = size.width,
                     bottom = size.height,
-                    topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(min(tl, metrics.effectiveRadius)),
-                    topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(min(tr, metrics.effectiveRadius)),
-                    bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(min(br, metrics.effectiveRadius)),
-                    bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(min(bl, metrics.effectiveRadius)),
+                    topLeftCornerRadius = CornerRadius(tl),
+                    topRightCornerRadius = CornerRadius(tr),
+                    bottomRightCornerRadius = CornerRadius(br),
+                    bottomLeftCornerRadius = CornerRadius(bl),
                 ),
             )
         }
+
         val path = buildG2Path(
             width = size.width,
             height = size.height,
-            tl = computeG2CornerMetrics(size.width, size.height, tl),
-            tr = computeG2CornerMetrics(size.width, size.height, tr),
-            br = computeG2CornerMetrics(size.width, size.height, br),
-            bl = computeG2CornerMetrics(size.width, size.height, bl),
+            tl = tlM,
+            tr = trM,
+            br = brM,
+            bl = blM,
         )
         return Outline.Generic(path)
     }
@@ -174,12 +219,12 @@ private fun buildG2Path(
     br: G2CornerMetrics,
     bl: G2CornerMetrics,
 ): Path = Path().apply {
-    // 顶部起笔（顺时针）
+    // 左上角（顺时针）
     if (tl.effectiveRadius > 0f) {
         moveTo(0f, tl.smoothRadius)
         cubicTo(
             0f, tl.smoothRadius - tl.controlY,
-            tl.rectLineShort - tl.controlX, tl.rectLineLong,
+            tl.rectLineShort - tl.tangentDx, tl.rectLineLong + tl.tangentDy,
             tl.rectLineShort, tl.rectLineLong,
         )
         arcTo(
@@ -189,7 +234,7 @@ private fun buildG2Path(
             forceMoveTo = false,
         )
         cubicTo(
-            tl.rectLineLong, tl.rectLineShort - tl.controlX,
+            tl.rectLineLong + tl.tangentDy, tl.rectLineShort - tl.tangentDx,
             tl.smoothRadius - tl.controlY, 0f,
             tl.smoothRadius, 0f,
         )
@@ -202,7 +247,7 @@ private fun buildG2Path(
         lineTo(width - tr.smoothRadius, 0f)
         cubicTo(
             width - tr.smoothRadius + tr.controlY, 0f,
-            width - tr.rectLineLong, tr.rectLineShort - tr.controlX,
+            width - tr.rectLineLong - tr.tangentDy, tr.rectLineShort - tr.tangentDx,
             width - tr.rectLineLong, tr.rectLineShort,
         )
         arcTo(
@@ -212,7 +257,7 @@ private fun buildG2Path(
             forceMoveTo = false,
         )
         cubicTo(
-            width - tr.rectLineShort + tr.controlX, tr.rectLineLong,
+            width - tr.rectLineShort + tr.tangentDx, tr.rectLineLong + tr.tangentDy,
             width, tr.smoothRadius - tr.controlY,
             width, tr.smoothRadius,
         )
@@ -225,7 +270,7 @@ private fun buildG2Path(
         lineTo(width, height - br.smoothRadius)
         cubicTo(
             width, height - br.smoothRadius + br.controlY,
-            width - br.rectLineShort + br.controlX, height - br.rectLineLong,
+            width - br.rectLineShort + br.tangentDx, height - br.rectLineLong - br.tangentDy,
             width - br.rectLineShort, height - br.rectLineLong,
         )
         arcTo(
@@ -235,7 +280,7 @@ private fun buildG2Path(
             forceMoveTo = false,
         )
         cubicTo(
-            width - br.rectLineLong, height - br.rectLineShort + br.controlX,
+            width - br.rectLineLong - br.tangentDy, height - br.rectLineShort + br.tangentDx,
             width - br.smoothRadius + br.controlY, height,
             width - br.smoothRadius, height,
         )
@@ -248,7 +293,7 @@ private fun buildG2Path(
         lineTo(bl.smoothRadius, height)
         cubicTo(
             bl.smoothRadius - bl.controlY, height,
-            bl.rectLineLong, height - bl.rectLineShort + bl.controlX,
+            bl.rectLineLong + bl.tangentDy, height - bl.rectLineShort + bl.tangentDx,
             bl.rectLineLong, height - bl.rectLineShort,
         )
         arcTo(
@@ -258,7 +303,7 @@ private fun buildG2Path(
             forceMoveTo = false,
         )
         cubicTo(
-            bl.rectLineShort - bl.controlX, height - bl.rectLineLong,
+            bl.rectLineShort - bl.tangentDx, height - bl.rectLineLong - bl.tangentDy,
             0f, height - bl.smoothRadius + bl.controlY,
             0f, height - bl.smoothRadius,
         )

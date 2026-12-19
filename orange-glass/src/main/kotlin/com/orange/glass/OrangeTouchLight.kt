@@ -24,10 +24,12 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+import com.orange.core.theme.LocalOrangeColors
 import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.LocalOrangeTexturedTier
 import com.orange.core.theme.LocalOrangeTouchLightEnabled
 import com.orange.core.theme.OrangeTexturedTier
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
@@ -92,9 +94,11 @@ private class OrangeTouchLightNode(
     private var touchOffset: Offset = Offset.Zero
     private val spreadProgress = Animatable(0f)
     private val alphaAnim = Animatable(0f)
+    private var animJob: Job? = null
 
     private fun isEffectActive(): Boolean =
-        (enabled ?: currentValueOf(LocalOrangeTouchLightEnabled)) &&
+        (enabled != false) &&
+            currentValueOf(LocalOrangeTouchLightEnabled) &&
             currentValueOf(LocalOrangeTexturedTier) != OrangeTexturedTier.OFF
 
     private val pointerNode = delegate(
@@ -109,7 +113,8 @@ private class OrangeTouchLightNode(
                     touchOffset = down.position
                     val isDark = currentValueOf(LocalOrangeIsDark)
                     val peakAlpha = if (isDark) scene.style.darkPeakAlpha else scene.style.lightPeakAlpha
-                    coroutineScope.launch {
+                    animJob?.cancel()
+                    animJob = coroutineScope.launch {
                         spreadProgress.snapTo(scene.style.coreRatio.coerceAtLeast(0.08f))
                         alphaAnim.snapTo(peakAlpha)
                         spreadProgress.animateTo(
@@ -118,7 +123,8 @@ private class OrangeTouchLightNode(
                         )
                     }
                     waitForUpOrCancellation()
-                    coroutineScope.launch {
+                    animJob?.cancel()
+                    animJob = coroutineScope.launch {
                         alphaAnim.animateTo(
                             targetValue = 0f,
                             animationSpec = spring(dampingRatio = 0.9f, stiffness = 360f),
@@ -135,10 +141,16 @@ private class OrangeTouchLightNode(
         enabled = newEnabled
         if (changed) {
             if (isAttached && !isEffectActive()) {
-                coroutineScope.launch { alphaAnim.snapTo(0f) }
+                animJob?.cancel()
+                animJob = coroutineScope.launch { alphaAnim.snapTo(0f) }
             }
             invalidateDraw()
         }
+    }
+
+    override fun onDetach() {
+        animJob?.cancel()
+        animJob = null
     }
 
     override fun onPointerEvent(
@@ -151,6 +163,15 @@ private class OrangeTouchLightNode(
 
     override fun onCancelPointerInput() {
         pointerNode.onCancelPointerInput()
+        animJob?.cancel()
+        if (isAttached && alphaAnim.value > 0f) {
+            animJob = coroutineScope.launch {
+                alphaAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                )
+            }
+        }
     }
 
     override fun ContentDrawScope.draw() {
@@ -158,13 +179,16 @@ private class OrangeTouchLightNode(
         if (!isEffectActive()) return
         val alpha = alphaAnim.value
         if (alpha > 0.005f) {
+            val isDark = currentValueOf(LocalOrangeIsDark)
+            val tintBase = if (isDark) Color.White else currentValueOf(LocalOrangeColors).textPrimary
+            val effectiveAlpha = if (isDark) alpha else (alpha * 0.28f)
             val maxRadius = hypot(size.width, size.height).coerceAtLeast(32f)
             val radius = (maxRadius * spreadProgress.value).coerceAtLeast(16f)
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = alpha),
-                        Color.White.copy(alpha = alpha * 0.45f),
+                        tintBase.copy(alpha = effectiveAlpha),
+                        tintBase.copy(alpha = effectiveAlpha * 0.45f),
                         Color.Transparent,
                     ),
                     center = touchOffset,

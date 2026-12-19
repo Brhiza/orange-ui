@@ -22,6 +22,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 
 /**
  * 实时液态玻璃背景采样式状态容器。
@@ -31,7 +33,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 class OrangeGlassBackdropState internal constructor(
     internal val graphicsLayer: GraphicsLayer,
 ) {
-    internal var sourceOffsetInWindow by mutableStateOf(Offset.Zero)
+    internal var sourceOffsetInWindow by mutableStateOf(Offset.Unspecified)
     internal var recordingDepth: Int = 0
     internal var hasRecorded by mutableStateOf(false)
         private set
@@ -102,18 +104,25 @@ private data class OrangeGlassSourceElement(
     override fun update(node: OrangeGlassSourceNode) {
         node.update(state, enabled)
     }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "orangeGlassSource"
+        properties["enabled"] = enabled
+    }
 }
 
 private class OrangeGlassSourceNode(
     private var state: OrangeGlassBackdropState,
     private var enabled: Boolean,
 ) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
-    private var sourcePosition = Offset.Zero
+    private var sourcePosition = Offset.Unspecified
 
     fun update(state: OrangeGlassBackdropState, enabled: Boolean) {
+        val changed = this.state !== state || this.enabled != enabled
         if (this.state !== state || !enabled) this.state.clearRecording(this)
         this.state = state
         this.enabled = enabled
+        if (changed) invalidateDraw()
     }
 
     override fun onDetach() {
@@ -149,6 +158,7 @@ private class OrangeGlassSourceNode(
 }
 
 /** Retains the original positional call and JVM signature. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
 @Composable
 fun OrangeGlassSourceBox(
     state: OrangeGlassBackdropState,

@@ -4,21 +4,30 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeWindowInfo
 import com.orange.core.adaptive.classifyOrangeWindow
 import com.orange.core.adaptive.rememberOrangeWindowInfo
-import com.orange.core.haptics.LocalOrangeHapticsEnabled
+import com.orange.core.haptics.LocalOrangeHapticsEnabled as HapticsEnabledLocal
 
 val LocalOrangeColors = staticCompositionLocalOf { lightOrangeColorScheme() }
+val LocalOrangeContentColor = compositionLocalOf { Color.Unspecified }
 val LocalOrangeTypography = staticCompositionLocalOf { OrangeTypography() }
 val LocalOrangeTexturedTier = staticCompositionLocalOf { OrangeTexturedTier.NATURAL }
 val LocalOrangeTouchLightEnabled = staticCompositionLocalOf { true }
-val LocalOrangeHapticsEnabled = LocalOrangeHapticsEnabled
+@Deprecated(
+    "Use com.orange.core.haptics.LocalOrangeHapticsEnabled",
+    ReplaceWith("LocalOrangeHapticsEnabled", "com.orange.core.haptics.LocalOrangeHapticsEnabled"),
+    level = DeprecationLevel.HIDDEN,
+)
+val LocalOrangeHapticsEnabled = HapticsEnabledLocal
 val LocalOrangeIsDark = staticCompositionLocalOf { false }
 val LocalOrangeWindowInfo = staticCompositionLocalOf { classifyOrangeWindow(392.dp, 844.dp) }
 
@@ -40,8 +49,9 @@ fun OrangeTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val resolvedColorScheme = colorScheme ?: when {
-        dynamicColor -> remember(context, darkTheme, tintSurfaces) {
+        dynamicColor -> remember(context, configuration, darkTheme, tintSurfaces) {
             dynamicOrangeColorScheme(context, darkTheme, tintSurfaces)
         }
         seedColor != null -> remember(seedColor, darkTheme, tintSurfaces) {
@@ -54,10 +64,11 @@ fun OrangeTheme(
 
     CompositionLocalProvider(
         LocalOrangeColors provides resolvedColorScheme,
+        LocalOrangeContentColor provides resolvedColorScheme.textPrimary,
         LocalOrangeTypography provides typography,
         LocalOrangeTexturedTier provides texturedTier,
         LocalOrangeTouchLightEnabled provides touchLightEnabled,
-        LocalOrangeHapticsEnabled provides hapticsEnabled,
+        HapticsEnabledLocal provides hapticsEnabled,
         LocalOrangeIsDark provides darkTheme,
         LocalOrangeWindowInfo provides windowInfo,
         content = content,
@@ -67,6 +78,11 @@ fun OrangeTheme(
 object OrangeTheme {
     val colors: OrangeColorScheme
         @Composable @ReadOnlyComposable get() = LocalOrangeColors.current
+
+    val contentColor: Color
+        @Composable @ReadOnlyComposable get() = LocalOrangeContentColor.current.takeOrElse {
+            LocalOrangeColors.current.textPrimary
+        }
 
     val typography: OrangeTypography
         @Composable @ReadOnlyComposable get() = LocalOrangeTypography.current
@@ -78,7 +94,7 @@ object OrangeTheme {
         @Composable @ReadOnlyComposable get() = LocalOrangeTouchLightEnabled.current
 
     val hapticsEnabled: Boolean
-        @Composable @ReadOnlyComposable get() = LocalOrangeHapticsEnabled.current
+        @Composable @ReadOnlyComposable get() = HapticsEnabledLocal.current
 
     val isDark: Boolean
         @Composable @ReadOnlyComposable get() = LocalOrangeIsDark.current

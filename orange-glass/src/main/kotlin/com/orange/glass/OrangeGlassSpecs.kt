@@ -62,25 +62,25 @@ object OrangeGlassSpecs {
         Triple(OrangeGlassLevel.L0, OrangeTexturedTier.REAL, true) to RawPreset(0.005f, 20f, 32f, 50f, 0xFF000000, 0.16f, 0xFFBFBFBF, 0.08f, 0xFFFFFFFF, 0f, 0.64f),
         Triple(OrangeGlassLevel.L0, OrangeTexturedTier.NATURAL, true) to RawPreset(0.040f, 20f, 32f, 50f, 0xFF000000, 0.30f, 0xFFBFBFBF, 0.08f, 0xFFFFFFFF, 0f, 0.64f),
         // L1 (Toolbar / Search / BottomNav / FAB)
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, false) to RawPreset(0.058f, 32f, 32f, 120f, 0xFFF7F7FA, 0.42f, 0xFF262626, 0.04f, 0xFFFFFFFF, 0f, 0.60f),
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, false) to RawPreset(0.074f, 32f, 32f, 120f, 0xFFF7F7FA, 0.46f, 0xFF262626, 0.04f, 0xFFFFFFFF, 0f, 0.60f),
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, true) to RawPreset(0.058f, 32f, 32f, 120f, 0xFF000000, 0.48f, 0xFFBFBFBF, 0.20f, 0xFFFFFFFF, 0f, 0.98f),
-        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, true) to RawPreset(0.074f, 32f, 32f, 120f, 0xFF000000, 0.48f, 0xFFBFBFBF, 0.20f, 0xFFFFFFFF, 0f, 0.98f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, false) to RawPreset(0.058f, 24f, 28f, 96f, 0xFFFBFBFC, 0.72f, 0xFF000000, 0.02f, 0xFFFFFFFF, 0.06f, 0.42f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, false) to RawPreset(0.088f, 24f, 28f, 96f, 0xFFFBFBFC, 0.78f, 0xFF000000, 0.02f, 0xFFFFFFFF, 0.06f, 0.42f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.REAL, true) to RawPreset(0.058f, 20f, 28f, 96f, 0xFF18181C, 0.74f, 0xFFFFFFFF, 0.05f, 0xFFFFFFFF, 0f, 0.34f),
+        Triple(OrangeGlassLevel.L1, OrangeTexturedTier.NATURAL, true) to RawPreset(0.088f, 20f, 28f, 96f, 0xFF18181C, 0.78f, 0xFFFFFFFF, 0.05f, 0xFFFFFFFF, 0f, 0.34f),
         // L2 (Panels)
         Triple(OrangeGlassLevel.L2, OrangeTexturedTier.REAL, false) to RawPreset(0.110f, 20f, 56f, 160f, 0xFFF2F2F2, 0.16f, 0xFF262626, 0.16f, 0xFFFFFFFF, 0f, 0.48f),
         Triple(OrangeGlassLevel.L2, OrangeTexturedTier.NATURAL, false) to RawPreset(0.210f, 20f, 48f, 170f, 0xFFF2F2F2, 0.18f, 0xFF262626, 0.40f, 0xFFFFFFFF, 0f, 0.24f),
         Triple(OrangeGlassLevel.L2, OrangeTexturedTier.REAL, true) to RawPreset(0.110f, 20f, 56f, 160f, 0xFFCCCCCC, 0.10f, 0xFF000000, 0.40f, 0xFFFFFFFF, 0f, 0.48f),
         Triple(OrangeGlassLevel.L2, OrangeTexturedTier.NATURAL, true) to RawPreset(0.210f, 20f, 48f, 170f, 0xFFCCCCCC, 0.10f, 0xFF000000, 0.40f, 0xFFFFFFFF, 0f, 0.24f),
         // L3 (Dark-tinted Overlay)
-        Triple(OrangeGlassLevel.L3, OrangeTexturedTier.REAL, false) to RawPreset(0.150f, 0f, 60f, 100f, 0xFF2A2A2A, 0.20f, 0xFF262626, 0.32f, 0xFF000000, 0.10f, 0.56f),
-        Triple(OrangeGlassLevel.L3, OrangeTexturedTier.NATURAL, false) to RawPreset(0.250f, 30f, 47f, 142f, 0xFFF2F2F2, 0.18f, 0xFF262626, 0.30f, 0xFFFFFFFF, 0.30f, 0.24f),
+        Triple(OrangeGlassLevel.L3, OrangeTexturedTier.REAL, false) to RawPreset(0.150f, 18f, 52f, 100f, 0xFFF2F2F5, 0.26f, 0xFFFFFFFF, 0.18f, 0xFFFFFFFF, 0.10f, 0.48f),
+        Triple(OrangeGlassLevel.L3, OrangeTexturedTier.NATURAL, false) to RawPreset(0.250f, 24f, 47f, 142f, 0xFFF2F2F5, 0.30f, 0xFFFFFFFF, 0.22f, 0xFFFFFFFF, 0.16f, 0.30f),
         Triple(OrangeGlassLevel.L3, OrangeTexturedTier.REAL, true) to RawPreset(0.150f, 0f, 60f, 120f, 0xFFCCCCCC, 0.10f, 0xFF000000, 0.50f, 0xFFFFFFFF, 0f, 0.40f),
         Triple(OrangeGlassLevel.L3, OrangeTexturedTier.NATURAL, true) to RawPreset(0.250f, 30f, 47f, 142f, 0xFFCCCCCC, 0.10f, 0xFF000000, 0.40f, 0xFFFFFFFF, 0f, 0.24f),
-        // L4 (Dialogs / Sheets / Menus)
-        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.REAL, false) to RawPreset(0.110f, 35f, 90f, 200f, 0xFFF2F2F2, 0.60f, 0xFF262626, 0.32f, 0xFFFFFFFF, 0.30f, 0.30f),
-        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.NATURAL, false) to RawPreset(0.170f, 35f, 60f, 170f, 0xFFF2F2F2, 0.60f, 0xFF262626, 0.32f, 0xFFFFFFFF, 0.30f, 0.40f),
-        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.REAL, true) to RawPreset(0.110f, 35f, 90f, 200f, 0xFFCCCCCC, 0.30f, 0xFF000000, 0.70f, 0xFFFFFFFF, 0.30f, 0.30f),
-        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.NATURAL, true) to RawPreset(0.170f, 35f, 60f, 170f, 0xFFCCCCCC, 0.10f, 0xFF000000, 0.64f, 0xFFFFFFFF, 0.30f, 0.40f),
+        // L4 (Dialogs / Sheets / Menus): 高半径柔和磨砂，严格满足 REAL < NATURAL < SOFT 单调递进
+        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.REAL, false) to RawPreset(0.460f, 8f, 18f, 24f, 0xFFFAFBFD, 0.95f, 0xFFFFFFFF, 0.06f, 0xFFFFFFFF, 0.04f, 0.26f),
+        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.NATURAL, false) to RawPreset(0.560f, 8f, 22f, 28f, 0xFFFAFBFD, 0.97f, 0xFFFFFFFF, 0.06f, 0xFFFFFFFF, 0.04f, 0.28f),
+        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.REAL, true) to RawPreset(0.460f, 10f, 18f, 24f, 0xFF1B1C21, 0.95f, 0xFF000000, 0.14f, 0xFFFFFFFF, 0.04f, 0.24f),
+        Triple(OrangeGlassLevel.L4, OrangeTexturedTier.NATURAL, true) to RawPreset(0.560f, 10f, 22f, 28f, 0xFF1B1C21, 0.97f, 0xFF000000, 0.14f, 0xFFFFFFFF, 0.04f, 0.26f),
         // L5 (Compact Floating)
         Triple(OrangeGlassLevel.L5, OrangeTexturedTier.REAL, false) to RawPreset(0.110f, 32f, 30f, 160f, 0xFFF2F2F2, 0.16f, 0xFF262626, 0.16f, 0xFFFFFFFF, 0f, 0.48f),
         Triple(OrangeGlassLevel.L5, OrangeTexturedTier.NATURAL, false) to RawPreset(0.150f, 32f, 48f, 170f, 0xFFF2F2F2, 0.18f, 0xFF262626, 0.40f, 0xFFFFFFFF, 0f, 0.24f),
@@ -120,18 +120,18 @@ object OrangeGlassSpecs {
                 OrangeGlassLevel.L1 -> 0.38f
                 OrangeGlassLevel.L2 -> 0.45f
                 OrangeGlassLevel.L3 -> 0.55f
-                OrangeGlassLevel.L4 -> 0.305f
+                OrangeGlassLevel.L4 -> 0.75f
                 OrangeGlassLevel.L5 -> 0.40f
             }
             val mask1Color = if (isDark) Color(0xFF141416) else Color(0xFFF6F6F9)
-            val mask1Alpha = if (level == OrangeGlassLevel.L4) 0.78f else 0.62f
+            val mask1Alpha = if (level == OrangeGlassLevel.L4) 0.92f else 0.62f
             val mask2Color = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
             return OrangeGlassSpec(
                 level = level,
                 tier = tier,
                 isDark = isDark,
                 blurRadiusNormalized = blurNorm,
-                blurRadiusDp = (blurNorm * MAX_BLUR_DP).coerceIn(8f, 36f),
+                blurRadiusDp = (blurNorm * MAX_BLUR_DP).coerceIn(8f, 44f),
                 refractionRangeDp = 0f,
                 refractionIntensity = 0f,
                 saturationBoost = if (isDark) 15f else 35f,
@@ -153,7 +153,7 @@ object OrangeGlassSpecs {
             tier = tier,
             isDark = isDark,
             blurRadiusNormalized = raw.blurNorm,
-            blurRadiusDp = (raw.blurNorm * MAX_BLUR_DP + 6f).coerceIn(6f, 32f),
+            blurRadiusDp = (raw.blurNorm * MAX_BLUR_DP + 6f).coerceIn(6f, 44f),
             refractionRangeDp = raw.refractRangeDp,
             refractionIntensity = raw.refractIntensity,
             saturationBoost = raw.sat,
