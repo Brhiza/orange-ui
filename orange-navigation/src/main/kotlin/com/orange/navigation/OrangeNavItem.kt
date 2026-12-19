@@ -12,4 +12,7 @@ data class OrangeNavItem(
     val label: String,
     val badgeCount: Int = 0,
     val icon: @Composable (selected: Boolean) -> Unit,
+    val showBadgeDot: Boolean = false,
+    val enabled: Boolean = true,
+    val contentDescription: String? = null,
 )

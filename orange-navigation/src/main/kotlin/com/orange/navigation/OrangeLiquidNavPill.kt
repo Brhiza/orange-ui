@@ -71,8 +71,14 @@ internal fun OrangeLiquidSelectionPill(
         animationSpec = OrangeMotion.snappySpring(),
         label = "liquid_pill_sy",
     )
+    val pillBg = if (isDark) {
+        colors.navSelectionPill
+    } else {
+        colors.navSelectionPill
+    }
+    val darkPrimaryOverlay = if (isDark) colors.primary.copy(alpha = 0.16f) else Color.Transparent
     val rimColor = if (isDark) {
-        Color.White.copy(alpha = if (isDragging) 0.36f else 0.16f)
+        colors.primary.copy(alpha = if (isDragging) 0.50f else 0.30f)
     } else {
         Color.White.copy(alpha = if (isDragging) 0.72f else 0.42f)
     }
@@ -84,7 +90,8 @@ internal fun OrangeLiquidSelectionPill(
                 scaleY = animScaleY
             }
             .clip(shape)
-            .background(colors.navSelectionPill)
+            .background(pillBg)
+            .background(darkPrimaryOverlay)
             .border(width = 1.dp, color = rimColor, shape = shape),
     )
 }

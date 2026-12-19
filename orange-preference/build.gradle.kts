@@ -37,6 +37,7 @@ android {
 dependencies {
     api(project(":orange-core"))
     api(project(":orange-ui"))
+    testImplementation(libs.junit)
 }
 
 publishing {

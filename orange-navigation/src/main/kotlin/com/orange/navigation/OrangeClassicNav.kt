@@ -8,24 +8,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +62,7 @@ import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
 import com.orange.ui.OrangeBadge
 import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeVerticalDivider
 
 /**
  * OriginOS 7 原版通栏贴底导航栏：
@@ -81,7 +93,7 @@ fun OrangeClassicBottomBar(
             tier = if (tier == OrangeTexturedTier.OFF) tier else OrangeTexturedTier.SOFT,
         )
     } else {
-        Modifier.background(colors.cardSurface)
+        Modifier.background(colors.bottomNavSurface)
     }
 
     Column(
@@ -90,65 +102,76 @@ fun OrangeClassicBottomBar(
             .then(surfaceModifier),
     ) {
         OrangeDivider()
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(56.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            items.forEachIndexed { idx, item ->
-                val isSelected = idx == clampedIdx
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(itemShape)
-                        .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
-                        .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape)
-                        .orangeHoverFocus(
-                            cornerRadius = 14.dp,
-                            hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                            focusRingColor = colors.primary.copy(alpha = 0.72f),
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                haptics.perform(OrangeHapticType.Click)
-                                onSelect(idx)
-                            },
-                        )
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box {
-                        item.icon(isSelected)
-                        if (item.badgeCount > 0) {
-                            OrangeBadge(
-                                count = item.badgeCount,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 6.dp, y = (-3).dp),
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { idx, item ->
+                    key(item.id) {
+                        val isSelected = idx == clampedIdx
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .alpha(if (item.enabled) 1f else 0.45f)
+                                .orangeLiquidPress(enabled = item.enabled, spec = OrangeLiquidSpec.Button)
+                                .clip(itemShape)
+                                .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape, enabled = if (item.enabled) null else false)
+                                .orangeHoverFocus(cornerRadius = 14.dp, enabled = item.enabled)
+                                .clickable(
+                                    enabled = item.enabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onSelect(idx)
+                                    },
+                                )
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    if (item.contentDescription != null) contentDescription = item.contentDescription
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box {
+                                item.icon(isSelected)
+                                if (item.badgeCount > 0 || item.showBadgeDot) {
+                                    OrangeBadge(
+                                        count = if (item.badgeCount > 0) item.badgeCount else null,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 6.dp, y = (-3).dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            BasicText(
+                                text = item.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = OrangeTheme.typography.caption.merge(
+                                    TextStyle(
+                                        color = if (isSelected) colors.primary else colors.navNormalText,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                ),
                             )
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(
-                        text = item.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            color = if (isSelected) colors.primary else colors.navNormalText,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                    )
                 }
             }
         }
@@ -167,10 +190,10 @@ fun OrangeClassicNavigationRail(
     width: Dp = 80.dp,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty() && footer == null) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
+    val clampedIdx = if (items.isEmpty()) -1 else selectedIndex.coerceIn(0, items.lastIndex)
     val itemShape = remember { G2RoundedCornerShape(14.dp) }
 
     Row(
@@ -183,6 +206,7 @@ fun OrangeClassicNavigationRail(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .displayCutoutPadding()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 14.dp),
@@ -196,59 +220,61 @@ fun OrangeClassicNavigationRail(
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 items.forEachIndexed { idx, item ->
-                    val isSelected = idx == clampedIdx
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(itemShape)
-                            .background(
-                                if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface,
-                            )
-                            .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
-                            .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape)
-                            .orangeHoverFocus(
-                                cornerRadius = 14.dp,
-                                hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                                focusRingColor = colors.primary.copy(alpha = 0.72f),
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    haptics.perform(OrangeHapticType.Click)
-                                    onSelect(idx)
-                                },
-                            )
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
-                            }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Box {
-                            item.icon(isSelected)
-                            if (item.badgeCount > 0) {
-                                OrangeBadge(
-                                    count = item.badgeCount,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 6.dp, y = (-3).dp),
+                    key(item.id) {
+                        val isSelected = idx == clampedIdx
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (item.enabled) 1f else 0.45f)
+                                .orangeLiquidPress(enabled = item.enabled, spec = OrangeLiquidSpec.Button)
+                                .clip(itemShape)
+                                .background(
+                                    if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
                                 )
+                                .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape, enabled = if (item.enabled) null else false)
+                                .orangeHoverFocus(cornerRadius = 14.dp, enabled = item.enabled)
+                                .clickable(
+                                    enabled = item.enabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onSelect(idx)
+                                    },
+                                )
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    if (item.contentDescription != null) contentDescription = item.contentDescription
+                                }
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box {
+                                item.icon(isSelected)
+                                if (item.badgeCount > 0 || item.showBadgeDot) {
+                                    OrangeBadge(
+                                        count = if (item.badgeCount > 0) item.badgeCount else null,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 6.dp, y = (-3).dp),
+                                    )
+                                }
                             }
+                            Spacer(Modifier.height(4.dp))
+                            BasicText(
+                                text = item.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = OrangeTheme.typography.caption.merge(
+                                    TextStyle(
+                                        color = if (isSelected) colors.primary else colors.navNormalText,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                ),
+                            )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        BasicText(
-                            text = item.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                color = if (isSelected) colors.primary else colors.navNormalText,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                        )
                     }
                 }
             }
@@ -259,10 +285,6 @@ fun OrangeClassicNavigationRail(
             }
         }
 
-        OrangeDivider(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(OrangeSpacing.HairlineDivider),
-        )
+        OrangeVerticalDivider()
     }
 }

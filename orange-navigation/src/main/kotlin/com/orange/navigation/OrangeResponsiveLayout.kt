@@ -2,6 +2,7 @@ package com.orange.navigation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,39 +63,52 @@ fun OrangeAdaptiveColumns(
     expandedColumns: Int = 3,
     horizontalSpacing: Dp = 12.dp,
     verticalSpacing: Dp = 12.dp,
+    useContainerWidth: Boolean = true,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
     if (itemCount <= 0) return
-    val widthClass = OrangeTheme.windowInfo.widthClass
-    val columns = resolveAdaptiveColumnCount(
-        widthClass = widthClass,
-        compactColumns = compactColumns,
-        mediumColumns = mediumColumns,
-        expandedColumns = expandedColumns,
-    )
+    val globalWidthClass = OrangeTheme.windowInfo.widthClass
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-    ) {
-        var rowStart = 0
-        while (rowStart < itemCount) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
-            ) {
-                for (col in 0 until columns) {
-                    val idx = rowStart + col
-                    if (idx < itemCount) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            itemContent(idx)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val widthClass = if (useContainerWidth) {
+            when {
+                maxWidth < 600.dp -> OrangeWidthClass.COMPACT
+                maxWidth < 840.dp -> OrangeWidthClass.MEDIUM
+                else -> OrangeWidthClass.EXPANDED
+            }
+        } else {
+            globalWidthClass
+        }
+        val columns = resolveAdaptiveColumnCount(
+            widthClass = widthClass,
+            compactColumns = compactColumns,
+            mediumColumns = mediumColumns,
+            expandedColumns = expandedColumns,
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            var rowStart = 0
+            while (rowStart < itemCount) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
+                ) {
+                    for (col in 0 until columns) {
+                        val idx = rowStart + col
+                        if (idx < itemCount) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                itemContent(idx)
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
+                rowStart += columns
             }
-            rowStart += columns
         }
     }
 }

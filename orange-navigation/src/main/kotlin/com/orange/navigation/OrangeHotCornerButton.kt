@@ -6,21 +6,25 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -35,8 +39,9 @@ import com.orange.glass.orangeTouchLight
 fun OrangeHotCornerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 54.dp,
+    size: Dp = OrangeSpacing.FloatingBarHeight,
     emphasized: Boolean = false,
+    enabled: Boolean = true,
     backdropState: OrangeGlassBackdropState? = null,
     contentDescription: String? = null,
     content: @Composable () -> Unit,
@@ -46,9 +51,7 @@ fun OrangeHotCornerButton(
     val shape = remember(size) { G2RoundedCornerShape(size / 2f) }
 
     val bgMod = if (emphasized) {
-        Modifier
-            .clip(shape)
-            .background(colors.primary)
+        Modifier.background(colors.primary)
     } else {
         Modifier.orangeGlass(
             level = OrangeGlassLevel.L1,
@@ -58,14 +61,17 @@ fun OrangeHotCornerButton(
             interactiveSpecular = true,
         )
     }
+    val fgColor = if (emphasized) colors.onPrimary else colors.textPrimary
 
     Box(
         modifier = modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .size(size)
+            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Fab)
             .clip(shape)
             .then(bgMod)
-            .orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Fab)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = shape)
+            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = shape, enabled = if (enabled) null else false)
+            .orangeHoverFocus(cornerRadius = size / 2f, enabled = enabled)
             .semantics {
                 role = Role.Button
                 if (contentDescription != null) {
@@ -73,6 +79,7 @@ fun OrangeHotCornerButton(
                 }
             }
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
@@ -81,6 +88,7 @@ fun OrangeHotCornerButton(
                 },
             ),
         contentAlignment = Alignment.Center,
-        content = { content() },
-    )
+    ) {
+        CompositionLocalProvider(LocalOrangeContentColor provides fgColor, content = content)
+    }
 }

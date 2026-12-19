@@ -7,18 +7,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeText
 
 /**
- * OriginOS 7 设置页分组卡片容器（组间外边距 `14.dp`，内部行间自动建议搭配 [OrangePreferenceDivider]）。
+ * OriginOS 7 设置页分组卡片容器（组间外边距 `14.dp`，内部行间建议搭配 [OrangePreferenceDivider]）。
  */
 @Composable
 fun OrangePreferenceCategory(
@@ -34,10 +36,13 @@ fun OrangePreferenceCategory(
             .padding(horizontal = OrangeSpacing.CardHorizontalMargin),
     ) {
         if (!title.isNullOrEmpty()) {
-            BasicText(
+            OrangeText(
                 text = title,
-                style = OrangeTheme.typography.sectionHeader.merge(TextStyle(color = colors.textSecondary)),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                color = colors.textSecondary,
+                style = OrangeTheme.typography.sectionHeader,
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .semantics { heading() },
             )
         }
         OrangeCard(
@@ -46,24 +51,29 @@ fun OrangePreferenceCategory(
             content = content,
         )
         if (!footer.isNullOrEmpty()) {
-            BasicText(
+            OrangeText(
                 text = footer,
-                style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                color = colors.textSecondary,
+                style = OrangeTheme.typography.listSummary,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp),
             )
-        } else {
-            Spacer(Modifier.height(10.dp))
         }
+        Spacer(Modifier.height(14.dp))
     }
 }
 
 /**
- * 设置项之间 `14.dp` 缩进的 `0.33.dp` 细分割线。
+ * 设置项之间默认 `14.dp` 缩进的 `0.33.dp` 细分割线。
  */
 @Composable
-fun OrangePreferenceDivider() {
+fun OrangePreferenceDivider(
+    modifier: Modifier = Modifier,
+    startIndent: Dp = OrangeSpacing.CardPaddingHorizontal,
+    endIndent: Dp = OrangeSpacing.CardPaddingHorizontal,
+) {
     OrangeDivider(
-        startIndent = OrangeSpacing.CardPaddingHorizontal,
-        endIndent = OrangeSpacing.CardPaddingHorizontal,
+        modifier = modifier,
+        startIndent = startIndent,
+        endIndent = endIndent,
     )
 }

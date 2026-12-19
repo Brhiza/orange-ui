@@ -31,7 +31,7 @@ class OrangeNavScrollBehavior(
     var isMinimized: Boolean by mutableStateOf(initialMinimized)
         internal set
 
-    private var accumulatedDeltaPx: Float by mutableFloatStateOf(0f)
+    private var accumulatedDeltaPx: Float = 0f
 
     fun expand() {
         isMinimized = false
@@ -69,7 +69,8 @@ class OrangeNavScrollBehavior(
             source: NestedScrollSource,
         ): Offset {
             if (source == NestedScrollSource.UserInput) {
-                onScrollDelta(consumed.y)
+                val effectiveDelta = if (consumed.y != 0f) consumed.y else available.y
+                onScrollDelta(effectiveDelta)
             }
             return Offset.Zero
         }
@@ -99,8 +100,7 @@ fun rememberOrangeNavScrollBehavior(
     val density = LocalDensity.current
     val collapsePx = with(density) { collapseThreshold.toPx().coerceAtLeast(8f) }
     val expandPx = with(density) { expandThreshold.toPx().coerceAtLeast(8f) }
-    val behavior = rememberSaveable(collapsePx, expandPx, saver = OrangeNavScrollBehavior.Saver) {
+    return rememberSaveable(collapsePx, expandPx, saver = OrangeNavScrollBehavior.Saver) {
         OrangeNavScrollBehavior(collapseThresholdPx = collapsePx, expandThresholdPx = expandPx)
     }
-    return remember(behavior) { behavior }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,12 +20,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +49,7 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeTouchLight
 import com.orange.ui.OrangeBadge
-import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeVerticalDivider
 
 /**
  * OriginOS 7 平板横屏 / 桌面宽屏左侧常驻导航侧边栏（默认 `224.dp`）。
@@ -75,6 +79,7 @@ fun OrangePermanentSidebar(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .displayCutoutPadding()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 16.dp),
@@ -93,52 +98,54 @@ fun OrangePermanentSidebar(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items.forEachIndexed { idx, item ->
-                    val isSelected = idx == clampedIdx
-                    val bgColor = if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clip(itemShape)
-                            .background(bgColor)
-                            .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
-                            .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape)
-                            .orangeHoverFocus(
-                                cornerRadius = 14.dp,
-                                hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                                focusRingColor = colors.primary.copy(alpha = 0.72f),
+                    key(item.id) {
+                        val isSelected = idx == clampedIdx
+                        val bgColor = if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .alpha(if (item.enabled) 1f else 0.45f)
+                                .orangeLiquidPress(enabled = item.enabled, spec = OrangeLiquidSpec.Button)
+                                .clip(itemShape)
+                                .background(bgColor)
+                                .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape, enabled = if (item.enabled) null else false)
+                                .orangeHoverFocus(cornerRadius = 14.dp, enabled = item.enabled)
+                                .clickable(
+                                    enabled = item.enabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onSelect(idx)
+                                    },
+                                )
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    if (item.contentDescription != null) contentDescription = item.contentDescription
+                                }
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            item.icon(isSelected)
+                            Spacer(Modifier.width(12.dp))
+                            BasicText(
+                                text = item.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = OrangeTheme.typography.listTitle.merge(
+                                    TextStyle(
+                                        color = if (isSelected) colors.primary else colors.textPrimary,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                ),
+                                modifier = Modifier.weight(1f),
                             )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    haptics.perform(OrangeHapticType.Click)
-                                    onSelect(idx)
-                                },
-                            )
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
+                            if (item.badgeCount > 0 || item.showBadgeDot) {
+                                Spacer(Modifier.width(8.dp))
+                                OrangeBadge(count = if (item.badgeCount > 0) item.badgeCount else null)
                             }
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        item.icon(isSelected)
-                        Spacer(Modifier.width(12.dp))
-                        BasicText(
-                            text = item.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                color = if (isSelected) colors.primary else colors.textPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (item.badgeCount > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            OrangeBadge(count = item.badgeCount)
                         }
                     }
                 }
@@ -155,10 +162,6 @@ fun OrangePermanentSidebar(
             }
         }
 
-        OrangeDivider(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(OrangeSpacing.HairlineDivider),
-        )
+        OrangeVerticalDivider()
     }
 }
