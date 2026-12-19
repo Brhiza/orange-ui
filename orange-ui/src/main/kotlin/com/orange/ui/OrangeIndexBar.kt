@@ -11,19 +11,19 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,11 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.shape.G2RoundedCornerShape
@@ -43,6 +46,7 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 internal fun resolveIndexBarSlot(yPx: Float, totalHeightPx: Float, count: Int): Int {
     if (count <= 0) return -1
@@ -64,53 +68,72 @@ fun OrangeIndexBar(
     if (letters.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val density = LocalDensity.current
+    val latestOnSelect by rememberUpdatedState(onSelect)
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     var dragging by remember { mutableStateOf(false) }
     var activePopupIdx by remember { mutableIntStateOf(-1) }
     val pillShape = remember { G2RoundedCornerShape(14.dp) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            dragging = false
+            activePopupIdx = -1
+        }
+    }
 
     fun triggerSlot(y: Float) {
         val idx = resolveIndexBarSlot(y, barSize.height.toFloat(), letters.size)
         if (idx >= 0 && idx != activePopupIdx) {
             activePopupIdx = idx
             haptics.perform(OrangeHapticType.SegmentTick)
-            onSelect(idx, letters[idx])
+            latestOnSelect(idx, letters[idx])
         }
     }
 
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AnimatedVisibility(
-            visible = dragging && activePopupIdx in letters.indices,
-            enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.8f),
-            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.8f),
-        ) {
-            val bubbleText = letters.getOrNull(activePopupIdx).orEmpty()
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .orangeGlass(
-                        level = OrangeGlassLevel.L4,
-                        shape = CircleShape,
-                        cornerRadius = 23.dp,
-                        useLiveBackdrop = false,
-                    ),
-                contentAlignment = Alignment.Center,
+    BoxWithConstraints(modifier = modifier) {
+        val slotSize = if (constraints.hasBoundedHeight && letters.isNotEmpty()) {
+            ((maxHeight - 16.dp) / letters.size - 2.dp).coerceIn(10.dp, 18.dp)
+        } else {
+            18.dp
+        }
+        val fontSize = (slotSize.value * 0.56f).coerceIn(7f, 10f).sp
+
+        if (dragging && activePopupIdx in letters.indices) {
+            val bubbleOffsetPx = with(density) { (-58).dp.roundToPx() }
+            Popup(
+                alignment = Alignment.CenterStart,
+                offset = IntOffset(bubbleOffsetPx, 0),
             ) {
-                BasicText(
-                    text = bubbleText,
-                    style = TextStyle(
-                        color = colors.primary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
+                AnimatedVisibility(
+                    visible = dragging && activePopupIdx in letters.indices,
+                    enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.8f),
+                    exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.8f),
+                ) {
+                    val bubbleText = letters.getOrNull(activePopupIdx).orEmpty()
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .orangeGlass(
+                                level = OrangeGlassLevel.L4,
+                                shape = CircleShape,
+                                cornerRadius = 23.dp,
+                                useLiveBackdrop = false,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = bubbleText,
+                            style = TextStyle(
+                                color = colors.primary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+                }
             }
         }
-
-        if (dragging) Spacer(Modifier.width(8.dp))
 
         Column(
             modifier = Modifier
@@ -124,7 +147,7 @@ fun OrangeIndexBar(
                             val idx = resolveIndexBarSlot(pos.y, barSize.height.toFloat(), letters.size)
                             if (idx >= 0) {
                                 haptics.perform(OrangeHapticType.Tick)
-                                onSelect(idx, letters[idx])
+                                latestOnSelect(idx, letters[idx])
                             }
                         },
                     )
@@ -156,16 +179,17 @@ fun OrangeIndexBar(
                 val isSelected = idx == selectedIndex
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(slotSize)
                         .clip(CircleShape)
                         .background(if (isSelected) colors.primary else Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(
                         text = letter,
+                        maxLines = 1,
                         style = TextStyle(
                             color = if (isSelected) colors.onPrimary else colors.textSecondary,
-                            fontSize = 10.sp,
+                            fontSize = fontSize,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         ),
                     )

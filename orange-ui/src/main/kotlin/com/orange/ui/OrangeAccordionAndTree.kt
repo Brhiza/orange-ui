@@ -1,24 +1,40 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,29 +100,43 @@ fun OrangeAccordion(
     expandedIds: Set<String>,
     onToggleSection: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
+    if (sections.isEmpty()) return
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val containerShape = remember { G2RoundedCornerShape(18.dp) }
+    val chevronPath = remember { Path() }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(18.dp))
+            .clip(containerShape)
             .background(colors.cardSurface),
     ) {
         sections.forEachIndexed { index, section ->
             val expanded = expandedIds.contains(section.id)
+            val rotation by animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                animationSpec = OrangeMotion.snappySpring(),
+                label = "accordion_chevron",
+            )
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .orangeHoverFocus(
                             cornerRadius = 12.dp,
-                            hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                            focusRingColor = colors.primary,
+                            hoverColor = colors.hoverOverlay,
+                            focusRingColor = colors.focusRing,
+                            enabled = enabled,
                         )
+                        .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
                         .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
@@ -119,23 +149,27 @@ fun OrangeAccordion(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = section.title,
-                            style = typography.listTitle.copy(fontSize = 14.sp, color = colors.textPrimary),
+                            style = typography.listTitle.copy(
+                                fontSize = 14.sp,
+                                color = if (enabled) colors.textPrimary else colors.textDisabled,
+                            ),
                         )
                         if (section.summary.isNotEmpty()) {
                             BasicText(
                                 text = section.summary,
-                                style = typography.listSummary.copy(fontSize = 12.sp, color = colors.textSecondary),
+                                style = typography.listSummary.copy(
+                                    fontSize = 12.sp,
+                                    color = if (enabled) colors.textSecondary else colors.textDisabled,
+                                ),
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    BasicText(
-                        text = if (expanded) "收起" else "展开",
-                        style = typography.listSummary.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.primary,
-                        ),
+                    OrangeTriangleChevron(
+                        color = if (enabled) colors.primary else colors.textDisabled,
+                        rotationDegrees = rotation,
+                        path = chevronPath,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
 
@@ -176,56 +210,100 @@ fun OrangeTreeView(
     onToggleExpand: (String) -> Unit,
     onSelectNode: (String) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    expandOnRowClick: Boolean = true,
 ) {
+    if (nodes.isEmpty()) return
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val containerShape = remember { G2RoundedCornerShape(18.dp) }
+    val rowShape = remember { G2RoundedCornerShape(12.dp) }
+    val chevronPath = remember { Path() }
     val flattened = remember(nodes, expandedIds) { flattenVisibleTree(nodes, expandedIds) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(18.dp))
+            .clip(containerShape)
             .background(colors.cardSurface)
             .padding(vertical = 4.dp),
     ) {
         flattened.forEach { row ->
             val isSelected = row.node.id == selectedId
+            val clampedDepth = row.depth.coerceAtMost(6)
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (row.isExpanded) 0f else -90f,
+                animationSpec = OrangeMotion.snappySpring(),
+                label = "tree_chevron",
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 40.dp)
                     .padding(horizontal = 6.dp, vertical = 2.dp)
-                    .clip(G2RoundedCornerShape(12.dp))
-                    .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface)
+                    .clip(rowShape)
+                    .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
                     .orangeHoverFocus(
                         cornerRadius = 12.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
+                        enabled = enabled,
                     )
+                    .semantics {
+                        if (isSelected) selected = true
+                        if (row.hasChildren) {
+                            stateDescription = if (row.isExpanded) "已展开" else "已收起"
+                        }
+                    }
                     .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
                         haptics.perform(OrangeHapticType.Tick)
-                        if (row.hasChildren) onToggleExpand(row.node.id)
+                        if (expandOnRowClick && row.hasChildren) onToggleExpand(row.node.id)
                         onSelectNode(row.node.id)
                     }
-                    .padding(start = (12 + row.depth * 18).dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+                    .padding(start = (8 + clampedDepth * 16).dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(
-                    text = when {
-                        !row.hasChildren -> "•"
-                        row.isExpanded -> "▾"
-                        else -> "▸"
-                    },
-                    modifier = Modifier.width(16.dp),
-                    style = typography.listSummary.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (row.hasChildren) colors.primary else colors.textSecondary,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(rowShape)
+                        .then(
+                            if (row.hasChildren && enabled) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClickLabel = if (row.isExpanded) "收起" else "展开",
+                                ) {
+                                    haptics.perform(OrangeHapticType.Tick)
+                                    onToggleExpand(row.node.id)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (row.hasChildren) {
+                        OrangeTriangleChevron(
+                            color = if (enabled) colors.primary else colors.textDisabled,
+                            rotationDegrees = chevronRotation,
+                            path = chevronPath,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    } else {
+                        Canvas(modifier = Modifier.size(6.dp)) {
+                            drawCircle(color = if (enabled) colors.textSecondary else colors.textDisabled)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(2.dp))
                 BasicText(
                     text = row.node.label,
                     modifier = Modifier.weight(1f),
@@ -234,13 +312,42 @@ fun OrangeTreeView(
                     style = typography.listTitle.copy(
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) colors.primary else colors.textPrimary,
+                        color = when {
+                            !enabled -> colors.textDisabled
+                            isSelected -> colors.primary
+                            else -> colors.textPrimary
+                        },
                     ),
                 )
                 if (row.node.badge.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(6.dp))
                     OrangeTag(text = row.node.badge, tone = OrangeTagTone.Neutral)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OrangeTriangleChevron(
+    color: Color,
+    rotationDegrees: Float,
+    path: Path,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(
+        modifier = modifier.graphicsLayer { rotationZ = rotationDegrees },
+    ) {
+        val w = size.width
+        val h = size.height
+        path.reset()
+        path.moveTo(w * 0.22f, h * 0.36f)
+        path.lineTo(w * 0.50f, h * 0.66f)
+        path.lineTo(w * 0.78f, h * 0.36f)
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
     }
 }

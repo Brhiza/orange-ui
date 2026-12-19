@@ -1,6 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,7 +19,7 @@ import androidx.compose.ui.unit.TextUnit
 import com.orange.core.theme.OrangeTheme
 
 /**
- * OriginOS 7 文本控件（基于 Foundation `BasicText`，零 Material 依赖，默认继承主题主文字色）。
+ * OriginOS 7 文本控件（基于 Foundation `BasicText`，零 Material 依赖，自动继承 `LocalOrangeContentColor`）。
  */
 @Composable
 fun OrangeText(
@@ -40,7 +41,7 @@ fun OrangeText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = TextStyle.Default,
 ) {
-    val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.colors.textPrimary } }
+    val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.contentColor } }
     val mergedStyle = style.merge(
         TextStyle(
             color = resolvedColor,
@@ -67,7 +68,7 @@ fun OrangeText(
 }
 
 /**
- * OriginOS 7 富文本控件（支持 [AnnotatedString]）。
+ * OriginOS 7 富文本控件（支持 [AnnotatedString] 与可选 [inlineContent]）。
  */
 @Composable
 fun OrangeText(
@@ -86,10 +87,11 @@ fun OrangeText(
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
-    onTextLayout: (TextLayoutResult) -> Unit = {},
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = TextStyle.Default,
 ) {
-    val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.colors.textPrimary } }
+    val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.contentColor } }
     val mergedStyle = style.merge(
         TextStyle(
             color = resolvedColor,
@@ -112,5 +114,6 @@ fun OrangeText(
         softWrap = softWrap,
         maxLines = maxLines,
         minLines = minLines,
+        inlineContent = inlineContent,
     )
 }

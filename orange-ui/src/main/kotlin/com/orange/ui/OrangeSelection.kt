@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeTheme
 
 /**
@@ -41,35 +44,62 @@ fun OrangeCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    OrangeTriStateCheckbox(
+        state = if (checked) ToggleableState.On else ToggleableState.Off,
+        onClick = if (onCheckedChange != null) {
+            { onCheckedChange(!checked) }
+        } else {
+            null
+        },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+/**
+ * OriginOS 7 三态圆角复选框（支持 `On` / `Off` / `Indeterminate` 半选，适用于列表全选与树形节点）。
+ */
+@Composable
+fun OrangeTriStateCheckbox(
+    state: ToggleableState,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val isActive = state != ToggleableState.Off
     val fill by animateColorAsState(
-        targetValue = if (checked) colors.primary else Color.Transparent,
+        targetValue = if (isActive) colors.primary else Color.Transparent,
         animationSpec = OrangeMotion.snappySpring(),
         label = "checkbox_fill",
     )
     val border by animateColorAsState(
-        targetValue = if (checked) colors.primary else colors.checkboxFrame,
+        targetValue = if (isActive) colors.primary else colors.checkboxFrame,
         animationSpec = OrangeMotion.snappySpring(),
         label = "checkbox_border",
     )
-    val checkProgress by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
+    val markProgress by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
         animationSpec = OrangeMotion.snappySpring(),
-        label = "checkbox_tick",
+        label = "checkbox_mark",
     )
+    val tickPath = remember { Path() }
 
-    val clickMod = if (onCheckedChange != null) {
-        Modifier.clickable(
-            enabled = enabled,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            role = Role.Checkbox,
-            onClick = {
-                haptics.perform(OrangeHapticType.Tick)
-                onCheckedChange(!checked)
-            },
-        )
+    val clickMod = if (onClick != null) {
+        Modifier
+            .orangeHoverFocus(cornerRadius = 6.dp, enabled = enabled)
+            .triStateToggleable(
+                state = state,
+                enabled = enabled,
+                role = Role.Checkbox,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Tick)
+                    onClick()
+                },
+            )
     } else {
         Modifier
     }
@@ -79,48 +109,69 @@ fun OrangeCheckbox(
             .alpha(if (enabled) 1f else 0.42f)
             .size(22.dp)
             .semantics {
-                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
-                stateDescription = if (checked) "已选中" else "未选中"
+                role = Role.Checkbox
+                toggleableState = state
+                stateDescription = when (state) {
+                    ToggleableState.On -> "已选中"
+                    ToggleableState.Indeterminate -> "部分选中"
+                    ToggleableState.Off -> "未选中"
+                }
             }
             .then(clickMod),
     ) {
         val r = 6.dp.toPx()
+        val stroke = 1.6.dp.toPx()
+        val halfStroke = stroke * 0.5f
         drawRoundRect(
             color = fill,
             cornerRadius = CornerRadius(r, r),
         )
         drawRoundRect(
             color = border,
-            cornerRadius = CornerRadius(r, r),
-            style = Stroke(width = 1.6.dp.toPx()),
+            topLeft = Offset(halfStroke, halfStroke),
+            size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
+            cornerRadius = CornerRadius((r - halfStroke).coerceAtLeast(0f), (r - halfStroke).coerceAtLeast(0f)),
+            style = Stroke(width = stroke),
         )
-        if (checkProgress > 0.05f) {
-            val p = Path().apply {
+        if (markProgress > 0.05f) {
+            if (state == ToggleableState.Indeterminate) {
+                val halfLen = size.width * 0.24f * markProgress
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.5f
+                drawLine(
+                    color = colors.onPrimary,
+                    start = Offset(cx - halfLen, cy),
+                    end = Offset(cx + halfLen, cy),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                tickPath.reset()
                 val x1 = size.width * 0.26f
                 val y1 = size.height * 0.52f
                 val x2 = size.width * 0.44f
                 val y2 = size.height * 0.69f
                 val x3 = size.width * 0.75f
                 val y3 = size.height * 0.33f
-                moveTo(x1, y1)
-                if (checkProgress <= 0.5f) {
-                    val t = checkProgress * 2f
-                    lineTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+                tickPath.moveTo(x1, y1)
+                if (markProgress <= 0.5f) {
+                    val t = markProgress * 2f
+                    tickPath.lineTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
                 } else {
-                    val t = (checkProgress - 0.5f) * 2f
-                    lineTo(x2, y2)
-                    lineTo(x2 + (x3 - x2) * t, y2 + (y3 - y2) * t)
+                    val t = (markProgress - 0.5f) * 2f
+                    tickPath.lineTo(x2, y2)
+                    tickPath.lineTo(x2 + (x3 - x2) * t, y2 + (y3 - y2) * t)
                 }
+                drawPath(
+                    path = tickPath,
+                    color = colors.onPrimary,
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+                )
             }
-            drawPath(
-                path = p,
-                color = Color.White,
-                style = Stroke(
-                    width = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
         }
     }
 }
@@ -149,16 +200,18 @@ fun OrangeRadioButton(
     )
 
     val clickMod = if (onClick != null) {
-        Modifier.clickable(
-            enabled = enabled,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            role = Role.RadioButton,
-            onClick = {
-                haptics.perform(OrangeHapticType.Tick)
-                onClick()
-            },
-        )
+        Modifier
+            .orangeHoverFocus(cornerRadius = 11.dp, enabled = enabled)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.RadioButton,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Tick)
+                    onClick()
+                },
+            )
     } else {
         Modifier
     }
@@ -168,6 +221,7 @@ fun OrangeRadioButton(
             .alpha(if (enabled) 1f else 0.42f)
             .size(22.dp)
             .semantics {
+                role = Role.RadioButton
                 this.selected = selected
                 stateDescription = if (selected) "已选中" else "未选中"
             }
@@ -182,7 +236,7 @@ fun OrangeRadioButton(
         if (dotScale > 0.05f) {
             drawCircle(
                 color = colors.primary,
-                radius = (size.minDimension * 0.28f) * dotScale,
+                radius = (size.minDimension * 0.28f) * dotScale.coerceIn(0f, 1.15f),
             )
         }
     }

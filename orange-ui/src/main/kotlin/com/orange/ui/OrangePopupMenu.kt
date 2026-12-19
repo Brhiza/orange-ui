@@ -47,10 +47,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -70,7 +73,6 @@ import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 @Immutable
 data class OrangeMenuItem(
@@ -204,6 +206,7 @@ internal fun calculateAnchoredMenuOffset(
 fun OrangePopover(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
     anchorBoundsInWindow: Rect? = null,
     fallbackOffset: IntOffset = IntOffset.Zero,
     preferEndAlignment: Boolean = false,
@@ -222,10 +225,9 @@ fun OrangePopover(
     val fallbackColors = OrangeTheme.colors
     val heightCap = maxHeight
     val safeInsets = WindowInsets.safeDrawing
-    val scrollModifier = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
 
     @Composable
-    fun buildSurfaceModifier(liveBackdrop: Boolean): Modifier = if (useGlass) {
+    fun buildSurfaceModifier(liveBackdrop: Boolean): Modifier = if (useGlass && containerColor == null) {
         Modifier.orangeGlass(
             level = OrangeGlassLevel.L4,
             shape = shape,
@@ -246,15 +248,15 @@ fun OrangePopover(
             properties = PopupProperties(focusable = true),
         ) {
             BoxWithConstraints {
-                // The platform popup is already measured inside the visible window frame.
                 val heightLimit = heightCap.coerceAtMost((this.maxHeight - 24.dp).coerceAtLeast(0.dp))
+                val scrollMod = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
                 Column(
-                    modifier = Modifier
+                    modifier = modifier
                         .widthIn(min = minWidth, max = maxWidth)
                         .heightIn(max = heightLimit)
                         .then(buildSurfaceModifier(liveBackdrop = false))
                         .then(borderMod)
-                        .then(scrollModifier)
+                        .then(scrollMod)
                         .padding(vertical = 6.dp),
                     content = content,
                 )
@@ -274,6 +276,7 @@ fun OrangePopover(
         val gapPx = with(density) { 6.dp.roundToPx() }
         var hostOrigin by remember { mutableStateOf(Offset.Zero) }
         var menuSize by remember { mutableStateOf(IntSize.Zero) }
+        val scrollMod = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
 
         BoxWithConstraints(
             modifier = Modifier
@@ -285,15 +288,15 @@ fun OrangePopover(
                     onClick = { if (transitionState.targetState) onDismissRequest() },
                 ),
         ) {
-            val topInsetPx = (safeInsets.getTop(density) - hostOrigin.y.roundToInt()).coerceAtLeast(0)
+            val topInsetPx = (safeInsets.getTop(density) - hostOrigin.y.toInt()).coerceAtLeast(0)
             val bottomInsetPx = safeInsets.getBottom(density)
             val safeHeight = (constraints.maxHeight - 2 * marginPx - topInsetPx - bottomInsetPx).coerceAtLeast(0)
             val heightLimit = with(density) { heightCap.coerceAtMost(safeHeight.toDp()) }
             val placement = calculateAnchoredMenuPlacement(
-                anchorLeft = (anchorBoundsInWindow.left - hostOrigin.x).roundToInt(),
-                anchorTop = (anchorBoundsInWindow.top - hostOrigin.y).roundToInt(),
-                anchorRight = (anchorBoundsInWindow.right - hostOrigin.x).roundToInt(),
-                anchorBottom = (anchorBoundsInWindow.bottom - hostOrigin.y).roundToInt(),
+                anchorLeft = (anchorBoundsInWindow.left - hostOrigin.x).toInt(),
+                anchorTop = (anchorBoundsInWindow.top - hostOrigin.y).toInt(),
+                anchorRight = (anchorBoundsInWindow.right - hostOrigin.x).toInt(),
+                anchorBottom = (anchorBoundsInWindow.bottom - hostOrigin.y).toInt(),
                 menuWidth = menuSize.width,
                 menuHeight = menuSize.height.coerceAtMost(safeHeight),
                 windowWidth = constraints.maxWidth,
@@ -304,7 +307,12 @@ fun OrangePopover(
                 topInsetPx = topInsetPx,
                 bottomInsetPx = bottomInsetPx,
             )
-            Box(modifier = Modifier.absoluteOffset { placement.offset }) {
+            val positioned = menuSize != IntSize.Zero
+            Box(
+                modifier = Modifier
+                    .absoluteOffset { placement.offset }
+                    .alpha(if (positioned) 1f else 0f),
+            ) {
                 AnimatedVisibility(
                     visibleState = transitionState,
                     enter = fadeIn(tween(150)) + scaleIn(
@@ -319,7 +327,7 @@ fun OrangePopover(
                     ),
                 ) {
                     Column(
-                        modifier = Modifier
+                        modifier = modifier
                             .onSizeChanged { menuSize = it }
                             .widthIn(min = minWidth, max = maxWidth)
                             .heightIn(max = heightLimit)
@@ -330,7 +338,7 @@ fun OrangePopover(
                             )
                             .then(buildSurfaceModifier(liveBackdrop = true))
                             .then(borderMod)
-                            .then(scrollModifier)
+                            .then(scrollMod)
                             .padding(vertical = 6.dp),
                         content = content,
                     )
@@ -388,6 +396,7 @@ fun OrangePopupMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     items: List<OrangeMenuItem>,
+    modifier: Modifier = Modifier,
     offset: IntOffset = IntOffset.Zero,
     anchorBoundsInWindow: Rect? = null,
     preferEndAlignment: Boolean = true,
@@ -395,11 +404,11 @@ fun OrangePopupMenu(
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val shape = remember { G2RoundedCornerShape(OrangeSpacing.PopupMenuCornerRadius) }
 
     OrangePopover(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
+        modifier = modifier,
         anchorBoundsInWindow = anchorBoundsInWindow,
         fallbackOffset = offset,
         preferEndAlignment = preferEndAlignment,
@@ -407,17 +416,23 @@ fun OrangePopupMenu(
     ) {
         items.forEachIndexed { index, item ->
             val titleColor = when {
-                !item.enabled -> colors.textTertiary
+                !item.enabled -> colors.textDisabled
                 item.destructive -> colors.destructive
                 item.selected -> colors.primary
                 else -> colors.textPrimary
             }
             Row(
                 modifier = Modifier
-                    .alpha(if (item.enabled) 1f else 0.48f)
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = OrangeSpacing.PopupMenuItemMinHeight)
-                    .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = shape, enabled = item.enabled)
+                    .orangeTouchLight(
+                        scene = OrangeTouchLightScene.MENU,
+                        shape = androidx.compose.ui.graphics.RectangleShape,
+                        enabled = if (item.enabled) null else false,
+                    )
+                    .semantics {
+                        if (item.selected) selected = true
+                    }
                     .clickable(
                         enabled = item.enabled,
                         interactionSource = remember { MutableInteractionSource() },
@@ -436,19 +451,18 @@ fun OrangePopupMenu(
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
+                    OrangeText(
                         text = item.title,
+                        color = titleColor,
                         style = OrangeTheme.typography.listTitle.merge(
-                            TextStyle(
-                                color = titleColor,
-                                fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
+                            TextStyle(fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium),
                         ),
                     )
                     if (!item.subtitle.isNullOrEmpty()) {
-                        BasicText(
+                        OrangeText(
                             text = item.subtitle,
-                            style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                            color = if (item.enabled) colors.textSecondary else colors.textDisabled,
+                            style = OrangeTheme.typography.listSummary,
                         )
                     }
                 }
@@ -461,5 +475,34 @@ fun OrangePopupMenu(
                 OrangeDivider(startIndent = 16.dp, endIndent = 16.dp)
             }
         }
+    }
+}
+
+/**
+ * 免样板代码的锚点菜单容器：自动测量锚点位置并托管 [OrangePopupMenu] 展开定位。
+ */
+@Composable
+fun OrangeContextMenuBox(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    items: List<OrangeMenuItem>,
+    modifier: Modifier = Modifier,
+    preferEndAlignment: Boolean = true,
+    anchorContent: @Composable () -> Unit,
+) {
+    var anchorBounds by remember { mutableStateOf<Rect?>(null) }
+    Box(
+        modifier = modifier.onGloballyPositioned { coords ->
+            anchorBounds = coords.boundsInWindow()
+        },
+    ) {
+        anchorContent()
+        OrangePopupMenu(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            items = items,
+            anchorBoundsInWindow = anchorBounds,
+            preferEndAlignment = preferEndAlignment,
+        )
     }
 }

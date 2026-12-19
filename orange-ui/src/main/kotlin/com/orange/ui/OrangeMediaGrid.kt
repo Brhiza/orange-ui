@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,10 +51,13 @@ fun OrangeMediaGrid(
     columns: Int = 3,
     totalCount: Int = items.size,
     onItemClick: ((Int) -> Unit)? = null,
+    itemContent: (@Composable (item: OrangeMediaGridItem, index: Int) -> Unit)? = null,
 ) {
+    if (items.isEmpty()) return
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val tileShape = remember { G2RoundedCornerShape(14.dp) }
     val safeCols = columns.coerceIn(1, 4)
     val rows = remember(items, safeCols) { items.chunked(safeCols) }
     val overflow = (totalCount - items.size).coerceAtLeast(0)
@@ -79,17 +83,18 @@ fun OrangeMediaGrid(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
-                                .clip(G2RoundedCornerShape(14.dp))
+                                .clip(tileShape)
                                 .background(bg)
                                 .orangeHoverFocus(
                                     cornerRadius = 14.dp,
-                                    hoverColor = colors.cardPressed.copy(alpha = 0.4f),
-                                    focusRingColor = colors.primary,
+                                    hoverColor = colors.hoverOverlay,
+                                    focusRingColor = colors.focusRing,
                                     enabled = onItemClick != null,
                                 )
                                 .then(
                                     if (onItemClick != null) {
                                         Modifier.clickable(
+                                            role = Role.Button,
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
                                         ) {
@@ -99,34 +104,38 @@ fun OrangeMediaGrid(
                                     } else {
                                         Modifier
                                     },
-                                )
-                                .padding(10.dp),
+                                ),
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                if (item.badge.isNotEmpty()) {
-                                    OrangeTag(text = item.badge, tone = OrangeTagTone.Neutral)
-                                } else {
-                                    Spacer(modifier = Modifier.size(1.dp))
+                            if (itemContent != null) {
+                                itemContent(item, flatIndex)
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    if (item.badge.isNotEmpty()) {
+                                        OrangeTag(text = item.badge, tone = OrangeTagTone.Neutral)
+                                    } else {
+                                        Spacer(modifier = Modifier.size(1.dp))
+                                    }
+                                    BasicText(
+                                        text = item.label,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = typography.listSummary.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = colors.textPrimary,
+                                        ),
+                                    )
                                 }
-                                BasicText(
-                                    text = item.label,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = typography.listSummary.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.textPrimary,
-                                    ),
-                                )
                             }
                             if (isLastOverflow) {
                                 Box(
                                     modifier = Modifier
                                         .matchParentSize()
-                                        .clip(G2RoundedCornerShape(14.dp))
                                         .background(colors.scrim.copy(alpha = 0.56f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -135,7 +144,7 @@ fun OrangeMediaGrid(
                                         style = typography.listTitle.copy(
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.onPrimary,
+                                            color = Color.White,
                                         ),
                                     )
                                 }

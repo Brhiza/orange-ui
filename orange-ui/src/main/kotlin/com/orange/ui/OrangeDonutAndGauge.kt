@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -26,6 +27,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +39,7 @@ import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Slice descriptor for [OrangeDonutChart]. */
 @Immutable
@@ -45,19 +49,35 @@ data class OrangeDonutSlice(
     val color: Color,
 )
 
+private fun resolveEffectiveDonutGap(values: List<Float>, totalSweep: Float, gapDegrees: Float): Float {
+    val nonZeroCount = values.count { it.isFinite() && it > 0f }
+    if (nonZeroCount <= 1) return 0f
+    val maxTotalGap = (totalSweep.coerceAtLeast(0f) * 0.6f)
+    return gapDegrees.coerceFiniteIn(0f, maxTotalGap / nonZeroCount)
+}
+
 internal fun buildDonutSweepAngles(
     values: List<Float>,
     totalSweep: Float = 360f,
     gapDegrees: Float = 0f,
 ): List<Float> {
     if (values.isEmpty()) return emptyList()
-    val positive = values.map { it.coerceAtLeast(0f) }
+    val safeTotalSweep = totalSweep.coerceFiniteIn(0f, 360f)
+    val positive = values.map { if (it.isFinite() && it > 0f) it.toDouble() else 0.0 }
     val sum = positive.sum()
-    if (sum <= 0f) return List(values.size) { 0f }
-    val nonZeroCount = positive.count { it > 0f }
-    val effectiveGap = if (nonZeroCount > 1) gapDegrees.coerceAtLeast(0f) else 0f
-    val available = (totalSweep - effectiveGap * nonZeroCount).coerceAtLeast(0f)
-    return positive.map { v -> if (v <= 0f) 0f else available * (v / sum) }
+    if (sum <= 0.0 || !sum.isFinite()) return List(values.size) { 0f }
+    val nonZeroCount = positive.count { it > 0.0 }
+    val effectiveGap = resolveEffectiveDonutGap(values, safeTotalSweep, gapDegrees)
+    val available = (safeTotalSweep - effectiveGap * nonZeroCount).coerceAtLeast(0f)
+    return positive.map { v -> if (v <= 0.0) 0f else (available * (v / sum)).toFloat().coerceFiniteIn(0f, safeTotalSweep) }
+}
+
+internal fun buildDonutPercentages(values: List<Float>): List<Int> {
+    if (values.isEmpty()) return emptyList()
+    val positive = values.map { if (it.isFinite() && it > 0f) it.toDouble() else 0.0 }
+    val total = positive.sum()
+    if (total <= 0.0 || !total.isFinite()) return List(values.size) { 0 }
+    return positive.map { ((it / total) * 100.0).roundToInt().coerceIn(0, 100) }
 }
 
 /**
@@ -75,12 +95,20 @@ fun OrangeDonutChart(
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
-    val sweeps = remember(slices, gapDegrees) {
-        buildDonutSweepAngles(slices.map { it.value }, totalSweep = 360f, gapDegrees = gapDegrees)
+    val legendDotShape = remember { G2RoundedCornerShape(5.dp) }
+    val rawValues = remember(slices) { slices.map { it.value } }
+    val effectiveGap = remember(rawValues, gapDegrees) {
+        resolveEffectiveDonutGap(rawValues, totalSweep = 360f, gapDegrees = gapDegrees)
     }
+    val sweeps = remember(rawValues, effectiveGap) {
+        buildDonutSweepAngles(rawValues, totalSweep = 360f, gapDegrees = effectiveGap)
+    }
+    val percentages = remember(rawValues) { buildDonutPercentages(rawValues) }
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "$centerLabel $centerValue" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -89,8 +117,8 @@ fun OrangeDonutChart(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(ringSize)) {
-                val strokePx = strokeWidth.toPx()
-                val arcDiameter = min(size.width, size.height) - strokePx
+                val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
+                val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
                 val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
                 val arcSize = Size(arcDiameter, arcDiameter)
                 drawArc(
@@ -103,41 +131,57 @@ fun OrangeDonutChart(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round),
                 )
                 var startAngle = -90f
+                val nonZeroCount = sweeps.count { it > 0f }
+                val singleCapDeg = Math.toDegrees((strokePx / arcDiameter).toDouble()).toFloat()
                 slices.forEachIndexed { index, slice ->
                     val sweep = sweeps.getOrElse(index) { 0f }
                     if (sweep > 0f) {
+                        val useRoundCap = nonZeroCount <= 1 || sweep > singleCapDeg * 2f + 1.5f
+                        val drawStart = if (useRoundCap && nonZeroCount > 1) startAngle + singleCapDeg else startAngle
+                        val drawSweep = if (useRoundCap && nonZeroCount > 1) (sweep - singleCapDeg * 2f).coerceAtLeast(0.5f) else sweep
                         drawArc(
                             color = slice.color,
-                            startAngle = startAngle,
-                            sweepAngle = sweep,
+                            startAngle = drawStart,
+                            sweepAngle = drawSweep,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            style = Stroke(
+                                width = strokePx,
+                                cap = if (useRoundCap) StrokeCap.Round else StrokeCap.Butt,
+                            ),
                         )
-                        startAngle += sweep + if (slices.count { it.value > 0f } > 1) gapDegrees else 0f
+                        startAngle += sweep + effectiveGap
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.padding(horizontal = strokeWidth + 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 BasicText(
                     text = centerValue,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary),
                 )
                 BasicText(
                     text = centerLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = typography.listSummary.copy(fontSize = 11.sp, color = colors.textSecondary),
                 )
             }
         }
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .widthIn(max = 220.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val total = remember(slices) { slices.sumOf { it.value.coerceAtLeast(0f).toDouble() }.toFloat().coerceAtLeast(1f) }
-            slices.forEach { slice ->
-                val pct = ((slice.value.coerceAtLeast(0f) / total) * 100f).toInt()
+            slices.forEachIndexed { index, slice ->
+                val pct = percentages.getOrElse(index) { 0 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +189,7 @@ fun OrangeDonutChart(
                     Box(
                         modifier = Modifier
                             .size(9.dp)
-                            .clip(G2RoundedCornerShape(5.dp))
+                            .clip(legendDotShape)
                             .background(slice.color),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -156,8 +200,10 @@ fun OrangeDonutChart(
                         overflow = TextOverflow.Ellipsis,
                         style = typography.listSummary.copy(color = colors.textPrimary),
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
                     BasicText(
                         text = "$pct%",
+                        maxLines = 1,
                         style = typography.listSummary.copy(fontWeight = FontWeight.SemiBold, color = colors.textSecondary),
                     )
                 }
@@ -167,7 +213,7 @@ fun OrangeDonutChart(
 }
 
 /**
- * Semi-circular 240-degree arc gauge for dashboard scores and capacity telemetry.
+ * 只读 240° 仪表盘弧形刻度指示器（用于看板评分与容量概览；如需交互式参数旋钮请使用 [OrangeCircularGauge] / [OrangeParameterDial]）。
  */
 @Composable
 fun OrangeGauge(
@@ -181,21 +227,24 @@ fun OrangeGauge(
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
-    val clamped = progress.coerceIn(0f, 1f)
+    val clamped = progress.coerceFiniteIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = clamped,
         animationSpec = OrangeMotion.defaultSpring(),
         label = "orangeGaugeProgress",
     )
+    val safeProgress = animatedProgress.coerceFiniteIn(0f, 1f)
     val activeColor = accentColor ?: colors.primary
 
     Box(
-        modifier = modifier.size(gaugeSize),
+        modifier = modifier
+            .size(gaugeSize)
+            .semantics { contentDescription = "$label $valueText" },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(gaugeSize)) {
-            val strokePx = strokeWidth.toPx()
-            val arcDiameter = min(size.width, size.height) - strokePx
+            val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
+            val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
             val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
             val arcSize = Size(arcDiameter, arcDiameter)
             drawArc(
@@ -207,11 +256,11 @@ fun OrangeGauge(
                 size = arcSize,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
-            if (animatedProgress > 0f) {
+            if (safeProgress > 0f) {
                 drawArc(
                     color = activeColor,
                     startAngle = 150f,
-                    sweepAngle = 240f * animatedProgress,
+                    sweepAngle = 240f * safeProgress,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
@@ -220,16 +269,20 @@ fun OrangeGauge(
             }
         }
         Column(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 8.dp, start = strokeWidth + 4.dp, end = strokeWidth + 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(
                 text = valueText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary),
             )
             Spacer(modifier = Modifier.height(2.dp))
             BasicText(
                 text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = typography.listSummary.copy(fontSize = 12.sp, color = colors.textSecondary),
             )
         }

@@ -1,6 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -21,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -39,9 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import kotlinx.coroutines.delay
 
 /**
  * Conversational AI or user chat bubble with asymmetric tail corners and metadata row.
@@ -58,6 +67,13 @@ fun OrangeChatBubble(
     val typography = OrangeTheme.typography
     val bubbleBg = if (isOutgoing) colors.primary else colors.cardSurface
     val textColor = if (isOutgoing) colors.onPrimary else colors.textPrimary
+    val bubbleShape = remember(isOutgoing) {
+        if (isOutgoing) {
+            G2RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
+        } else {
+            G2RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -73,15 +89,17 @@ fun OrangeChatBubble(
         Box(
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .clip(G2RoundedCornerShape(18.dp))
+                .clip(bubbleShape)
                 .background(bubbleBg)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BasicText(
-                    text = text,
-                    style = typography.body.copy(color = textColor, lineHeight = 20.sp),
-                )
+                SelectionContainer {
+                    BasicText(
+                        text = text,
+                        style = typography.body.copy(color = textColor, lineHeight = 20.sp),
+                    )
+                }
                 if (timestamp.isNotEmpty()) {
                     BasicText(
                         text = timestamp,
@@ -107,13 +125,16 @@ fun OrangeTypingIndicator(
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
+    val pillShape = remember { G2RoundedCornerShape(16.dp) }
+    val dotShape = remember { G2RoundedCornerShape(4.dp) }
     val transition = rememberInfiniteTransition(label = "orangeTypingDots")
     val dot0 by transition.animateFloat(
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 520, delayMillis = 0),
+            animation = tween(durationMillis = 520),
             repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(0),
         ),
         label = "dot0",
     )
@@ -121,8 +142,9 @@ fun OrangeTypingIndicator(
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 520, delayMillis = 160),
+            animation = tween(durationMillis = 520),
             repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(160),
         ),
         label = "dot1",
     )
@@ -130,8 +152,9 @@ fun OrangeTypingIndicator(
         initialValue = 0.3f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 520, delayMillis = 320),
+            animation = tween(durationMillis = 520),
             repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(320),
         ),
         label = "dot2",
     )
@@ -139,7 +162,8 @@ fun OrangeTypingIndicator(
 
     Row(
         modifier = modifier
-            .clip(G2RoundedCornerShape(16.dp))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .clip(pillShape)
             .background(colors.cardSurface)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -150,7 +174,7 @@ fun OrangeTypingIndicator(
                 modifier = Modifier
                     .size(7.dp)
                     .graphicsLayer { this.alpha = alpha }
-                    .clip(G2RoundedCornerShape(4.dp))
+                    .clip(dotShape)
                     .background(colors.primary),
             )
         }
@@ -165,7 +189,7 @@ fun OrangeTypingIndicator(
 }
 
 /**
- * Monospace code block with language badge and stateful clipboard copy pill.
+ * Monospace code block with language badge, selectable code text, and auto-resetting clipboard copy pill.
  */
 @Composable
 fun OrangeCodeBlock(
@@ -179,18 +203,28 @@ fun OrangeCodeBlock(
     val haptics = rememberOrangeHaptics()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
+    val containerShape = remember { G2RoundedCornerShape(16.dp) }
+    val copyShape = remember { G2RoundedCornerShape(9.dp) }
+    val codeScrollState = rememberScrollState()
+    var copied by remember(code) { mutableStateOf(false) }
+
+    LaunchedEffect(copied, code) {
+        if (copied) {
+            delay(2000L)
+            copied = false
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(16.dp))
+            .clip(containerShape)
             .background(colors.inputSurface),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.buttonGrayFill.copy(alpha = 0.65f))
+                .background(colors.textPrimary.copy(alpha = 0.06f))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -200,19 +234,20 @@ fun OrangeCodeBlock(
                 style = typography.listSummary.copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.textSecondary,
+                    color = colors.textPrimary.copy(alpha = 0.80f),
                 ),
             )
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(9.dp))
+                    .clip(copyShape)
                     .background(if (copied) colors.success.copy(alpha = 0.16f) else colors.cardSurface)
                     .orangeHoverFocus(
                         cornerRadius = 9.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
                     )
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -237,18 +272,25 @@ fun OrangeCodeBlock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .orangeEdgeFade(
+                    fadeStart = codeScrollState.canScrollBackward,
+                    fadeEnd = codeScrollState.canScrollForward,
+                    fadeWidth = 20.dp,
+                )
+                .horizontalScroll(codeScrollState)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            BasicText(
-                text = code,
-                style = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = colors.textPrimary,
-                ),
-            )
+            SelectionContainer {
+                BasicText(
+                    text = code,
+                    style = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = colors.textPrimary,
+                    ),
+                )
+            }
         }
     }
 }

@@ -22,6 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,15 +50,21 @@ fun OrangeAudioPlayerBar(
     modifier: Modifier = Modifier,
     playbackSpeed: String = "1.0x",
     onCycleSpeed: (() -> Unit)? = null,
+    onSeek: ((Float) -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val cardShape = remember { G2RoundedCornerShape(18.dp) }
+    val btnShape = remember { G2RoundedCornerShape(20.dp) }
+    val speedShape = remember { G2RoundedCornerShape(10.dp) }
+    val playPath = remember { Path() }
+    val safeProgress = progress.coerceFiniteIn(0f, 1f)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(18.dp))
+            .clip(cardShape)
             .background(colors.cardSurface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -64,15 +73,17 @@ fun OrangeAudioPlayerBar(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(G2RoundedCornerShape(20.dp))
+                .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
+                .clip(btnShape)
                 .background(colors.primary)
                 .orangeHoverFocus(
                     cornerRadius = 20.dp,
                     hoverColor = colors.onPrimary.copy(alpha = 0.14f),
-                    focusRingColor = colors.primary,
+                    focusRingColor = colors.focusRing,
                 )
-                .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
+                .semantics { contentDescription = if (isPlaying) "暂停" else "播放" }
                 .clickable(
+                    role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) {
@@ -87,13 +98,12 @@ fun OrangeAudioPlayerBar(
                     drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.18f, 0f), size = Size(barW, size.height))
                     drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.58f, 0f), size = Size(barW, size.height))
                 } else {
-                    val path = Path().apply {
-                        moveTo(size.width * 0.22f, size.height * 0.12f)
-                        lineTo(size.width * 0.88f, size.height * 0.5f)
-                        lineTo(size.width * 0.22f, size.height * 0.88f)
-                        close()
-                    }
-                    drawPath(path = path, color = colors.onPrimary)
+                    playPath.reset()
+                    playPath.moveTo(size.width * 0.22f, size.height * 0.12f)
+                    playPath.lineTo(size.width * 0.88f, size.height * 0.5f)
+                    playPath.lineTo(size.width * 0.22f, size.height * 0.88f)
+                    playPath.close()
+                    drawPath(path = playPath, color = colors.onPrimary)
                 }
             }
         }
@@ -116,23 +126,35 @@ fun OrangeAudioPlayerBar(
                 Spacer(modifier = Modifier.width(8.dp))
                 BasicText(
                     text = durationLabel,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = typography.listSummary.copy(fontSize = 11.sp, color = colors.textSecondary),
                 )
             }
-            OrangeLinearProgressIndicator(progress = progress.coerceIn(0f, 1f), height = 5.dp)
+            if (onSeek != null) {
+                OrangeSlider(
+                    value = safeProgress,
+                    onValueChange = onSeek,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                OrangeLinearProgressIndicator(progress = safeProgress, height = 5.dp)
+            }
         }
 
         if (onCycleSpeed != null) {
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(10.dp))
+                    .clip(speedShape)
                     .background(colors.buttonGrayFill)
                     .orangeHoverFocus(
                         cornerRadius = 10.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
                     )
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -143,6 +165,9 @@ fun OrangeAudioPlayerBar(
             ) {
                 BasicText(
                     text = playbackSpeed,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = typography.listSummary.copy(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -170,11 +195,14 @@ fun OrangeFileTile(
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val cardShape = remember { G2RoundedCornerShape(16.dp) }
+    val badgeShape = remember { G2RoundedCornerShape(11.dp) }
+    val actionShape = remember { G2RoundedCornerShape(10.dp) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(16.dp))
+            .clip(cardShape)
             .background(colors.cardSurface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,12 +211,15 @@ fun OrangeFileTile(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(G2RoundedCornerShape(11.dp))
+                .clip(badgeShape)
                 .background(colors.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
                 text = badgeText.take(4),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = typography.listSummary.copy(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -214,21 +245,22 @@ fun OrangeFileTile(
                 style = typography.listSummary.copy(fontSize = 12.sp, color = colors.textSecondary),
             )
             if (progress != null) {
-                OrangeLinearProgressIndicator(progress = progress.coerceIn(0f, 1f), height = 4.dp)
+                OrangeLinearProgressIndicator(progress = progress.coerceFiniteIn(0f, 1f), height = 4.dp)
             }
         }
 
         if (actionLabel != null && onActionClick != null) {
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(10.dp))
+                    .clip(actionShape)
                     .background(colors.buttonGrayFill)
                     .orangeHoverFocus(
                         cornerRadius = 10.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
                     )
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -239,6 +271,9 @@ fun OrangeFileTile(
             ) {
                 BasicText(
                     text = actionLabel,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = typography.listSummary.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,

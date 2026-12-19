@@ -19,9 +19,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -30,12 +30,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -68,19 +73,14 @@ fun OrangeOtpField(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val latestOnComplete by rememberUpdatedState(onComplete)
     val cellCount = length.coerceIn(4, 8)
     val sanitized = remember(value, cellCount, digitsOnly) { sanitizeOtpInput(value, cellCount, digitsOnly) }
     val focusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val cellShape = remember { G2RoundedCornerShape(12.dp) }
-
-    LaunchedEffect(sanitized) {
-        if (sanitized.length == cellCount) {
-            haptics.perform(OrangeHapticType.Confirm)
-            onComplete?.invoke(sanitized)
-        }
-    }
 
     Column(
         modifier = modifier
@@ -98,7 +98,10 @@ fun OrangeOtpField(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     enabled = enabled,
-                    onClick = { focusRequester.requestFocus() },
+                    onClick = {
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -109,6 +112,10 @@ fun OrangeOtpField(
                     if (next != sanitized) {
                         haptics.perform(OrangeHapticType.Tick)
                         onValueChange(next)
+                        if (next.length == cellCount && sanitized.length < cellCount) {
+                            haptics.perform(OrangeHapticType.Confirm)
+                            latestOnComplete?.invoke(next)
+                        }
                     }
                 },
                 enabled = enabled,
@@ -116,17 +123,23 @@ fun OrangeOtpField(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (digitsOnly) KeyboardType.NumberPassword else KeyboardType.Ascii,
                 ),
+                visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
                 textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
                 cursorBrush = SolidColor(Color.Transparent),
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .size(1.dp)
                     .focusRequester(focusRequester)
-                    .semantics { contentDescription = "验证码输入框" },
+                    .semantics {
+                        contentDescription = if (masked) "密码输入框" else "验证码输入框"
+                        if (masked) password()
+                    },
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics {},
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (index in 0 until cellCount) {

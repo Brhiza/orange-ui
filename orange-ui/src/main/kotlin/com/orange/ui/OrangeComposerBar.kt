@@ -17,32 +17,34 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -62,12 +64,15 @@ fun OrangeComposerBar(
     onStop: (() -> Unit)? = null,
     enabled: Boolean = true,
     backdropState: OrangeGlassBackdropState? = null,
+    imeAction: ImeAction = ImeAction.Default,
     leadingAction: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val pillShape = remember { G2RoundedCornerShape(24.dp) }
-    val canSend = enabled && (isGenerating || value.isNotBlank())
+    val arrowPath = remember { Path() }
+    val canStop = enabled && isGenerating && onStop != null
+    val canSend = enabled && (canStop || (!isGenerating && value.isNotBlank()))
     val textStyle = OrangeTheme.typography.body.merge(TextStyle(color = colors.textPrimary))
 
     Row(
@@ -89,7 +94,9 @@ fun OrangeComposerBar(
                 modifier = Modifier.size(38.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                leadingAction()
+                CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
+                    leadingAction()
+                }
             }
         }
 
@@ -103,6 +110,8 @@ fun OrangeComposerBar(
             if (value.isEmpty()) {
                 BasicText(
                     text = placeholder,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textHint)),
                 )
             }
@@ -114,7 +123,7 @@ fun OrangeComposerBar(
                 maxLines = 4,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(colors.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardOptions = KeyboardOptions(imeAction = imeAction),
                 keyboardActions = KeyboardActions(
                     onSend = {
                         if (!isGenerating && value.isNotBlank()) {
@@ -132,10 +141,10 @@ fun OrangeComposerBar(
         Box(
             modifier = Modifier
                 .size(38.dp)
+                .orangeLiquidPress(enabled = canSend, spec = OrangeLiquidSpec.Fab)
                 .clip(CircleShape)
                 .background(if (canSend) colors.primary else colors.buttonGrayFill)
-                .orangeLiquidPress(enabled = canSend, spec = OrangeLiquidSpec.Fab)
-                .alpha(if (canSend) 1f else 0.55f)
+                .graphicsLayer { alpha = if (canSend) 1f else 0.55f }
                 .semantics {
                     role = Role.Button
                     contentDescription = if (isGenerating) "停止生成" else "发送"
@@ -168,15 +177,14 @@ fun OrangeComposerBar(
                         cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
                     )
                 } else {
-                    val arrow = Path().apply {
-                        moveTo(size.width * 0.5f, size.height * 0.18f)
-                        lineTo(size.width * 0.5f, size.height * 0.84f)
-                        moveTo(size.width * 0.22f, size.height * 0.44f)
-                        lineTo(size.width * 0.5f, size.height * 0.16f)
-                        lineTo(size.width * 0.78f, size.height * 0.44f)
-                    }
+                    arrowPath.reset()
+                    arrowPath.moveTo(size.width * 0.5f, size.height * 0.18f)
+                    arrowPath.lineTo(size.width * 0.5f, size.height * 0.84f)
+                    arrowPath.moveTo(size.width * 0.22f, size.height * 0.44f)
+                    arrowPath.lineTo(size.width * 0.5f, size.height * 0.16f)
+                    arrowPath.lineTo(size.width * 0.78f, size.height * 0.44f)
                     drawPath(
-                        path = arrow,
+                        path = arrowPath,
                         color = iconColor,
                         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )

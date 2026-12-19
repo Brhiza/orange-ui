@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -21,12 +21,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.theme.OrangeTheme
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -37,19 +39,20 @@ internal fun resolveRatingValue(
     maxStars: Int,
     allowHalf: Boolean,
 ): Float {
-    if (maxStars <= 0 || totalWidthPx <= 0f) return 0f
+    if (maxStars <= 0 || totalWidthPx <= 0f || !xPx.isFinite()) return 0f
+    if (xPx <= 0f) return 0f
     val raw = (xPx / totalWidthPx) * maxStars
-    val clamped = raw.coerceIn(0f, maxStars.toFloat())
+    val clamped = raw.coerceFiniteIn(0f, maxStars.toFloat())
     return if (allowHalf) {
         (clamped * 2f).roundToInt().toFloat() / 2f
     } else {
-        clamped.roundToInt().toFloat().coerceAtLeast(if (xPx > 0f) 1f else 0f)
+        ceil(clamped).coerceIn(1f, maxStars.toFloat())
     }
 }
 
-private fun buildStarPath(cx: Float, cy: Float, outerR: Float): Path {
+private fun fillStarPath(path: Path, cx: Float, cy: Float, outerR: Float) {
+    path.reset()
     val innerR = outerR * 0.43f
-    val path = Path()
     for (i in 0 until 10) {
         val angleRad = (-90.0 + i * 36.0) * PI / 180.0
         val r = if (i % 2 == 0) outerR else innerR
@@ -58,11 +61,10 @@ private fun buildStarPath(cx: Float, cy: Float, outerR: Float): Path {
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
-    return path
 }
 
 /**
- * 原生绘制零依赖星级评分条，支持点按与横向拖拽调节整星或半星。
+ * 原生绘制零依赖星级评分条，支持点按、横向拖拽调节整星/半星与非置灰只读展示。
  */
 @Composable
 fun OrangeRatingBar(
@@ -76,29 +78,32 @@ fun OrangeRatingBar(
     activeColor: Color = OrangeTheme.colors.warning,
     inactiveColor: Color = OrangeTheme.colors.sliderTrack,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
 ) {
     val haptics = rememberOrangeHaptics()
+    val safeMaxStars = maxStars.coerceAtLeast(1)
+    val safeRating = rating.coerceFiniteIn(0f, safeMaxStars.toFloat())
+    val latestRating by rememberUpdatedState(safeRating)
+    val latestOnRatingChange by rememberUpdatedState(onRatingChange)
+    val interactive = enabled && !readOnly
     var widthPx by remember { mutableFloatStateOf(0f) }
-    var lastEmitted by remember { mutableFloatStateOf(rating) }
-    var initialized by remember { mutableStateOf(false) }
-    val totalWidth = starSize * maxStars + spacing * (maxStars - 1).coerceAtLeast(0)
+    val starPath = remember { Path() }
+    val totalWidth = starSize * safeMaxStars + spacing * (safeMaxStars - 1).coerceAtLeast(0)
 
     fun updateFromPointer(x: Float) {
-        val next = resolveRatingValue(x, widthPx, maxStars, allowHalf)
-        if (!initialized || next != lastEmitted) {
-            initialized = true
-            lastEmitted = next
+        val next = resolveRatingValue(x, widthPx, safeMaxStars, allowHalf)
+        if (next != latestRating) {
             haptics.perform(OrangeHapticType.SegmentTick)
-            onRatingChange(next)
+            latestOnRatingChange(next)
         }
     }
 
-    val gestureMod = if (enabled) {
+    val gestureMod = if (interactive) {
         Modifier
-            .pointerInput(maxStars, allowHalf) {
+            .pointerInput(safeMaxStars, allowHalf) {
                 detectTapGestures { pos -> updateFromPointer(pos.x) }
             }
-            .pointerInput(maxStars, allowHalf) {
+            .pointerInput(safeMaxStars, allowHalf) {
                 detectHorizontalDragGestures(
                     onDragStart = { pos -> updateFromPointer(pos.x) },
                     onHorizontalDrag = { change, _ ->
@@ -120,9 +125,21 @@ fun OrangeRatingBar(
             .then(gestureMod)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = rating.coerceIn(0f, maxStars.toFloat()),
-                    range = 0f..maxStars.toFloat(),
+                    current = safeRating,
+                    range = 0f..safeMaxStars.toFloat(),
                 )
+                setProgress { target ->
+                    if (!interactive) return@setProgress false
+                    val clamped = target.coerceFiniteIn(0f, safeMaxStars.toFloat())
+                    val snapped = if (allowHalf) {
+                        (clamped * 2f).roundToInt() / 2f
+                    } else {
+                        clamped.roundToInt().toFloat()
+                    }
+                    haptics.perform(OrangeHapticType.SegmentTick)
+                    latestOnRatingChange(snapped)
+                    true
+                }
             },
     ) {
         val starPx = starSize.toPx()
@@ -130,13 +147,13 @@ fun OrangeRatingBar(
         val radius = starPx * 0.48f
         val cy = size.height / 2f
 
-        for (i in 0 until maxStars) {
+        for (i in 0 until safeMaxStars) {
             val left = i * (starPx + gapPx)
             val cx = left + starPx / 2f
-            val path = buildStarPath(cx, cy, radius)
-            drawPath(path = path, color = inactiveColor)
+            fillStarPath(starPath, cx, cy, radius)
+            drawPath(path = starPath, color = inactiveColor)
 
-            val fillFraction = (rating - i).coerceIn(0f, 1f)
+            val fillFraction = (safeRating - i).coerceIn(0f, 1f)
             if (fillFraction > 0f) {
                 clipRect(
                     left = left,
@@ -144,7 +161,7 @@ fun OrangeRatingBar(
                     right = left + starPx * fillFraction,
                     bottom = size.height,
                 ) {
-                    drawPath(path = path, color = activeColor)
+                    drawPath(path = starPath, color = activeColor)
                 }
             }
         }

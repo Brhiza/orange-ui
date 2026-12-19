@@ -25,14 +25,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -50,10 +52,12 @@ fun OrangeExpandableCard(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val arrowPath = remember { Path() }
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = OrangeMotion.snappySpring(),
@@ -61,14 +65,18 @@ fun OrangeExpandableCard(
     )
 
     OrangeCard(
-        modifier = modifier,
+        modifier = modifier.alpha(if (enabled) 1f else 0.48f),
         contentPadding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                .semantics {
+                    role = Role.Button
+                    stateDescription = if (expanded) "已展开" else "已收起"
+                }
                 .clickable(
+                    enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {
@@ -83,15 +91,17 @@ fun OrangeExpandableCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                BasicText(
+                OrangeText(
                     text = title,
-                    style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                    color = colors.textPrimary,
+                    style = OrangeTheme.typography.listTitle,
                 )
                 if (!subtitle.isNullOrEmpty()) {
                     Spacer(Modifier.height(2.dp))
-                    BasicText(
+                    OrangeText(
                         text = subtitle,
-                        style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                        color = colors.textSecondary,
+                        style = OrangeTheme.typography.listSummary,
                     )
                 }
             }
@@ -101,13 +111,12 @@ fun OrangeExpandableCard(
                     .size(16.dp)
                     .graphicsLayer { rotationZ = rotation },
             ) {
-                val p = Path().apply {
-                    moveTo(size.width * 0.22f, size.height * 0.36f)
-                    lineTo(size.width * 0.50f, size.height * 0.66f)
-                    lineTo(size.width * 0.78f, size.height * 0.36f)
-                }
+                arrowPath.reset()
+                arrowPath.moveTo(size.width * 0.22f, size.height * 0.36f)
+                arrowPath.lineTo(size.width * 0.50f, size.height * 0.66f)
+                arrowPath.lineTo(size.width * 0.78f, size.height * 0.36f)
                 drawPath(
-                    path = p,
+                    path = arrowPath,
                     color = colors.textSecondary,
                     style = Stroke(
                         width = 1.8.dp.toPx(),

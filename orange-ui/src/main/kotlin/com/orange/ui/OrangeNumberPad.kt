@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -84,8 +86,11 @@ fun OrangeNumberPad(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val leftEnabled = allowDecimal || onClearClick != null
             PadKey(
-                label = leftBottomLabel,
+                label = if (leftEnabled) leftBottomLabel else "",
+                description = if (allowDecimal) "小数点" else "清空",
+                enabled = leftEnabled,
                 modifier = Modifier.weight(1f),
                 isSecondary = true,
                 onClick = {
@@ -99,6 +104,7 @@ fun OrangeNumberPad(
             )
             PadKey(
                 label = "⌫",
+                description = "退格",
                 modifier = Modifier.weight(1f),
                 isSecondary = true,
                 onClick = onBackspaceClick,
@@ -121,6 +127,8 @@ fun OrangeNumberPad(
 private fun PadKey(
     label: String,
     modifier: Modifier = Modifier,
+    description: String = label,
+    enabled: Boolean = true,
     isSecondary: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -130,17 +138,16 @@ private fun PadKey(
 
     Box(
         modifier = modifier
-            .height(46.dp)
+            .height(48.dp)
+            .alpha(if (enabled) 1f else 0f)
+            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Button)
             .clip(keyShape)
             .background(if (isSecondary) colors.buttonGrayFill else colors.inputSurface)
-            .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = keyShape)
-            .orangeHoverFocus(
-                cornerRadius = 14.dp,
-                hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                focusRingColor = colors.primary.copy(alpha = 0.72f),
-            )
+            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = keyShape, enabled = if (enabled) null else false)
+            .orangeHoverFocus(cornerRadius = 14.dp, enabled = enabled)
             .clickable(
+                enabled = enabled,
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
@@ -148,13 +155,18 @@ private fun PadKey(
                     onClick()
                 },
             )
-            .semantics { role = Role.Button },
+            .semantics {
+                if (enabled) {
+                    role = Role.Button
+                    contentDescription = description
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        OrangeText(
             text = label,
+            color = colors.textPrimary,
             style = TextStyle(
-                color = colors.textPrimary,
                 fontSize = if (isSecondary && label.length > 1) 14.sp else 18.sp,
                 fontWeight = FontWeight.SemiBold,
             ),

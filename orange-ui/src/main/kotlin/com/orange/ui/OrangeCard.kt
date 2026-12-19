@@ -10,17 +10,23 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import com.orange.core.haptics.OrangeHapticType
+import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
@@ -42,31 +48,39 @@ fun OrangeCard(
         horizontal = OrangeSpacing.CardPaddingHorizontal,
         vertical = OrangeSpacing.CardPaddingVertical,
     ),
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val interactive = onClick != null && enabled
     val animatedBg by animateColorAsState(
-        targetValue = if (onClick != null && isPressed) pressedColor else containerColor,
+        targetValue = if (interactive && isPressed) pressedColor else containerColor,
         animationSpec = OrangeMotion.snappySpring(),
         label = "orange_card_bg",
     )
 
-    val clickModifier = if (onClick != null) {
+    val pressScaleMod = if (interactive) {
+        Modifier.orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
+    } else {
         Modifier
-            .orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
-            .orangeHoverFocus(
-                cornerRadius = cornerRadius,
-                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
-                focusRingColor = colors.primary.copy(alpha = 0.72f),
-            )
+    }
+    val innerInteractMod = if (onClick != null) {
+        Modifier
+            .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
             .clickable(
+                enabled = enabled,
+                role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Click)
+                    onClick()
+                },
             )
     } else {
         Modifier
@@ -74,12 +88,17 @@ fun OrangeCard(
 
     Column(
         modifier = modifier
+            .alpha(if (enabled || onClick == null) 1f else 0.48f)
+            .then(pressScaleMod)
             .clip(shape)
             .background(animatedBg)
-            .then(clickModifier)
+            .then(innerInteractMod)
             .padding(contentPadding),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
+            content()
+        }
+    }
 }
 
 /**
@@ -96,24 +115,32 @@ fun OrangeGlassCard(
         vertical = OrangeSpacing.CardPaddingVertical,
     ),
     interactiveSpecular: Boolean = true,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
-    val touchModifier = if (onClick != null) {
+    val interactive = onClick != null && enabled
+    val pressScaleMod = if (interactive) {
+        Modifier.orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
+    } else {
         Modifier
-            .orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
-            .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape)
-            .orangeHoverFocus(
-                cornerRadius = cornerRadius,
-                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
-                focusRingColor = colors.primary.copy(alpha = 0.72f),
-            )
+    }
+    val innerTouchMod = if (onClick != null) {
+        Modifier
+            .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape, enabled = if (enabled) null else false)
+            .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
             .clickable(
+                enabled = enabled,
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Click)
+                    onClick()
+                },
             )
     } else {
         Modifier
@@ -121,15 +148,20 @@ fun OrangeGlassCard(
 
     Column(
         modifier = modifier
+            .alpha(if (enabled || onClick == null) 1f else 0.48f)
+            .then(pressScaleMod)
             .orangeGlass(
                 level = level,
                 shape = shape,
                 cornerRadius = cornerRadius,
                 backdropState = backdropState,
-                interactiveSpecular = interactiveSpecular,
+                interactiveSpecular = interactiveSpecular && enabled,
             )
-            .then(touchModifier)
+            .then(innerTouchMod)
             .padding(contentPadding),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
+            content()
+        }
+    }
 }

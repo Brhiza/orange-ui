@@ -19,12 +19,16 @@ import com.orange.core.theme.OrangeTheme
 
 internal fun normalizeSparklinePoints(values: List<Float>): List<Float> {
     if (values.isEmpty()) return emptyList()
+    val finiteValues = values.filter { it.isFinite() }
+    if (finiteValues.isEmpty()) return List(values.size) { 0.5f }
     if (values.size == 1) return listOf(0.5f)
-    val min = values.min()
-    val max = values.max()
+    val min = finiteValues.minOf { it.toDouble() }
+    val max = finiteValues.maxOf { it.toDouble() }
     val span = max - min
-    if (span <= 1e-6f) return List(values.size) { 0.5f }
-    return values.map { ((it - min) / span).coerceIn(0f, 1f) }
+    if (!span.isFinite() || span <= 1e-6) return List(values.size) { 0.5f }
+    return values.map { v ->
+        if (!v.isFinite()) 0.5f else ((v.toDouble() - min) / span).toFloat().coerceFiniteIn(0f, 1f)
+    }
 }
 
 /**
@@ -41,6 +45,8 @@ fun OrangeSparkline(
     showEndDot: Boolean = true,
 ) {
     val normalized = remember(values) { normalizeSparklinePoints(values) }
+    val linePath = remember { Path() }
+    val areaPath = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -48,7 +54,7 @@ fun OrangeSparkline(
             .height(height),
     ) {
         if (normalized.isEmpty()) return@Canvas
-        val pad = 4.dp.toPx()
+        val pad = maxOf(6.dp.toPx(), strokeWidth.toPx() * 0.5f + 2.dp.toPx())
         val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
         val usableH = (size.height - pad * 2f).coerceAtLeast(1f)
         val coords = if (normalized.size == 1) {
@@ -62,23 +68,21 @@ fun OrangeSparkline(
             }
         }
 
-        val linePath = Path().apply {
-            moveTo(coords[0].x, coords[0].y)
-            for (i in 1 until coords.size) {
-                val prev = coords[i - 1]
-                val curr = coords[i]
-                val midX = (prev.x + curr.x) / 2f
-                cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
-            }
+        linePath.reset()
+        linePath.moveTo(coords[0].x, coords[0].y)
+        for (i in 1 until coords.size) {
+            val prev = coords[i - 1]
+            val curr = coords[i]
+            val midX = (prev.x + curr.x) / 2f
+            linePath.cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
         }
 
         if (fillArea) {
-            val areaPath = Path().apply {
-                addPath(linePath)
-                lineTo(coords.last().x, size.height)
-                lineTo(coords.first().x, size.height)
-                close()
-            }
+            areaPath.reset()
+            areaPath.addPath(linePath)
+            areaPath.lineTo(coords.last().x, size.height)
+            areaPath.lineTo(coords.first().x, size.height)
+            areaPath.close()
             drawPath(
                 path = areaPath,
                 brush = Brush.verticalGradient(

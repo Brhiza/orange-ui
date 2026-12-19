@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,12 +22,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
 
 enum class OrangeBannerTone {
@@ -49,12 +57,14 @@ fun OrangeBannerTip(
     onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    dismissContentDescription: String = "关闭",
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2RoundedCornerShape(16.dp) }
+    val actionShape = remember { G2RoundedCornerShape(10.dp) }
     val toneColor = when (tone) {
-        OrangeBannerTone.Info -> colors.primary
+        OrangeBannerTone.Info -> colors.info
         OrangeBannerTone.Success -> colors.success
         OrangeBannerTone.Warning -> colors.warning
         OrangeBannerTone.Error -> colors.destructive
@@ -63,6 +73,7 @@ fun OrangeBannerTip(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .clip(shape)
             .background(colors.bannerSurface)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -70,7 +81,9 @@ fun OrangeBannerTip(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (leadingIcon != null) {
-            leadingIcon()
+            CompositionLocalProvider(LocalOrangeContentColor provides toneColor) {
+                leadingIcon()
+            }
         } else {
             Box(
                 modifier = Modifier
@@ -105,8 +118,9 @@ fun OrangeBannerTip(
                     TextStyle(color = colors.actionLink, fontWeight = FontWeight.SemiBold),
                 ),
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(10.dp))
+                    .clip(actionShape)
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
@@ -114,26 +128,35 @@ fun OrangeBannerTip(
                             onAction()
                         },
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
 
         if (onDismiss != null) {
-            OrangeCloseIcon(
-                color = colors.textTertiary,
+            Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
+                    .semantics {
+                        contentDescription = dismissContentDescription
+                        role = Role.Button
+                    }
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
                             haptics.perform(OrangeHapticType.Click)
                             onDismiss()
                         },
-                    )
-                    .padding(6.dp),
-            )
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                OrangeCloseIcon(
+                    color = colors.textTertiary,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
         }
     }
 }

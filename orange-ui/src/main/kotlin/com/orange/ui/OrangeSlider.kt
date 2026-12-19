@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,11 +26,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import kotlin.math.abs
@@ -44,7 +47,7 @@ internal fun applyBipolarDetent(
 ): Float = if (detent > 0f && abs(fraction - centerFraction) <= detent + 1e-5f) centerFraction else fraction
 
 /**
- * OriginOS 7 滑块（对应 `VGearSeekbar`），支持连续调节、可选档位吸附刻度、双向零点磁吸与渐变轨道。
+ * OriginOS 7 滑块（对应 `VGearSeekbar`），支持连续调节、可选档位吸附刻度、双向零点磁吸、渐变轨道与 TalkBack 调节。
  */
 @Composable
 fun OrangeSlider(
@@ -73,27 +76,39 @@ fun OrangeSlider(
     var lastHapticStep by remember { mutableIntStateOf(-1) }
     var wasAtBoundary by remember { mutableStateOf(false) }
     var wasAtCenter by remember { mutableStateOf(false) }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) dragging = false
+    }
+
     val thumbSize by animateDpAsState(
         targetValue = if (dragging) 25.dp else OrangeSpacing.SliderThumbSize,
         animationSpec = OrangeMotion.snappySpring(),
         label = "slider_thumb_size",
     )
 
-    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
-    val centerFraction = bipolarCenter?.let { ((it - valueRange.start) / span).coerceIn(0f, 1f) }
+    val safeStart = if (valueRange.start.isFinite()) valueRange.start else 0f
+    val safeEnd = if (valueRange.endInclusive.isFinite()) valueRange.endInclusive else 1f
+    val minVal = min(safeStart, safeEnd)
+    val maxVal = max(safeStart, safeEnd)
+    val safeRange = minVal..maxVal
+    val safeSteps = steps.coerceAtLeast(0)
+    val span = (maxVal - minVal).coerceAtLeast(1e-6f)
+    val safeValue = value.coerceFiniteIn(minVal, maxVal, fallback = minVal)
+    val centerFraction = bipolarCenter?.let { ((it - minVal) / span).coerceFiniteIn(0f, 1f) }
     val activeColor = activeTrackColor ?: colors.sliderActive
     val inactiveColor = inactiveTrackColor ?: colors.sliderTrack
 
     fun mapOffsetToFraction(x: Float, width: Float, thumbPx: Float): Float {
         val usable = (width - thumbPx).coerceAtLeast(1f)
-        val raw = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
-        val stepped = if (steps > 0) {
-            val segments = steps + 1
+        val raw = ((x - thumbPx / 2f) / usable).coerceFiniteIn(0f, 1f)
+        val stepped = if (safeSteps > 0) {
+            val segments = safeSteps + 1
             (raw * segments).roundToInt().toFloat() / segments
         } else {
             raw
         }
-        return if (centerFraction != null && steps == 0) {
+        return if (centerFraction != null && safeSteps == 0) {
             applyBipolarDetent(stepped, centerFraction, detentFraction)
         } else {
             stepped
@@ -101,16 +116,17 @@ fun OrangeSlider(
     }
 
     fun emitAndHaptic(snappedFraction: Float, fromTap: Boolean) {
-        val mapped = valueRange.start + span * snappedFraction
-        if (steps > 0) {
-            val stepIdx = (snappedFraction * (steps + 1)).roundToInt()
+        val clampedFrac = snappedFraction.coerceFiniteIn(0f, 1f)
+        val mapped = (minVal + span * clampedFrac).coerceIn(minVal, maxVal)
+        if (safeSteps > 0) {
+            val stepIdx = (clampedFrac * (safeSteps + 1)).roundToInt()
             if (fromTap || stepIdx != lastHapticStep) {
                 haptics.perform(OrangeHapticType.SegmentTick)
                 lastHapticStep = stepIdx
             }
         } else {
-            val atEdge = snappedFraction <= 0.001f || snappedFraction >= 0.999f
-            val atCenter = centerFraction != null && abs(snappedFraction - centerFraction) <= 1e-4f
+            val atEdge = clampedFrac <= 0.001f || clampedFrac >= 0.999f
+            val atCenter = centerFraction != null && abs(clampedFrac - centerFraction) <= 1e-4f
             if (fromTap || (atEdge && !wasAtBoundary) || (atCenter && !wasAtCenter)) {
                 haptics.perform(OrangeHapticType.Tick)
             }
@@ -120,21 +136,36 @@ fun OrangeSlider(
         latestOnValueChange(mapped)
     }
 
-    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val fraction = ((safeValue - minVal) / span).coerceFiniteIn(0f, 1f)
 
     Canvas(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.42f)
             .fillMaxWidth()
-            .height(32.dp)
+            .height(34.dp)
+            .orangeHoverFocus(cornerRadius = 17.dp, enabled = enabled)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = value.coerceIn(valueRange.start, valueRange.endInclusive),
-                    range = valueRange,
-                    steps = steps,
+                    current = safeValue,
+                    range = safeRange,
+                    steps = safeSteps,
                 )
+                setProgress { targetValue ->
+                    if (!enabled) return@setProgress false
+                    val clamped = targetValue.coerceFiniteIn(minVal, maxVal, fallback = safeValue)
+                    val targetFrac = ((clamped - minVal) / span).coerceFiniteIn(0f, 1f)
+                    val snappedFrac = if (safeSteps > 0) {
+                        val segments = safeSteps + 1
+                        (targetFrac * segments).roundToInt().toFloat() / segments
+                    } else {
+                        targetFrac
+                    }
+                    emitAndHaptic(snappedFrac, fromTap = true)
+                    latestOnFinished?.invoke()
+                    true
+                }
             }
-            .pointerInput(enabled, valueRange, steps, bipolarCenter, detentFraction, hasDoubleTapReset) {
+            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, hasDoubleTapReset) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
@@ -151,28 +182,32 @@ fun OrangeSlider(
                     } else null,
                 )
             }
-            .pointerInput(enabled, valueRange, steps, bipolarCenter, detentFraction) {
+            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction) {
                 if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        dragging = true
-                        val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                        emitAndHaptic(f, fromTap = true)
-                    },
-                    onDragEnd = {
-                        dragging = false
-                        latestOnFinished?.invoke()
-                    },
-                    onDragCancel = {
-                        dragging = false
-                        latestOnFinished?.invoke()
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                        emitAndHaptic(f, fromTap = false)
-                    },
-                )
+                try {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                            emitAndHaptic(f, fromTap = true)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            latestOnFinished?.invoke()
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            latestOnFinished?.invoke()
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                            emitAndHaptic(f, fromTap = false)
+                        },
+                    )
+                } finally {
+                    dragging = false
+                }
             },
     ) {
         val trackH = trackHeight.toPx()
@@ -182,7 +217,6 @@ fun OrangeSlider(
         val centerY = size.height / 2f
         val trackTop = centerY - trackH / 2f
 
-        // 背景轨道
         if (trackBrush != null) {
             drawRoundRect(
                 brush = trackBrush,
@@ -199,7 +233,6 @@ fun OrangeSlider(
             )
         }
 
-        // 激活轨道（单向或双向中点展开）
         if (trackBrush == null) {
             if (centerFraction != null) {
                 val cX = pad + trackWidth * centerFraction
@@ -225,7 +258,6 @@ fun OrangeSlider(
             }
         }
 
-        // 双向零点基准刻度
         if (centerFraction != null) {
             val zeroX = pad + trackWidth * centerFraction
             drawRoundRect(
@@ -236,20 +268,19 @@ fun OrangeSlider(
             )
         }
 
-        // 档位刻度点（steps > 0）
-        if (steps > 0) {
-            val segments = steps + 1
+        if (safeSteps > 0) {
+            val segments = safeSteps + 1
             for (i in 0..segments) {
-                val dotX = pad + trackWidth * (i.toFloat() / segments)
+                val dotFrac = i.toFloat() / segments
+                val dotX = pad + trackWidth * dotFrac
                 drawCircle(
-                    color = if (i.toFloat() / segments <= fraction) Color.White.copy(alpha = 0.7f) else colors.textTertiary,
+                    color = if (dotFrac <= fraction) colors.onPrimary.copy(alpha = 0.72f) else colors.textTertiary,
                     radius = 2.dp.toPx(),
                     center = Offset(dotX, centerY),
                 )
             }
         }
 
-        // 拇指（带边框环与阴影层次）
         val activeW = trackWidth * fraction
         val thumbCenter = Offset(pad + activeW, centerY)
         drawCircle(

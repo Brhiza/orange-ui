@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -32,6 +35,7 @@ import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import kotlin.math.abs
 
 /** Data point for [OrangeBarChart]. */
 @Immutable
@@ -44,9 +48,18 @@ data class OrangeBarDatum(
 
 internal fun normalizeBarRatios(values: List<Float>): List<Float> {
     if (values.isEmpty()) return emptyList()
-    val maxVal = values.maxOf { it.coerceAtLeast(0f) }
-    if (maxVal <= 0f) return List(values.size) { 0f }
-    return values.map { (it.coerceAtLeast(0f) / maxVal).coerceIn(0f, 1f) }
+    val clean = values.map { if (it.isFinite() && it > 0f) it.toDouble() else 0.0 }
+    val maxVal = clean.maxOrNull() ?: 0.0
+    if (maxVal <= 0.0 || !maxVal.isFinite()) return List(values.size) { 0f }
+    return clean.map { (it / maxVal).toFloat().coerceFiniteIn(0f, 1f) }
+}
+
+private fun formatBarValue(value: Float): String {
+    if (!value.isFinite()) return "0"
+    if (abs(value - value.toLong().toFloat()) < 1e-4f && abs(value) < 1e12f) {
+        return value.toLong().toString()
+    }
+    return "%.1f".format(value)
 }
 
 /**
@@ -60,9 +73,11 @@ fun OrangeBarChart(
     selectedIndex: Int? = null,
     onBarClick: ((Int) -> Unit)? = null,
 ) {
+    if (items.isEmpty()) return
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val barShape = remember { G2RoundedCornerShape(10.dp) }
     val ratios = remember(items) { normalizeBarRatios(items.map { it.value }) }
 
     Row(
@@ -77,29 +92,36 @@ fun OrangeBarChart(
                 animationSpec = OrangeMotion.defaultSpring(),
                 label = "orangeBarRatio_$index",
             )
+            val safeRatio = animatedRatio.coerceFiniteIn(0.06f, 1f)
             val isSelected = selectedIndex == null || selectedIndex == index
-            val barColor = (item.color ?: colors.primary).copy(alpha = if (isSelected) 1f else 0.34f)
-            val displayVal = item.valueLabel.ifEmpty { item.value.toInt().toString() }
+            val barColor = (item.color ?: colors.primary).copy(alpha = if (isSelected) 1f else 0.48f)
+            val trackBg = if (OrangeTheme.isDark) Color(0x18FFFFFF) else Color(0x0D000000)
+            val displayVal = item.valueLabel.ifEmpty { formatBarValue(item.value) }
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(G2RoundedCornerShape(10.dp))
+                    .clip(barShape)
                     .orangeHoverFocus(
                         cornerRadius = 10.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
                         enabled = onBarClick != null,
                     )
                     .then(
                         if (onBarClick != null) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                haptics.perform(OrangeHapticType.Tick)
-                                onBarClick(index)
-                            }
+                            Modifier
+                                .semantics {
+                                    if (selectedIndex == index) selected = true
+                                }
+                                .clickable(
+                                    role = Role.Button,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    haptics.perform(OrangeHapticType.Tick)
+                                    onBarClick(index)
+                                }
                         } else {
                             Modifier
                         },
@@ -122,15 +144,15 @@ fun OrangeBarChart(
                     modifier = Modifier
                         .fillMaxWidth(0.58f)
                         .height(chartHeight)
-                        .clip(G2RoundedCornerShape(10.dp))
-                        .background(colors.sliderTrack.copy(alpha = 0.55f)),
+                        .clip(barShape)
+                        .background(trackBg),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(animatedRatio.coerceAtLeast(0.06f))
-                            .clip(G2RoundedCornerShape(10.dp))
+                            .fillMaxHeight(safeRatio)
+                            .clip(barShape)
                             .background(barColor),
                     )
                 }

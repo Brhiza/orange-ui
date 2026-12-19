@@ -10,11 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -27,6 +28,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -58,20 +67,38 @@ fun OrangeNoticeBar(
     marquee: Boolean = true,
     onActionClick: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
+    dismissContentDescription: String = "关闭公告",
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val accent = toneColor ?: colors.warning
+    val containerShape = remember { G2RoundedCornerShape(14.dp) }
+    val tagShape = remember { G2RoundedCornerShape(7.dp) }
+    val dismissShape = remember { G2RoundedCornerShape(8.dp) }
+    val tagContentColor = remember(toneColor, accent, colors.onWarning) {
+        if (toneColor == null) {
+            colors.onWarning
+        } else {
+            val l = accent.luminance()
+            val dark = Color(0xFF1A1200)
+            val whiteContrast = 1.05f / (l + 0.05f)
+            val darkContrast = (l + 0.05f) / (dark.luminance() + 0.05f)
+            if (darkContrast >= whiteContrast) dark else Color.White
+        }
+    }
+    val dismissTextColor = if (accent.luminance() > 0.4f) colors.textPrimary else accent
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(14.dp))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .clip(containerShape)
             .background(accent.copy(alpha = 0.12f))
             .then(
                 if (onActionClick != null) {
                     Modifier.clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -82,60 +109,80 @@ fun OrangeNoticeBar(
                     Modifier
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (tagLabel.isNotEmpty()) {
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(7.dp))
+                    .clip(tagShape)
                     .background(accent)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
             ) {
                 BasicText(
                     text = tagLabel,
+                    maxLines = 1,
+                    softWrap = false,
                     style = typography.listSummary.copy(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.onPrimary,
+                        color = tagContentColor,
                     ),
                 )
             }
         }
-        BasicText(
-            text = text,
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .then(if (marquee) Modifier.basicMarquee() else Modifier),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = typography.listSummary.copy(fontSize = 13.sp, color = colors.textPrimary),
-        )
+                .orangeEdgeFade(fadeStart = false, fadeEnd = marquee, fadeWidth = 30.dp),
+        ) {
+            BasicText(
+                text = text,
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .then(
+                        if (marquee) {
+                            Modifier.basicMarquee(initialDelayMillis = 3000, velocity = 28.dp)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = typography.listSummary.copy(fontSize = 13.sp, color = colors.textPrimary),
+            )
+        }
         if (onDismiss != null) {
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(8.dp))
+                    .defaultMinSize(minWidth = 44.dp, minHeight = 32.dp)
+                    .clip(dismissShape)
                     .orangeHoverFocus(
                         cornerRadius = 8.dp,
                         hoverColor = accent.copy(alpha = 0.18f),
                         focusRingColor = accent,
                     )
+                    .semantics { contentDescription = dismissContentDescription }
                     .clickable(
+                        role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
                         haptics.perform(OrangeHapticType.Tick)
                         onDismiss()
                     }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 BasicText(
                     text = "关闭",
+                    maxLines = 1,
+                    softWrap = false,
                     style = typography.listSummary.copy(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent,
+                        color = dismissTextColor,
                     ),
                 )
             }
@@ -159,17 +206,21 @@ fun OrangeResultState(
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
+    val cardShape = remember { G2RoundedCornerShape(22.dp) }
+    val checkPath = remember { Path() }
     val accent = when (tone) {
         OrangeResultTone.Success -> colors.success
         OrangeResultTone.Warning -> colors.warning
         OrangeResultTone.Destructive -> colors.destructive
-        OrangeResultTone.Info -> colors.primary
+        OrangeResultTone.Info -> colors.info
     }
+    val hasPrimary = !primaryActionLabel.isNullOrEmpty() && onPrimaryAction != null
+    val hasSecondary = !secondaryActionLabel.isNullOrEmpty() && onSecondaryAction != null
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(G2RoundedCornerShape(22.dp))
+            .clip(cardShape)
             .background(colors.cardSurface)
             .padding(horizontal = 20.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,7 +229,7 @@ fun OrangeResultState(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(G2RoundedCornerShape(28.dp))
+                .clip(CircleShape)
                 .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -186,12 +237,11 @@ fun OrangeResultState(
                 val stroke = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 when (tone) {
                     OrangeResultTone.Success -> {
-                        val path = Path().apply {
-                            moveTo(size.width * 0.18f, size.height * 0.52f)
-                            lineTo(size.width * 0.42f, size.height * 0.76f)
-                            lineTo(size.width * 0.84f, size.height * 0.28f)
-                        }
-                        drawPath(path = path, color = accent, style = stroke)
+                        checkPath.reset()
+                        checkPath.moveTo(size.width * 0.18f, size.height * 0.52f)
+                        checkPath.lineTo(size.width * 0.42f, size.height * 0.76f)
+                        checkPath.lineTo(size.width * 0.84f, size.height * 0.28f)
+                        drawPath(path = checkPath, color = accent, style = stroke)
                     }
                     OrangeResultTone.Destructive -> {
                         drawLine(
@@ -209,7 +259,7 @@ fun OrangeResultState(
                             cap = StrokeCap.Round,
                         )
                     }
-                    OrangeResultTone.Warning, OrangeResultTone.Info -> {
+                    OrangeResultTone.Warning -> {
                         drawLine(
                             color = accent,
                             start = Offset(size.width * 0.5f, size.height * 0.22f),
@@ -223,12 +273,27 @@ fun OrangeResultState(
                             center = Offset(size.width * 0.5f, size.height * 0.78f),
                         )
                     }
+                    OrangeResultTone.Info -> {
+                        drawCircle(
+                            color = accent,
+                            radius = 1.8.dp.toPx(),
+                            center = Offset(size.width * 0.5f, size.height * 0.25f),
+                        )
+                        drawLine(
+                            color = accent,
+                            start = Offset(size.width * 0.5f, size.height * 0.44f),
+                            end = Offset(size.width * 0.5f, size.height * 0.78f),
+                            strokeWidth = stroke.width,
+                            cap = StrokeCap.Round,
+                        )
+                    }
                 }
             }
         }
 
         BasicText(
             text = title,
+            modifier = Modifier.semantics { heading() },
             style = typography.dialogTitle.copy(
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -244,13 +309,13 @@ fun OrangeResultState(
             ),
         )
 
-        if (primaryActionLabel != null && onPrimaryAction != null) {
+        if (hasPrimary || hasSecondary) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (secondaryActionLabel != null && onSecondaryAction != null) {
+                if (hasSecondary) {
                     OrangeButton(
                         text = secondaryActionLabel,
                         onClick = onSecondaryAction,
@@ -258,12 +323,14 @@ fun OrangeResultState(
                         style = OrangeButtonStyle.Secondary,
                     )
                 }
-                OrangeButton(
-                    text = primaryActionLabel,
-                    onClick = onPrimaryAction,
-                    modifier = Modifier.weight(1f),
-                    style = OrangeButtonStyle.Primary,
-                )
+                if (hasPrimary) {
+                    OrangeButton(
+                        text = primaryActionLabel,
+                        onClick = onPrimaryAction,
+                        modifier = Modifier.weight(1f),
+                        style = OrangeButtonStyle.Primary,
+                    )
+                }
             }
         }
     }

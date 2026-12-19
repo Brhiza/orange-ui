@@ -20,11 +20,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -87,6 +90,7 @@ fun OrangeOverlayHost(
     val active = state.entries.toList()
     val focusRequester = remember { FocusRequester() }
     val topEntryId = active.lastOrNull()?.id
+    var hasFocusInside by remember { mutableStateOf(false) }
 
     if (active.isNotEmpty()) {
         BackHandler {
@@ -95,14 +99,16 @@ fun OrangeOverlayHost(
     }
 
     LaunchedEffect(topEntryId) {
-        if (topEntryId != null) {
+        if (topEntryId != null && !hasFocusInside) {
             runCatching { focusRequester.requestFocus() }
         }
     }
 
     val keyDismissModifier = if (active.isNotEmpty()) {
         Modifier
+            .onFocusChanged { hasFocusInside = it.hasFocus }
             .focusRequester(focusRequester)
+            .semantics { isTraversalGroup = true }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
                     active.lastOrNull()?.requestDismiss()
@@ -151,7 +157,10 @@ fun OrangeOverlayPortal(
         if (!shouldRender) return
         Dialog(
             onDismissRequest = { if (transitionState.targetState) onDismissRequest() },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 content(transitionState, false)

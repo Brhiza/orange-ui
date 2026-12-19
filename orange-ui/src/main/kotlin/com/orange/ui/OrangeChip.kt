@@ -6,19 +6,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,10 +27,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,12 +43,13 @@ import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 
 /**
- * OriginOS 7 标签胶囊组件，支持选中高光与流体按压反馈。
+ * OriginOS 7 标签胶囊组件，支持选中高光、流体按压反馈与键鼠焦点环。
  */
 @Composable
 fun OrangeChip(
@@ -58,8 +58,9 @@ fun OrangeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selectable: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
-    minHeight: Dp = 34.dp,
+    minHeight: Dp = 36.dp,
     cornerRadius: Dp = 18.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
@@ -87,24 +88,28 @@ fun OrangeChip(
         animationSpec = OrangeMotion.snappySpring(),
         label = "chip_border",
     )
-    val borderWidth = when {
-        selected -> 0.9.dp
-        borderColor != null -> 0.5.dp
-        else -> 1.2.dp
+    val semMod = if (selectable) {
+        Modifier.semantics {
+            role = Role.Checkbox
+            toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
+        }
+    } else {
+        Modifier.semantics {
+            role = Role.Button
+            if (selected) this.selected = true
+        }
     }
 
-    Row(
+    OrangeAdaptiveLabelRow(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .defaultMinSize(minHeight = minHeight)
+            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
             .clip(shape)
             .background(bg)
-            .border(width = borderWidth, color = border, shape = shape)
-            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
-            .semantics {
-                role = Role.Checkbox
-                this.selected = selected
-            }
+            .border(width = 1.dp, color = border, shape = shape)
+            .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
+            .then(semMod)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -115,30 +120,33 @@ fun OrangeChip(
                 },
             )
             .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalSpacing = 4.dp,
+        centerContentHorizontally = true,
     ) {
         if (leadingIcon != null) {
-            leadingIcon()
+            Box(contentAlignment = Alignment.Center) {
+                leadingIcon()
+            }
         }
-        BasicText(
+        OrangeText(
             text = label,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
+            color = if (selected) colors.primary else colors.textPrimary,
+            modifier = Modifier
+                .layoutId(ORANGE_FLEX_LABEL_ID)
                 .then(if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier),
             style = OrangeTheme.typography.listSummary.merge(
-                TextStyle(
-                    color = if (selected) colors.primary else colors.textPrimary,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                ),
+                TextStyle(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
             ),
         )
         if (modifiedDot) {
             Box(Modifier.size(5.dp).background(colors.primary, CircleShape))
         }
-        trailingContent?.invoke(this)
+        if (trailingContent != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, content = trailingContent)
+        }
     }
 }
 
@@ -154,22 +162,23 @@ fun OrangeFilterChip(
     enabled: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
+    val checkPath = remember { Path() }
     OrangeChip(
         label = label,
         selected = selected,
         onClick = { onSelectedChange(!selected) },
         modifier = modifier,
         enabled = enabled,
+        selectable = true,
         leadingIcon = if (selected) {
             {
                 Canvas(modifier = Modifier.size(13.dp)) {
-                    val p = Path().apply {
-                        moveTo(size.width * 0.15f, size.height * 0.52f)
-                        lineTo(size.width * 0.42f, size.height * 0.78f)
-                        lineTo(size.width * 0.86f, size.height * 0.24f)
-                    }
+                    checkPath.reset()
+                    checkPath.moveTo(size.width * 0.15f, size.height * 0.52f)
+                    checkPath.lineTo(size.width * 0.42f, size.height * 0.78f)
+                    checkPath.lineTo(size.width * 0.86f, size.height * 0.24f)
                     drawPath(
-                        path = p,
+                        path = checkPath,
                         color = colors.primary,
                         style = Stroke(
                             width = 1.8.dp.toPx(),

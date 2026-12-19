@@ -15,33 +15,51 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.OrangeTouchLightScene
@@ -61,7 +79,7 @@ data class OrangeActionSheetItem(
 
 /**
  * OriginOS 7 / Duo 风格同窗液态玻璃底部操作表：
- * 支持标题描述、选项高亮对勾、危险红色选项与底部独立「取消」胶囊，大屏自动居中限宽 `420.dp`。
+ * 支持标题描述、可滚动选项列表、点击屏障防穿透、可选取消钮与大屏居中限宽。
  */
 @Composable
 fun OrangeActionSheet(
@@ -70,14 +88,30 @@ fun OrangeActionSheet(
     items: List<OrangeActionSheetItem>,
     title: String? = null,
     subtitle: String? = null,
-    cancelText: String = "取消",
+    cancelText: String? = "取消",
+    useGlass: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
 ) {
-    if (items.isEmpty()) return
     val colors = OrangeTheme.colors
+    val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(22.dp) }
+    val checkPath = remember { Path() }
 
     OrangeOverlayPortal(visible = visible, onDismissRequest = onDismissRequest) { transitionState, useLiveBackdrop ->
+        val surfaceMod = if (useGlass) {
+            Modifier.orangeGlass(
+                level = OrangeGlassLevel.L4,
+                shape = cardShape,
+                cornerRadius = 22.dp,
+                useLiveBackdrop = useLiveBackdrop,
+            )
+        } else {
+            Modifier
+                .clip(cardShape)
+                .background(colors.sheetSurface)
+        }
+
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter,
@@ -94,7 +128,11 @@ fun OrangeActionSheet(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { if (transitionState.targetState) onDismissRequest() },
+                            onClick = {
+                                if (dismissOnClickOutside && transitionState.targetState) {
+                                    onDismissRequest()
+                                }
+                            },
                         ),
                 )
             }
@@ -106,21 +144,25 @@ fun OrangeActionSheet(
             ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 420.dp)
+                        .statusBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .widthIn(max = windowInfo.adaptiveSpec.actionSheetMaxWidth)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = if (windowInfo.isCompactHeight) 8.dp else 14.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .orangeGlass(
-                                level = OrangeGlassLevel.L4,
-                                shape = cardShape,
-                                cornerRadius = 22.dp,
-                                useLiveBackdrop = useLiveBackdrop,
-                            ),
+                            .weight(1f, fill = false)
+                            .then(surfaceMod),
                     ) {
                         if (!title.isNullOrEmpty() || !subtitle.isNullOrEmpty()) {
                             Column(
@@ -131,125 +173,146 @@ fun OrangeActionSheet(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 if (!title.isNullOrEmpty()) {
-                                    BasicText(
+                                    OrangeText(
                                         text = title,
-                                        style = OrangeTheme.typography.sectionHeader.merge(
-                                            TextStyle(color = colors.textPrimary, fontWeight = FontWeight.SemiBold),
-                                        ),
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = OrangeTheme.typography.sectionHeader.copy(fontWeight = FontWeight.SemiBold),
+                                        modifier = Modifier.semantics { heading() },
                                     )
                                 }
                                 if (!subtitle.isNullOrEmpty()) {
-                                    BasicText(
+                                    OrangeText(
                                         text = subtitle,
-                                        style = OrangeTheme.typography.caption.merge(
-                                            TextStyle(color = colors.textSecondary),
-                                        ),
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = OrangeTheme.typography.caption,
                                     )
                                 }
                             }
                             OrangeDivider()
                         }
 
-                        items.forEachIndexed { index, item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 52.dp)
-                                    .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = cardShape)
-                                    .alpha(if (item.enabled) 1f else 0.42f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        enabled = item.enabled,
-                                        onClick = {
-                                            haptics.perform(OrangeHapticType.Click)
-                                            onDismissRequest()
-                                            item.onClick()
-                                        },
-                                    )
-                                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (item.leadingIcon != null) {
-                                    item.leadingIcon.invoke()
-                                    Spacer(Modifier.width(12.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            items.forEachIndexed { index, item ->
+                                val itemColor = when {
+                                    !item.enabled -> colors.textDisabled
+                                    item.destructive -> colors.destructive
+                                    item.selected -> colors.primary
+                                    else -> colors.textPrimary
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val textColor = when {
-                                        item.destructive -> colors.destructive
-                                        item.selected -> colors.primary
-                                        else -> colors.textPrimary
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .orangeTouchLight(
+                                            scene = OrangeTouchLightScene.MENU,
+                                            shape = RectangleShape,
+                                            enabled = if (item.enabled) null else false,
+                                        )
+                                        .semantics {
+                                            role = Role.Button
+                                            if (item.selected) selected = true
+                                        }
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            enabled = item.enabled,
+                                            onClick = {
+                                                haptics.perform(OrangeHapticType.Click)
+                                                onDismissRequest()
+                                                item.onClick()
+                                            },
+                                        )
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (item.leadingIcon != null) {
+                                        Box(modifier = Modifier.alpha(if (item.enabled) 1f else 0.45f)) {
+                                            CompositionLocalProvider(
+                                                LocalOrangeContentColor provides itemColor,
+                                                content = item.leadingIcon,
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
                                     }
-                                    BasicText(
-                                        text = item.title,
-                                        style = OrangeTheme.typography.listTitle.merge(
-                                            TextStyle(
-                                                color = textColor,
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        OrangeText(
+                                            text = item.title,
+                                            color = itemColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = OrangeTheme.typography.listTitle.copy(
                                                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
                                             ),
-                                        ),
-                                    )
-                                    if (!item.subtitle.isNullOrEmpty()) {
-                                        BasicText(
-                                            text = item.subtitle,
-                                            style = OrangeTheme.typography.listSummary.merge(
-                                                TextStyle(color = colors.textSecondary),
-                                            ),
                                         )
-                                    }
-                                }
-                                if (item.selected) {
-                                    Canvas(modifier = Modifier.size(18.dp)) {
-                                        val check = Path().apply {
-                                            moveTo(size.width * 0.18f, size.height * 0.52f)
-                                            lineTo(size.width * 0.44f, size.height * 0.78f)
-                                            lineTo(size.width * 0.85f, size.height * 0.24f)
+                                        if (!item.subtitle.isNullOrEmpty()) {
+                                            OrangeText(
+                                                text = item.subtitle,
+                                                color = if (item.enabled) colors.textSecondary else colors.textDisabled,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = OrangeTheme.typography.listSummary,
+                                            )
                                         }
-                                        drawPath(
-                                            path = check,
-                                            color = colors.primary,
-                                            style = Stroke(
-                                                width = 2.dp.toPx(),
-                                                cap = StrokeCap.Round,
-                                                join = StrokeJoin.Round,
-                                            ),
-                                        )
+                                    }
+                                    if (item.selected) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Canvas(modifier = Modifier.size(18.dp)) {
+                                            checkPath.reset()
+                                            checkPath.moveTo(size.width * 0.18f, size.height * 0.52f)
+                                            checkPath.lineTo(size.width * 0.44f, size.height * 0.78f)
+                                            checkPath.lineTo(size.width * 0.85f, size.height * 0.24f)
+                                            drawPath(
+                                                path = checkPath,
+                                                color = colors.primary,
+                                                style = Stroke(
+                                                    width = 2.dp.toPx(),
+                                                    cap = StrokeCap.Round,
+                                                    join = StrokeJoin.Round,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            if (index < items.lastIndex) {
-                                OrangeDivider(startIndent = 18.dp, endIndent = 18.dp)
+                                if (index < items.lastIndex) {
+                                    OrangeDivider(startIndent = 18.dp, endIndent = 18.dp)
+                                }
                             }
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .orangeGlass(
-                                level = OrangeGlassLevel.L4,
-                                shape = cardShape,
-                                cornerRadius = 22.dp,
-                                useLiveBackdrop = useLiveBackdrop,
+                    if (!cancelText.isNullOrEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .then(surfaceMod)
+                                .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = cardShape)
+                                .semantics { role = Role.Button }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onDismissRequest()
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OrangeText(
+                                text = cancelText,
+                                color = colors.primary,
+                                style = OrangeTheme.typography.button.copy(fontWeight = FontWeight.SemiBold),
                             )
-                            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = cardShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    haptics.perform(OrangeHapticType.Click)
-                                    onDismissRequest()
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = cancelText,
-                            style = OrangeTheme.typography.button.merge(
-                                TextStyle(color = colors.primary, fontWeight = FontWeight.SemiBold),
-                            ),
-                        )
+                        }
                     }
                 }
             }

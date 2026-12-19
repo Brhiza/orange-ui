@@ -4,17 +4,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -22,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.orangeLiquidPress
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
+import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 
@@ -35,6 +44,9 @@ fun OrangeHudPill(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     useGlass: Boolean = false,
+    backdropState: OrangeGlassBackdropState? = null,
+    enabled: Boolean = true,
+    announceChanges: Boolean = false,
     containerColor: Color? = null,
     contentColor: Color? = null,
     borderColor: Color? = null,
@@ -45,10 +57,16 @@ fun OrangeHudPill(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val bgColor = containerColor ?: colors.toastSurface.copy(alpha = 0.92f)
-    val fgColor = contentColor ?: colors.textPrimary
+    val fgColor = contentColor ?: if (enabled) colors.textPrimary else colors.textDisabled
     val edgeColor = borderColor ?: colors.divider
+    val isInteractive = onClick != null && enabled
     val surfaceMod = if (useGlass) {
-        Modifier.orangeGlass(level = OrangeGlassLevel.L2, shape = CircleShape, cornerRadius = height / 2f)
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L2,
+            shape = CircleShape,
+            cornerRadius = height / 2f,
+            backdropState = backdropState,
+        )
     } else {
         Modifier
             .clip(CircleShape)
@@ -57,6 +75,8 @@ fun OrangeHudPill(
     }
     val clickMod = if (onClick != null) {
         Modifier.clickable(
+            enabled = enabled,
+            role = Role.Button,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = {
@@ -68,26 +88,45 @@ fun OrangeHudPill(
         Modifier
     }
 
-    Row(
+    OrangeAdaptiveLabelRow(
         modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+            .then(if (isInteractive) Modifier.orangeLiquidPress() else Modifier)
             .then(surfaceMod)
             .then(clickMod)
-            .height(height)
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+            .then(
+                if (announceChanges) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                },
+            )
+            .defaultMinSize(minHeight = height)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        horizontalSpacing = 5.dp,
     ) {
-        leadingContent?.invoke()
-        OrangeText(
-            text = text,
-            modifier = Modifier.weight(1f, fill = false),
-            overflow = TextOverflow.Ellipsis,
-            color = fgColor,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
-        trailingContent?.invoke()
+        CompositionLocalProvider(LocalOrangeContentColor provides fgColor) {
+            if (leadingContent != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    leadingContent()
+                }
+            }
+            OrangeText(
+                text = text,
+                modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                overflow = TextOverflow.Ellipsis,
+                color = fgColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (trailingContent != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    trailingContent()
+                }
+            }
+        }
     }
 }
 
@@ -99,6 +138,9 @@ fun OrangeLoadingPill(
     text: String,
     modifier: Modifier = Modifier,
     useGlass: Boolean = false,
+    backdropState: OrangeGlassBackdropState? = null,
+    height: Dp = 36.dp,
+    enabled: Boolean = true,
     containerColor: Color? = null,
     contentColor: Color? = null,
     borderColor: Color? = null,
@@ -109,11 +151,16 @@ fun OrangeLoadingPill(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val bgColor = containerColor ?: colors.toastSurface.copy(alpha = 0.92f)
-    val fgColor = contentColor ?: colors.textPrimary
+    val fgColor = contentColor ?: if (enabled) colors.textPrimary else colors.textDisabled
     val edgeColor = borderColor ?: colors.divider
     val spinnerColor = indicatorColor ?: colors.primary
     val surfaceMod = if (useGlass) {
-        Modifier.orangeGlass(level = OrangeGlassLevel.L3, shape = CircleShape, cornerRadius = 20.dp)
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L3,
+            shape = CircleShape,
+            cornerRadius = height / 2f,
+            backdropState = backdropState,
+        )
     } else {
         Modifier
             .clip(CircleShape)
@@ -121,46 +168,60 @@ fun OrangeLoadingPill(
             .border(0.5.dp, edgeColor, CircleShape)
     }
 
-    Row(
+    OrangeAdaptiveLabelRow(
         modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
             .then(surfaceMod)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .defaultMinSize(minHeight = height)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalSpacing = 8.dp,
     ) {
-        OrangeCircularProgressIndicator(
-            size = 16.dp,
-            strokeWidth = 2.dp,
-            color = spinnerColor,
-            trackColor = spinnerColor.copy(alpha = 0.22f),
-        )
-        OrangeText(
-            text = text,
-            modifier = Modifier.weight(1f, fill = false),
-            overflow = TextOverflow.Ellipsis,
-            color = fgColor,
-            fontSize = 12.sp,
-            maxLines = 1,
-            fontWeight = FontWeight.Medium,
-        )
-        if (onCancel != null) {
-            OrangeText(
-                text = cancelText,
-                color = colors.primary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            haptics.perform(OrangeHapticType.Click)
-                            onCancel()
-                        },
-                    )
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+        CompositionLocalProvider(LocalOrangeContentColor provides fgColor) {
+            OrangeCircularProgressIndicator(
+                size = 16.dp,
+                strokeWidth = 2.dp,
+                color = spinnerColor,
+                trackColor = spinnerColor.copy(alpha = 0.22f),
             )
+            OrangeText(
+                text = text,
+                modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                overflow = TextOverflow.Ellipsis,
+                color = fgColor,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                fontWeight = FontWeight.Medium,
+            )
+            if (onCancel != null) {
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 36.dp, minHeight = 28.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                haptics.perform(OrangeHapticType.Click)
+                                onCancel()
+                            },
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrangeText(
+                        text = cancelText,
+                        color = if (enabled) colors.primary else colors.textDisabled,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }

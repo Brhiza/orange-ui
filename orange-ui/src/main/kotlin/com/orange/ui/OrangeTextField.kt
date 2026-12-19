@@ -39,16 +39,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
@@ -130,53 +135,67 @@ fun OrangeTextField(
                 .clip(shape)
                 .background(colors.inputSurface)
                 .border(width = 1.4.dp, color = borderColor, shape = shape)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingContent != null) {
                 leadingContent()
                 Spacer(Modifier.width(8.dp))
             }
-            Box(modifier = Modifier.weight(1f)) {
-                if (value.isEmpty() && placeholder.isNotEmpty()) {
-                    BasicText(
-                        text = placeholder,
-                        style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textHint)),
-                    )
-                }
-                val fieldDesc = label ?: placeholder.takeIf { it.isNotEmpty() }
-                BasicTextField(
-                    value = value,
-                    onValueChange = { next ->
-                        val clamped = if (maxLength != null && maxLength >= 0) next.take(maxLength) else next
-                        onValueChange(clamped)
+            val fieldDesc = label ?: placeholder.takeIf { it.isNotEmpty() }
+            BasicTextField(
+                value = value,
+                onValueChange = { next ->
+                    val clamped = if (maxLength != null && maxLength >= 0) next.takeCodePoints(maxLength) else next
+                    onValueChange(clamped)
+                },
+                enabled = enabled,
+                readOnly = readOnly,
+                singleLine = singleLine,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(if (isError) colors.destructive else colors.primary),
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                visualTransformation = effectiveVisual,
+                interactionSource = interactionSource,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 46.dp)
+                    .semantics {
+                        if (fieldDesc != null) contentDescription = fieldDesc
                     },
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    singleLine = singleLine,
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(if (isError) colors.destructive else colors.primary),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    visualTransformation = effectiveVisual,
-                    interactionSource = interactionSource,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            if (fieldDesc != null) contentDescription = fieldDesc
-                        },
-                )
-            }
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            OrangeText(
+                                text = placeholder,
+                                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
+                                color = colors.textHint,
+                                style = OrangeTheme.typography.body,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
             if (isPassword) {
                 Spacer(Modifier.width(8.dp))
                 OrangeEyeToggleIcon(
                     visible = passwordVisible,
                     tint = colors.textSecondary,
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
+                        .orangeHoverFocus(cornerRadius = 16.dp, enabled = enabled)
                         .clickable(
                             enabled = enabled,
+                            role = Role.Button,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {
@@ -184,9 +203,13 @@ fun OrangeTextField(
                                 passwordVisible = !passwordVisible
                             },
                         )
-                        .padding(4.dp),
+                        .semantics {
+                            contentDescription = if (passwordVisible) "隐藏密码" else "显示密码"
+                        }
+                        .padding(6.dp),
                 )
-            } else if (trailingContent != null) {
+            }
+            if (trailingContent != null) {
                 Spacer(Modifier.width(8.dp))
                 trailingContent()
             }
@@ -259,10 +282,16 @@ fun OrangeSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "搜索",
+    enabled: Boolean = true,
     useGlass: Boolean = true,
     showCancel: Boolean = query.isNotEmpty(),
+    cancelText: String = "取消",
     onCancel: (() -> Unit)? = null,
+    onSearch: ((String) -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    keyboardActions: KeyboardActions? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val shape = remember { G2RoundedCornerShape(22.dp) }
@@ -271,18 +300,23 @@ fun OrangeSearchBar(
     } else {
         Modifier.background(colors.inputSurface)
     }
+    val resolvedActions = keyboardActions ?: KeyboardActions(
+        onSearch = { onSearch?.invoke(query) },
+    )
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.48f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(42.dp)
+                .defaultMinSize(minHeight = 44.dp)
                 .clip(shape)
                 .then(bgMod)
-                .orangeTouchLight(scene = OrangeTouchLightScene.SEARCH_VIEW, shape = shape)
+                .orangeTouchLight(scene = OrangeTouchLightScene.SEARCH_VIEW, shape = shape, enabled = if (enabled) null else false)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -290,28 +324,46 @@ fun OrangeSearchBar(
                 leadingIcon()
                 Spacer(Modifier.width(8.dp))
             }
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    BasicText(
-                        text = placeholder,
-                        style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textHint)),
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = OrangeTheme.typography.body.merge(TextStyle(color = colors.textPrimary)),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                enabled = enabled,
+                singleLine = true,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = resolvedActions,
+                textStyle = OrangeTheme.typography.body.merge(TextStyle(color = colors.textPrimary)),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 44.dp)
+                    .semantics { contentDescription = placeholder },
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            OrangeText(
+                                text = placeholder,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = colors.textHint,
+                                style = OrangeTheme.typography.body,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            if (query.isNotEmpty() && enabled) {
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(colors.textTertiary)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "清除搜索内容"
+                        }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -319,28 +371,53 @@ fun OrangeSearchBar(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
-                        text = "×",
-                        style = OrangeTheme.typography.caption.copy(color = Color.White),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(colors.textSecondary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.size(8.dp)) {
+                            val stroke = 1.6.dp.toPx()
+                            drawLine(colors.cardSurface, Offset.Zero, Offset(size.width, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(colors.cardSurface, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+                        }
+                    }
                 }
+            }
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(6.dp))
+                trailingIcon()
             }
         }
         AnimatedVisibility(visible = showCancel) {
-            BasicText(
-                text = "取消",
-                style = OrangeTheme.typography.button.merge(TextStyle(color = colors.primary)),
+            Box(
                 modifier = Modifier
-                    .padding(start = 12.dp)
+                    .defaultMinSize(minHeight = 44.dp)
+                    .padding(start = 8.dp)
+                    .clip(CircleShape)
+                    .semantics { role = Role.Button }
                     .clickable(
+                        enabled = enabled,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
                             onQueryChange("")
                             onCancel?.invoke()
                         },
-                    ),
-            )
+                    )
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                OrangeText(
+                    text = cancelText,
+                    color = colors.primary,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = OrangeTheme.typography.button,
+                )
+            }
         }
     }
 }

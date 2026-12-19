@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
 
 /**
@@ -54,7 +56,9 @@ fun OrangeEmptyState(
             verticalArrangement = Arrangement.Center,
         ) {
             if (icon != null) {
-                icon()
+                CompositionLocalProvider(LocalOrangeContentColor provides colors.textTertiary) {
+                    icon()
+                }
             } else {
                 Canvas(modifier = Modifier.size(56.dp)) {
                     val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -122,8 +126,6 @@ fun OrangeEmptyState(
                     text = secondaryActionText,
                     onClick = onSecondaryAction,
                     style = OrangeButtonStyle.Outlined,
-                    minHeight = 32.dp,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.orange.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -48,16 +54,6 @@ data class OrangeCalendarDate(
         compareValuesBy(this, other, { it.year }, { it.month }, { it.day })
 }
 
-internal fun isLeapYear(year: Int): Boolean =
-    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
-
-internal fun daysInMonth(year: Int, month: Int): Int = when (month) {
-    1, 3, 5, 7, 8, 10, 12 -> 31
-    4, 6, 9, 11 -> 30
-    2 -> if (isLeapYear(year)) 29 else 28
-    else -> 30
-}
-
 /** 星期日 = 0 .. 星期六 = 6（Tomohiko Sakamoto 算法，零平台 API 依赖）。 */
 internal fun dayOfWeekSundayZero(year: Int, month: Int, day: Int): Int {
     val t = intArrayOf(0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
@@ -65,25 +61,43 @@ internal fun dayOfWeekSundayZero(year: Int, month: Int, day: Int): Int {
     return ((y + y / 4 - y / 100 + y / 400 + t[(month - 1).coerceIn(0, 11)] + day) % 7 + 7) % 7
 }
 
-internal fun buildCalendarMonthCells(year: Int, month: Int): List<OrangeCalendarDate?> {
+internal fun buildCalendarMonthCells(
+    year: Int,
+    month: Int,
+    firstDayOfWeekMonday: Boolean = false,
+    fixedSixRows: Boolean = false,
+): List<OrangeCalendarDate?> {
     val safeMonth = month.coerceIn(1, 12)
-    val offset = dayOfWeekSundayZero(year, safeMonth, 1)
-    val totalDays = daysInMonth(year, safeMonth)
+    val sundayZero = dayOfWeekSundayZero(year, safeMonth, 1)
+    val offset = if (firstDayOfWeekMonday) (sundayZero + 6) % 7 else sundayZero
+    val totalDays = orangeDaysInMonth(year, safeMonth)
     val cells = ArrayList<OrangeCalendarDate?>(42)
     repeat(offset) { cells.add(null) }
     for (d in 1..totalDays) {
         cells.add(OrangeCalendarDate(year, safeMonth, d))
     }
-    while (cells.size % 7 != 0) {
+    val targetSize = if (fixedSixRows) 42 else ((cells.size + 6) / 7) * 7
+    while (cells.size < targetSize) {
         cells.add(null)
     }
     return cells
 }
 
-private val WEEK_LABELS = listOf("日", "一", "二", "三", "四", "五", "六")
+internal fun normalizeCalendarRange(
+    rangeStart: OrangeCalendarDate?,
+    rangeEnd: OrangeCalendarDate?,
+): Pair<OrangeCalendarDate?, OrangeCalendarDate?> =
+    if (rangeStart != null && rangeEnd != null && rangeStart > rangeEnd) {
+        rangeEnd to rangeStart
+    } else {
+        rangeStart to rangeEnd
+    }
+
+private val WEEK_LABELS_SUNDAY = listOf("日", "一", "二", "三", "四", "五", "六")
+private val WEEK_LABELS_MONDAY = listOf("一", "二", "三", "四", "五", "六", "日")
 
 /**
- * Orange UI 阳历月历选择器（支持单选、起止日期区间、日程标记圆点与月份切换）。
+ * Orange UI 阳历月历选择器（支持单选、正/反序起止区间、今日高亮、起止限制、周一首列、固定六行与日程标记）。
  */
 @Composable
 fun OrangeCalendar(
@@ -96,10 +110,23 @@ fun OrangeCalendar(
     rangeStart: OrangeCalendarDate? = null,
     rangeEnd: OrangeCalendarDate? = null,
     markedDays: Set<Int> = emptySet(),
+    today: OrangeCalendarDate? = null,
+    minDate: OrangeCalendarDate? = null,
+    maxDate: OrangeCalendarDate? = null,
+    firstDayOfWeekMonday: Boolean = false,
+    markedDates: Set<OrangeCalendarDate> = emptySet(),
+    fixedSixRows: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val cells = remember(year, month) { buildCalendarMonthCells(year, month) }
+    val safeMonth = month.coerceIn(1, 12)
+    val cells = remember(year, safeMonth, firstDayOfWeekMonday, fixedSixRows) {
+        buildCalendarMonthCells(year, safeMonth, firstDayOfWeekMonday, fixedSixRows)
+    }
+    val (normStart, normEnd) = remember(rangeStart, rangeEnd) {
+        normalizeCalendarRange(rangeStart, rangeEnd)
+    }
+    val weekLabels = if (firstDayOfWeekMonday) WEEK_LABELS_MONDAY else WEEK_LABELS_SUNDAY
     val cardShape = remember { G2RoundedCornerShape(18.dp) }
     val dayShape = remember { G2RoundedCornerShape(12.dp) }
 
@@ -115,31 +142,29 @@ fun OrangeCalendar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            OrangeButton(
-                text = "‹",
-                style = OrangeButtonStyle.Secondary,
-                cornerRadius = 14.dp,
+            CalendarArrowButton(
+                pointingRight = false,
+                contentDescription = "上个月",
                 onClick = {
-                    val prevMonth = if (month <= 1) 12 else month - 1
-                    val prevYear = if (month <= 1) year - 1 else year
+                    val prevMonth = if (safeMonth <= 1) 12 else safeMonth - 1
+                    val prevYear = if (safeMonth <= 1) year - 1 else year
                     onMonthChange(prevYear, prevMonth)
                 },
             )
             BasicText(
-                text = "${year} 年 ${month} 月",
+                text = "${year} 年 ${safeMonth} 月",
                 style = TextStyle(
                     color = colors.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
             )
-            OrangeButton(
-                text = "›",
-                style = OrangeButtonStyle.Secondary,
-                cornerRadius = 14.dp,
+            CalendarArrowButton(
+                pointingRight = true,
+                contentDescription = "下个月",
                 onClick = {
-                    val nextMonth = if (month >= 12) 1 else month + 1
-                    val nextYear = if (month >= 12) year + 1 else year
+                    val nextMonth = if (safeMonth >= 12) 1 else safeMonth + 1
+                    val nextYear = if (safeMonth >= 12) year + 1 else year
                     onMonthChange(nextYear, nextMonth)
                 },
             )
@@ -148,7 +173,7 @@ fun OrangeCalendar(
         Spacer(Modifier.height(10.dp))
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            WEEK_LABELS.forEach { label ->
+            weekLabels.forEach { label ->
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center,
@@ -178,11 +203,14 @@ fun OrangeCalendar(
                         if (cell == null) {
                             Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                         } else {
+                            val isEnabled = (minDate == null || cell >= minDate) && (maxDate == null || cell <= maxDate)
+                            val isToday = today == cell
                             val isSingleSelected = selectedDate == cell
-                            val isStartOrEnd = rangeStart == cell || rangeEnd == cell
-                            val inRange = rangeStart != null && rangeEnd != null &&
-                                cell > rangeStart && cell < rangeEnd
+                            val isStartOrEnd = normStart == cell || normEnd == cell
+                            val inRange = normStart != null && normEnd != null &&
+                                cell > normStart && cell < normEnd
                             val isActive = isSingleSelected || isStartOrEnd
+                            val isMarked = cell.day in markedDays || cell in markedDates
                             val bg = when {
                                 isActive -> colors.primary
                                 inRange -> colors.primary.copy(alpha = 0.14f)
@@ -190,40 +218,51 @@ fun OrangeCalendar(
                             }
                             val fg = when {
                                 isActive -> colors.onPrimary
+                                !isEnabled -> colors.textDisabled
                                 inRange -> colors.primary
+                                isToday -> colors.primary
                                 else -> colors.textPrimary
+                            }
+                            val dayDescription = buildString {
+                                append("${cell.year}年${cell.month}月${cell.day}日")
+                                if (isToday) append("，今天")
+                                if (isMarked) append("，有日程")
+                                if (!isEnabled) append("，不可选")
                             }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
+                                    .orangeLiquidPress(enabled = isEnabled)
                                     .clip(dayShape)
                                     .background(bg)
                                     .then(
-                                        if (isSingleSelected && !isStartOrEnd) {
-                                            Modifier.border(1.dp, colors.primary.copy(alpha = 0.4f), dayShape)
+                                        if (isToday && !isActive) {
+                                            Modifier.border(1.dp, colors.primary.copy(alpha = 0.55f), dayShape)
                                         } else {
                                             Modifier
                                         },
                                     )
-                                    .orangeLiquidPress()
                                     .orangeHoverFocus(
                                         cornerRadius = 12.dp,
-                                        hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                                        focusRingColor = colors.primary.copy(alpha = 0.72f),
+                                        hoverColor = colors.hoverOverlay,
+                                        focusRingColor = colors.focusRing,
+                                        enabled = isEnabled,
                                     )
+                                    .semantics {
+                                        role = Role.Button
+                                        selected = isActive
+                                        contentDescription = dayDescription
+                                    }
                                     .clickable(
+                                        enabled = isEnabled,
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                         onClick = {
                                             haptics.perform(OrangeHapticType.Tick)
                                             onDateClick(cell)
                                         },
-                                    )
-                                    .semantics {
-                                        role = Role.Button
-                                        selected = isActive
-                                    },
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -232,16 +271,22 @@ fun OrangeCalendar(
                                         style = TextStyle(
                                             color = fg,
                                             fontSize = 13.sp,
-                                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                            fontWeight = if (isActive || isToday) FontWeight.SemiBold else FontWeight.Medium,
                                         ),
                                     )
-                                    if (cell.day in markedDays) {
+                                    if (isMarked) {
                                         Spacer(Modifier.height(2.dp))
                                         Box(
                                             modifier = Modifier
                                                 .size(4.dp)
                                                 .clip(CircleShape)
-                                                .background(if (isActive) colors.onPrimary else colors.primary),
+                                                .background(
+                                                    when {
+                                                        isActive -> colors.onPrimary
+                                                        !isEnabled -> colors.textDisabled
+                                                        else -> colors.primary
+                                                    },
+                                                ),
                                         )
                                     }
                                 }
@@ -250,6 +295,61 @@ fun OrangeCalendar(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CalendarArrowButton(
+    pointingRight: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
+    val path = remember { Path() }
+    val btnShape = remember { G2RoundedCornerShape(12.dp) }
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .orangeLiquidPress()
+            .clip(btnShape)
+            .background(colors.buttonGrayFill)
+            .orangeHoverFocus(
+                cornerRadius = 12.dp,
+                hoverColor = colors.hoverOverlay,
+                focusRingColor = colors.focusRing,
+            )
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Tick)
+                    onClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(16.dp)) {
+            path.reset()
+            if (pointingRight) {
+                path.moveTo(size.width * 0.34f, size.height * 0.18f)
+                path.lineTo(size.width * 0.68f, size.height * 0.50f)
+                path.lineTo(size.width * 0.34f, size.height * 0.82f)
+            } else {
+                path.moveTo(size.width * 0.66f, size.height * 0.18f)
+                path.lineTo(size.width * 0.32f, size.height * 0.50f)
+                path.lineTo(size.width * 0.66f, size.height * 0.82f)
+            }
+            drawPath(
+                path = path,
+                color = colors.textPrimary,
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
         }
     }
 }

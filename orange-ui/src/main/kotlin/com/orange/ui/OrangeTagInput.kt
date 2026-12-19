@@ -23,7 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +51,8 @@ fun OrangeTagInput(
     modifier: Modifier = Modifier,
     placeholder: String = "输入标签并添加",
     maxTags: Int = 10,
+    enabled: Boolean = true,
+    onRejected: ((String) -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
@@ -54,8 +61,14 @@ fun OrangeTagInput(
     val chipShape = remember { G2RoundedCornerShape(14.dp) }
 
     fun tryAddTag() {
+        if (!enabled) return
         val clean = draft.trim()
-        if (clean.isEmpty() || tags.size >= maxTags || clean in tags) {
+        if (clean.isEmpty()) {
+            draft = ""
+            return
+        }
+        if (tags.size >= maxTags || clean in tags) {
+            onRejected?.invoke(clean)
             draft = ""
             return
         }
@@ -67,6 +80,7 @@ fun OrangeTagInput(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.48f)
             .clip(cardShape)
             .background(colors.cardSurface)
             .padding(14.dp),
@@ -82,12 +96,13 @@ fun OrangeTagInput(
                         modifier = Modifier
                             .clip(chipShape)
                             .background(colors.primary.copy(alpha = 0.12f))
-                            .orangeHoverFocus(
-                                cornerRadius = 14.dp,
-                                hoverColor = colors.textPrimary.copy(alpha = 0.05f),
-                                focusRingColor = colors.primary.copy(alpha = 0.72f),
-                            )
+                            .orangeHoverFocus(cornerRadius = 14.dp, enabled = enabled)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "移除标签 $tag"
+                            }
                             .clickable(
+                                enabled = enabled,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {
@@ -98,22 +113,16 @@ fun OrangeTagInput(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BasicText(
+                        OrangeText(
                             text = tag,
-                            style = TextStyle(
-                                color = colors.primary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
+                            color = colors.primary,
+                            style = OrangeTheme.typography.label,
                         )
                         Spacer(Modifier.width(5.dp))
-                        BasicText(
+                        OrangeText(
                             text = "×",
-                            style = TextStyle(
-                                color = colors.primary.copy(alpha = 0.8f),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
+                            color = colors.primary.copy(alpha = 0.8f),
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
                         )
                     }
                 }
@@ -130,16 +139,19 @@ fun OrangeTagInput(
                 onValueChange = { draft = it },
                 placeholder = placeholder,
                 singleLine = true,
+                enabled = enabled,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { tryAddTag() }),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
+            val canAdd = enabled && draft.trim().isNotEmpty() && tags.size < maxTags
             OrangeButton(
                 text = "添加",
-                style = OrangeButtonStyle.Primary,
-                enabled = draft.trim().isNotEmpty() && tags.size < maxTags,
+                style = if (canAdd) OrangeButtonStyle.Primary else OrangeButtonStyle.Secondary,
+                enabled = canAdd,
                 cornerRadius = 14.dp,
+                minHeight = 46.dp,
                 onClick = ::tryAddTag,
             )
         }

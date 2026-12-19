@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 
@@ -57,7 +59,7 @@ fun OrangeSwitch(
     )
     val thumbProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = OrangeMotion.defaultSpring(),
+        animationSpec = OrangeMotion.snappySpring(),
         label = "switch_progress",
     )
     val thumbExtraWidth by animateDpAsState(
@@ -67,16 +69,18 @@ fun OrangeSwitch(
     )
 
     val clickMod = if (onCheckedChange != null) {
-        Modifier.clickable(
-            enabled = enabled,
-            interactionSource = interactionSource,
-            indication = null,
-            role = Role.Switch,
-            onClick = {
-                haptics.perform(OrangeHapticType.Confirm)
-                onCheckedChange(!checked)
-            },
-        )
+        Modifier
+            .orangeHoverFocus(cornerRadius = OrangeSpacing.SwitchHeight / 2f, enabled = enabled)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Switch,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Confirm)
+                    onCheckedChange(!checked)
+                },
+            )
     } else {
         Modifier
     }
@@ -86,6 +90,7 @@ fun OrangeSwitch(
             .alpha(if (enabled) 1f else 0.42f)
             .size(OrangeSpacing.SwitchWidth, OrangeSpacing.SwitchHeight)
             .semantics {
+                role = Role.Switch
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                 stateDescription = if (checked) "已开启" else "已关闭"
             }
@@ -101,8 +106,8 @@ fun OrangeSwitch(
         val thumbW = thumbH + thumbExtraWidth.toPx()
         val padding = (size.height - thumbH) / 2f
         val startX = padding
-        val endX = size.width - padding - thumbW
-        val thumbX = startX + (endX - startX) * thumbProgress
+        val endX = (size.width - padding - thumbW).coerceAtLeast(startX)
+        val thumbX = (startX + (endX - startX) * thumbProgress).coerceIn(startX, endX)
         val thumbCorner = thumbH / 2f
 
         // 拇指内填充

@@ -24,10 +24,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +42,7 @@ import com.orange.core.theme.OrangeTheme
 import kotlin.math.abs
 
 /**
- * OriginOS 7 环形参数旋钮：
+ * OriginOS 7 交互式环形参数旋钮（与只读 240° 仪表盘 [OrangeGauge] 区分；亦可按语义名 [OrangeParameterDial] 调用）：
  * 未改动时中心展示图标，改动后显示实时数值并沿外环绘制单向/双向进度弧；支持双击快速归零。
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -54,6 +56,7 @@ fun OrangeCircularGauge(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     bipolar: Boolean = true,
+    enabled: Boolean = true,
     onDoubleTapReset: (() -> Unit)? = null,
     selectedFillColor: Color? = null,
     unselectedFillColor: Color? = null,
@@ -75,32 +78,29 @@ fun OrangeCircularGauge(
     )
     val trackColor = if (selected) accent.copy(alpha = 0.45f) else colors.divider
     val sweepDeg = if (bipolar) {
-        valueFraction.coerceIn(-1f, 1f) * 180f
+        valueFraction.coerceFiniteIn(-1f, 1f) * 180f
     } else {
-        valueFraction.coerceIn(0f, 1f) * 360f
+        valueFraction.coerceFiniteIn(0f, 1f) * 360f
     }
 
     Column(
-        modifier = modifier.width(52.dp),
+        modifier = modifier
+            .width(56.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(if (isModified) accent else Color.Transparent),
-        )
-
-        Box(
-            modifier = Modifier
-                .size(42.dp)
+                .size(46.dp)
                 .clip(CircleShape)
                 .semantics {
                     contentDescription = label
+                    stateDescription = if (isModified) valueText else "默认"
                     this.selected = selected
                 }
                 .combinedClickable(
+                    enabled = enabled,
                     role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -119,7 +119,8 @@ fun OrangeCircularGauge(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val inset = 2.dp.toPx()
-                val diameter = size.minDimension - inset * 2f
+                val diameter = (size.minDimension - inset * 2f).coerceAtLeast(0f)
+                if (diameter <= 0f) return@Canvas
                 drawCircle(color = fillColor, radius = diameter * 0.5f)
                 drawCircle(
                     color = trackColor,
@@ -136,6 +137,12 @@ fun OrangeCircularGauge(
                         size = Size(diameter, diameter),
                         style = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round),
                     )
+                } else if (isModified) {
+                    drawCircle(
+                        color = accent,
+                        radius = 2.dp.toPx(),
+                        center = Offset(size.width * 0.5f, inset),
+                    )
                 }
             }
 
@@ -143,9 +150,10 @@ fun OrangeCircularGauge(
                 OrangeText(
                     text = valueText,
                     color = if (selected) accent else colors.textPrimary,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             } else {
@@ -162,4 +170,42 @@ fun OrangeCircularGauge(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * [OrangeCircularGauge] 的语义别名，明确其“可点击/双击归零的参数旋钮”定位，避免与只读 240° 仪表盘 [OrangeGauge] 混淆。
+ */
+@Composable
+fun OrangeParameterDial(
+    label: String,
+    valueFraction: Float,
+    valueText: String,
+    selected: Boolean,
+    isModified: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    bipolar: Boolean = true,
+    enabled: Boolean = true,
+    onDoubleTapReset: (() -> Unit)? = null,
+    selectedFillColor: Color? = null,
+    unselectedFillColor: Color? = null,
+    accentColor: Color? = null,
+    icon: @Composable (tint: Color) -> Unit,
+) {
+    OrangeCircularGauge(
+        label = label,
+        valueFraction = valueFraction,
+        valueText = valueText,
+        selected = selected,
+        isModified = isModified,
+        onClick = onClick,
+        modifier = modifier,
+        bipolar = bipolar,
+        enabled = enabled,
+        onDoubleTapReset = onDoubleTapReset,
+        selectedFillColor = selectedFillColor,
+        unselectedFillColor = unselectedFillColor,
+        accentColor = accentColor,
+        icon = icon,
+    )
 }

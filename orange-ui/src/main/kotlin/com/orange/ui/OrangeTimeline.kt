@@ -2,6 +2,7 @@ package com.orange.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -17,14 +18,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +59,8 @@ fun OrangeTimeline(
 ) {
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
+    val typography = OrangeTheme.typography
+    val checkPath = remember { Path() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         items.forEachIndexed { idx, item ->
@@ -65,11 +71,18 @@ fun OrangeTimeline(
                 OrangeTimelineNodeStatus.Error -> colors.destructive
                 OrangeTimelineNodeStatus.Pending -> colors.divider
             }
+            val statusLabel = when (item.status) {
+                OrangeTimelineNodeStatus.Completed -> "已完成"
+                OrangeTimelineNodeStatus.Active -> "进行中"
+                OrangeTimelineNodeStatus.Error -> "异常"
+                OrangeTimelineNodeStatus.Pending -> "待处理"
+            }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
+                    .height(IntrinsicSize.Min)
+                    .semantics { stateDescription = statusLabel },
             ) {
                 Column(
                     modifier = Modifier.width(24.dp).fillMaxHeight(),
@@ -80,11 +93,15 @@ fun OrangeTimeline(
                             .padding(top = 4.dp)
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (item.status == OrangeTimelineNodeStatus.Active) {
-                                    nodeColor.copy(alpha = 0.18f)
-                                } else {
-                                    nodeColor
+                            .then(
+                                when (item.status) {
+                                    OrangeTimelineNodeStatus.Active ->
+                                        Modifier.background(nodeColor.copy(alpha = 0.18f))
+                                    OrangeTimelineNodeStatus.Pending ->
+                                        Modifier
+                                            .background(Color.Transparent)
+                                            .border(2.dp, nodeColor, CircleShape)
+                                    else -> Modifier.background(nodeColor)
                                 },
                             ),
                         contentAlignment = Alignment.Center,
@@ -92,13 +109,12 @@ fun OrangeTimeline(
                         when (item.status) {
                             OrangeTimelineNodeStatus.Completed -> {
                                 Canvas(modifier = Modifier.size(9.dp)) {
-                                    val path = Path().apply {
-                                        moveTo(size.width * 0.16f, size.height * 0.52f)
-                                        lineTo(size.width * 0.44f, size.height * 0.78f)
-                                        lineTo(size.width * 0.86f, size.height * 0.24f)
-                                    }
+                                    checkPath.reset()
+                                    checkPath.moveTo(size.width * 0.16f, size.height * 0.52f)
+                                    checkPath.lineTo(size.width * 0.44f, size.height * 0.78f)
+                                    checkPath.lineTo(size.width * 0.86f, size.height * 0.24f)
                                     drawPath(
-                                        path = path,
+                                        path = checkPath,
                                         color = colors.onPrimary,
                                         style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                                     )
@@ -120,14 +136,7 @@ fun OrangeTimeline(
                                         .background(colors.onPrimary),
                                 )
                             }
-                            OrangeTimelineNodeStatus.Pending -> {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.cardSurface),
-                                )
-                            }
+                            OrangeTimelineNodeStatus.Pending -> Unit
                         }
                     }
                     if (!isLast) {
@@ -150,11 +159,11 @@ fun OrangeTimeline(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                     ) {
                         BasicText(
                             text = item.title,
-                            style = TextStyle(
+                            style = typography.listTitle.copy(
                                 color = colors.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
@@ -165,7 +174,9 @@ fun OrangeTimeline(
                             Spacer(Modifier.width(8.dp))
                             BasicText(
                                 text = item.time,
-                                style = TextStyle(
+                                maxLines = 1,
+                                softWrap = false,
+                                style = typography.listSummary.copy(
                                     color = colors.textSecondary,
                                     fontSize = 12.sp,
                                 ),
@@ -176,7 +187,7 @@ fun OrangeTimeline(
                         Spacer(Modifier.height(3.dp))
                         BasicText(
                             text = item.description,
-                            style = TextStyle(
+                            style = typography.listSummary.copy(
                                 color = colors.textSecondary,
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,

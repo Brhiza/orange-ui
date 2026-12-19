@@ -35,9 +35,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -141,7 +143,7 @@ fun OrangeStatusDot(
         pulseAlpha = 0f
     }
 
-    Canvas(modifier = modifier.size(size * 2.2f)) {
+    Canvas(modifier = modifier.size(size * 2.5f)) {
         val r = size.toPx() * 0.5f
         if (pulsing && pulseAlpha > 0.01f) {
             drawCircle(color = color.copy(alpha = pulseAlpha), radius = r * pulseScale)
@@ -190,7 +192,9 @@ fun OrangeStatCard(
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText(
                 text = value,
+                modifier = Modifier.weight(1f, fill = false),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = OrangeTheme.typography.largeTitle.merge(
                     TextStyle(
                         color = colors.textPrimary,
@@ -203,6 +207,8 @@ fun OrangeStatCard(
                 Spacer(Modifier.width(4.dp))
                 BasicText(
                     text = unit,
+                    maxLines = 1,
+                    softWrap = false,
                     style = OrangeTheme.typography.caption.merge(
                         TextStyle(color = colors.textTertiary, fontWeight = FontWeight.Medium),
                     ),
@@ -212,7 +218,7 @@ fun OrangeStatCard(
         }
         if (progress != null) {
             Spacer(Modifier.height(10.dp))
-            OrangeLinearProgressIndicator(progress = progress, height = 5.dp)
+            OrangeLinearProgressIndicator(progress = progress.coerceFiniteIn(0f, 1f), height = 5.dp)
         }
     }
 }
@@ -234,6 +240,7 @@ fun OrangeKeyValueRow(
         modifier
             .fillMaxWidth()
             .clickable(
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
@@ -251,6 +258,7 @@ fun OrangeKeyValueRow(
     ) {
         BasicText(
             text = label,
+            modifier = Modifier.weight(0.45f, fill = false),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
@@ -258,12 +266,14 @@ fun OrangeKeyValueRow(
         Spacer(Modifier.width(12.dp))
         BasicText(
             text = value,
+            modifier = Modifier.weight(1f),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = OrangeTheme.typography.body.merge(
                 TextStyle(
                     color = valueColor,
                     fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.End,
                     fontFamily = if (monospace) FontFamily.Monospace else null,
                 ),
             ),
@@ -283,6 +293,7 @@ fun OrangeStepIndicator(
     if (steps.isEmpty()) return
     val colors = OrangeTheme.colors
     val activeIdx = currentStep.coerceIn(0, steps.lastIndex)
+    val checkPath = remember { Path() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -312,13 +323,12 @@ fun OrangeStepIndicator(
                 ) {
                     if (done) {
                         Canvas(modifier = Modifier.size(11.dp)) {
-                            val p = Path().apply {
-                                moveTo(size.width * 0.16f, size.height * 0.52f)
-                                lineTo(size.width * 0.42f, size.height * 0.78f)
-                                lineTo(size.width * 0.85f, size.height * 0.25f)
-                            }
+                            checkPath.reset()
+                            checkPath.moveTo(size.width * 0.16f, size.height * 0.52f)
+                            checkPath.lineTo(size.width * 0.42f, size.height * 0.78f)
+                            checkPath.lineTo(size.width * 0.85f, size.height * 0.25f)
                             drawPath(
-                                path = p,
+                                path = checkPath,
                                 color = colors.onPrimary,
                                 style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                             )
@@ -354,12 +364,18 @@ fun OrangeStepIndicator(
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             steps.forEachIndexed { index, label ->
                 val highlighted = index <= activeIdx
+                val align = when (index) {
+                    0 -> TextAlign.Start
+                    steps.lastIndex -> TextAlign.End
+                    else -> TextAlign.Center
+                }
                 BasicText(
                     text = label,
+                    modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = OrangeTheme.typography.caption.merge(
@@ -367,6 +383,7 @@ fun OrangeStepIndicator(
                             color = if (highlighted) colors.textPrimary else colors.textTertiary,
                             fontWeight = if (index == activeIdx) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = 11.sp,
+                            textAlign = align,
                         ),
                     ),
                 )

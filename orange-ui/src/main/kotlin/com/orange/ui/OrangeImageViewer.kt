@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.Window
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,14 +13,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -37,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,14 +62,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.LocalOrangeColors
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.OrangeTheme
 import com.orange.core.theme.darkOrangeColorScheme
@@ -127,20 +138,34 @@ fun OrangeImageViewer(
             }
         }
 
+        val density = LocalDensity.current
+        val dismissThresholdPx = with(density) { 88.dp.toPx() }
+        val fadeRangePx = with(density) { 280.dp.toPx().coerceAtLeast(1f) }
+        val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+
         var scale by remember { mutableFloatStateOf(1f) }
         var pan by remember { mutableStateOf(Offset.Zero) }
         var dismissDragY by remember { mutableFloatStateOf(0f) }
+        var isDismissDragging by remember { mutableStateOf(false) }
         var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+        val renderedDragY by animateFloatAsState(
+            targetValue = dismissDragY,
+            animationSpec = OrangeMotion.snappySpring(),
+            label = "viewer_drag_y",
+        )
+        val effectiveDragY = if (isDismissDragging) dismissDragY else renderedDragY
 
         LaunchedEffect(visible) {
             if (visible) {
                 scale = 1f
                 pan = Offset.Zero
                 dismissDragY = 0f
+                isDismissDragging = false
             }
         }
 
-        val backdropAlpha = (1f - abs(dismissDragY) / 560f).coerceIn(0.28f, 1f)
+        val backdropAlpha = (1f - abs(effectiveDragY) / fadeRangePx).coerceIn(0.28f, 1f)
         val hudSurfaceColor = Color(0xB818181C)
         val hudBorderColor = Color.White.copy(alpha = 0.22f)
 
@@ -152,6 +177,7 @@ fun OrangeImageViewer(
             CompositionLocalProvider(
                 LocalOrangeIsDark provides true,
                 LocalOrangeColors provides darkViewerColors,
+                LocalOrangeContentColor provides Color.White,
             ) {
                 Box(
                     modifier = Modifier
@@ -175,37 +201,72 @@ fun OrangeImageViewer(
                                     },
                                 )
                             }
-                            .pointerInput(Unit) {
-                                detectTransformGestures { _, panChange, zoomChange, _ ->
-                                    val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
-                                    scale = nextScale
-                                    pan = clampViewerPan(
-                                        pan = pan + panChange,
-                                        containerWidth = containerSize.width.toFloat(),
-                                        containerHeight = containerSize.height.toFloat(),
-                                        zoom = nextScale,
-                                    )
-                                }
-                            }
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures(
-                                    onDragEnd = {
-                                        if (scale <= 1.05f && dismissDragY > 180f) {
+                            .pointerInput(dismissThresholdPx) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    var totalDx = 0f
+                                    var totalDy = 0f
+                                    var lockedMode = 0 // 0=undecided, 1=dismiss, 2=pass-through, 3=transform
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val pressedCount = event.changes.count { it.pressed }
+                                        if (pressedCount >= 2) {
+                                            if (lockedMode == 1) {
+                                                isDismissDragging = false
+                                                dismissDragY = 0f
+                                            }
+                                            lockedMode = 3
+                                            val zoomChange = event.calculateZoom()
+                                            val panChange = event.calculatePan()
+                                            val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                                            scale = nextScale
+                                            pan = clampViewerPan(
+                                                pan = pan + panChange,
+                                                containerWidth = containerSize.width.toFloat(),
+                                                containerHeight = containerSize.height.toFloat(),
+                                                zoom = nextScale,
+                                            )
+                                            event.changes.forEach { it.consume() }
+                                        } else if (pressedCount == 1) {
+                                            val panChange = event.calculatePan()
+                                            if (scale > 1.05f) {
+                                                lockedMode = 3
+                                                pan = clampViewerPan(
+                                                    pan = pan + panChange,
+                                                    containerWidth = containerSize.width.toFloat(),
+                                                    containerHeight = containerSize.height.toFloat(),
+                                                    zoom = scale,
+                                                )
+                                                event.changes.forEach { it.consume() }
+                                            } else {
+                                                totalDx += panChange.x
+                                                totalDy += panChange.y
+                                                if (lockedMode == 0 && (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop)) {
+                                                    lockedMode = if (abs(totalDy) > abs(totalDx) && totalDy > 0f) 1 else 2
+                                                }
+                                                if (lockedMode == 1) {
+                                                    isDismissDragging = true
+                                                    dismissDragY = (dismissDragY + panChange.y).coerceAtLeast(-dismissThresholdPx * 0.35f)
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+
+                                    if (lockedMode == 1) {
+                                        if (scale <= 1.05f && dismissDragY > dismissThresholdPx) {
                                             haptics.perform(OrangeHapticType.Click)
-                                            onDismissRequest()
+                                            isDismissDragging = false
+                                            latestOnDismiss()
                                         } else {
+                                            isDismissDragging = false
                                             dismissDragY = 0f
                                         }
-                                    },
-                                    onDragCancel = { dismissDragY = 0f },
-                                    onVerticalDrag = { _, dragAmount ->
-                                        if (scale <= 1.05f) {
-                                            dismissDragY = (dismissDragY + dragAmount).coerceAtLeast(-60f)
-                                        }
-                                    },
-                                )
+                                    }
+                                }
                             }
-                            .offset { IntOffset(0, dismissDragY.roundToInt()) }
+                            .offset { IntOffset(0, effectiveDragY.roundToInt()) }
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -222,6 +283,7 @@ fun OrangeImageViewer(
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             .statusBarsPadding()
+                            .displayCutoutPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -229,6 +291,7 @@ fun OrangeImageViewer(
                         if (!title.isNullOrEmpty()) {
                             Box(
                                 modifier = Modifier
+                                    .weight(1f, fill = false)
                                     .orangeGlass(
                                         level = OrangeGlassLevel.L3,
                                         shape = headerPillShape,
@@ -241,11 +304,14 @@ fun OrangeImageViewer(
                             ) {
                                 BasicText(
                                     text = title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = OrangeTheme.typography.sectionHeader.merge(
                                         TextStyle(color = Color.White, fontWeight = FontWeight.SemiBold),
                                     ),
                                 )
                             }
+                            Spacer(modifier = Modifier.width(12.dp))
                         } else {
                             Box(modifier = Modifier.size(1.dp))
                         }
@@ -271,7 +337,7 @@ fun OrangeImageViewer(
                                     indication = null,
                                     onClick = {
                                         haptics.perform(OrangeHapticType.Click)
-                                        onDismissRequest()
+                                        latestOnDismiss()
                                     },
                                 ),
                             contentAlignment = Alignment.Center,
@@ -289,6 +355,7 @@ fun OrangeImageViewer(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
+                                .displayCutoutPadding()
                                 .padding(horizontal = 20.dp, vertical = 20.dp)
                                 .orangeGlass(
                                     level = OrangeGlassLevel.L3,

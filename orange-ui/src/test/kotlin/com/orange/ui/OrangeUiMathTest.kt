@@ -133,4 +133,48 @@ class OrangeUiMathTest {
         assertEquals(500f, zoomed.x, 0.01f)
         assertEquals(-1000f, zoomed.y, 0.01f)
     }
+
+    @Test
+    fun avatarHashEmojiMonogramAndCodePointTruncationAreSafe() {
+        // hashCode == Int.MIN_VALUE previously crashed abs()
+        val minHashColor = resolveAvatarColor("polygenelubricants")
+        assertTrue(minHashColor.alpha > 0f)
+        assertEquals("😀", resolveAvatarMonogram("😀"))
+        assertEquals("😀", resolveAvatarMonogram("😀 Alice"))
+        assertEquals("AB", resolveAvatarMonogram("Alice\t  Bob"))
+        assertEquals("A😀", "A😀B".takeCodePoints(2))
+        assertEquals("", "😀".takeCodePoints(0))
+        assertEquals(31, orangeDaysInMonth(2025, 0))
+        assertEquals(31, orangeDaysInMonth(2025, 13))
+    }
+
+    @Test
+    fun colorPickerHsvRoundTripWheelCenterRatingAndStepperOverflow() {
+        val samples = listOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0x800F77FF.toInt())
+        samples.forEach { argb ->
+            val hsv = orangeRgbToHsv(argb)
+            val a = ((argb ushr 24) and 0xFF) / 255f
+            val rebuilt = orangeHsvToArgb(hsv[0], hsv[1], hsv[2], a)
+            assertEquals("RGB round-trip failed for 0x${argb.toUInt().toString(16)}", argb, rebuilt)
+        }
+        assertEquals(orangeHsvToArgb(0f, 1f, 1f), orangeHsvToArgb(360f, 1f, 1f))
+
+        val (normStart, normEnd) = normalizeCalendarRange(
+            OrangeCalendarDate(2026, 12, 20),
+            OrangeCalendarDate(2026, 12, 10),
+        )
+        assertEquals(OrangeCalendarDate(2026, 12, 10), normStart)
+        assertEquals(OrangeCalendarDate(2026, 12, 20), normEnd)
+        val mondayCells = buildCalendarMonthCells(2026, 12, firstDayOfWeekMonday = true, fixedSixRows = true)
+        assertEquals(42, mondayCells.size)
+        val clampedCells = buildCalendarMonthCells(2026, 13, firstDayOfWeekMonday = false, fixedSixRows = false)
+        assertEquals(31, clampedCells.count { it != null })
+
+        assertEquals(0, resolveWheelCenterIndex(0, 10, 40f, 10))
+        assertEquals(1, resolveWheelCenterIndex(0, 25, 40f, 10))
+        assertEquals(9, resolveWheelCenterIndex(9, 30, 40f, 10))
+        assertEquals(Int.MAX_VALUE, stepOrangeValue(Int.MAX_VALUE, +1, 0..Int.MAX_VALUE))
+        assertEquals(1f, resolveRatingValue(10f, 100f, maxStars = 5, allowHalf = false), 1e-4f)
+        assertEquals(2f, resolveRatingValue(22f, 100f, maxStars = 5, allowHalf = false), 1e-4f)
+    }
 }

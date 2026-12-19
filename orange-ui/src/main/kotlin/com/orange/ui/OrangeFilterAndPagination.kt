@@ -17,6 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,26 +83,30 @@ fun OrangeFilterBar(
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
+    val chipShape = remember { G2RoundedCornerShape(14.dp) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .selectableGroup()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { option ->
-            val selected = option.id == selectedId
+            val isSelected = option.id == selectedId
             val labelText = if (option.count != null) "${option.label} (${option.count})" else option.label
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(14.dp))
-                    .background(if (selected) colors.primary else colors.buttonGrayFill)
+                    .clip(chipShape)
+                    .background(if (isSelected) colors.primary else colors.buttonGrayFill)
                     .orangeHoverFocus(
                         cornerRadius = 14.dp,
-                        hoverColor = colors.cardPressed.copy(alpha = 0.4f),
-                        focusRingColor = colors.primary,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
                     )
+                    .semantics { selected = isSelected }
                     .clickable(
+                        role = Role.RadioButton,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) {
@@ -109,10 +118,11 @@ fun OrangeFilterBar(
                 BasicText(
                     text = labelText,
                     maxLines = 1,
+                    softWrap = false,
                     style = typography.listSummary.copy(
                         fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) colors.onPrimary else colors.buttonGrayText,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) colors.onPrimary else colors.buttonGrayText,
                     ),
                 )
             }
@@ -121,7 +131,66 @@ fun OrangeFilterBar(
 }
 
 /**
- * Compact numbered pagination pill strip with smart ellipsis collapsing.
+ * Multi-select horizontal filter pill strip with optional count badges.
+ */
+@Composable
+fun OrangeMultiFilterBar(
+    options: List<OrangeFilterOption>,
+    selectedIds: Set<String>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OrangeTheme.colors
+    val typography = OrangeTheme.typography
+    val haptics = rememberOrangeHaptics()
+    val chipShape = remember { G2RoundedCornerShape(14.dp) }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            val isSelected = option.id in selectedIds
+            val labelText = if (option.count != null) "${option.label} (${option.count})" else option.label
+            Box(
+                modifier = Modifier
+                    .clip(chipShape)
+                    .background(if (isSelected) colors.primary else colors.buttonGrayFill)
+                    .orangeHoverFocus(
+                        cornerRadius = 14.dp,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
+                    )
+                    .semantics { selected = isSelected }
+                    .clickable(
+                        role = Role.Checkbox,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.perform(OrangeHapticType.SegmentTick)
+                        onToggle(option.id)
+                    }
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
+            ) {
+                BasicText(
+                    text = labelText,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = typography.listSummary.copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) colors.onPrimary else colors.buttonGrayText,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Compact numbered pagination pill strip with smart ellipsis collapsing and horizontal scroll fallback.
  */
 @Composable
 fun OrangePagination(
@@ -136,14 +205,18 @@ fun OrangePagination(
     val safeTotal = totalPages.coerceAtLeast(1)
     val safeCurrent = currentPage.coerceIn(1, safeTotal)
     val tokens = remember(safeCurrent, safeTotal) { buildPaginationTokens(safeCurrent, safeTotal) }
+    val pageShape = remember { G2RoundedCornerShape(10.dp) }
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PaginationArrowButton(
             glyph = "‹",
+            label = "上一页",
             enabled = safeCurrent > 1,
             onClick = {
                 haptics.perform(OrangeHapticType.Tick)
@@ -156,6 +229,8 @@ fun OrangePagination(
                 is OrangePaginationToken.Ellipsis -> {
                     BasicText(
                         text = "…",
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 4.dp),
                         style = typography.listSummary.copy(color = colors.textSecondary),
                     )
@@ -164,14 +239,19 @@ fun OrangePagination(
                     val active = token.number == safeCurrent
                     Box(
                         modifier = Modifier
-                            .clip(G2RoundedCornerShape(10.dp))
+                            .clip(pageShape)
                             .background(if (active) colors.primary else colors.cardSurface)
                             .orangeHoverFocus(
                                 cornerRadius = 10.dp,
-                                hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                                focusRingColor = colors.primary,
+                                hoverColor = colors.hoverOverlay,
+                                focusRingColor = colors.focusRing,
                             )
+                            .semantics {
+                                contentDescription = "第 ${token.number} 页"
+                                selected = active
+                            }
                             .clickable(
+                                role = Role.Button,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) {
@@ -182,6 +262,8 @@ fun OrangePagination(
                     ) {
                         BasicText(
                             text = token.number.toString(),
+                            maxLines = 1,
+                            softWrap = false,
                             style = typography.listSummary.copy(
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -195,6 +277,7 @@ fun OrangePagination(
 
         PaginationArrowButton(
             glyph = "›",
+            label = "下一页",
             enabled = safeCurrent < safeTotal,
             onClick = {
                 haptics.perform(OrangeHapticType.Tick)
@@ -207,23 +290,27 @@ fun OrangePagination(
 @Composable
 private fun PaginationArrowButton(
     glyph: String,
+    label: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
+    val arrowShape = remember { G2RoundedCornerShape(10.dp) }
     Box(
         modifier = Modifier
-            .clip(G2RoundedCornerShape(10.dp))
+            .clip(arrowShape)
             .background(colors.buttonGrayFill)
             .orangeHoverFocus(
                 cornerRadius = 10.dp,
-                hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                focusRingColor = colors.primary,
+                hoverColor = colors.hoverOverlay,
+                focusRingColor = colors.focusRing,
                 enabled = enabled,
             )
+            .semantics { contentDescription = label }
             .clickable(
                 enabled = enabled,
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { onClick() }
@@ -231,9 +318,11 @@ private fun PaginationArrowButton(
     ) {
         BasicText(
             text = glyph,
+            maxLines = 1,
+            softWrap = false,
             style = typography.listTitle.copy(
                 fontSize = 14.sp,
-                color = if (enabled) colors.textPrimary else colors.textSecondary.copy(alpha = 0.4f),
+                color = if (enabled) colors.textPrimary else colors.textDisabled,
             ),
         )
     }

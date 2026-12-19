@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,10 +43,11 @@ data class OrangeTableColumn(
     val title: String,
     val width: Dp = 112.dp,
     val sortable: Boolean = false,
+    val alignment: Alignment.Horizontal = Alignment.Start,
 )
 
 /**
- * 轻量横向可滚动数据表，支持点击表头排序指示与行点击交互。
+ * 轻量横向可滚动数据表，支持列对齐、表头排序指示、行点击与空态插槽。
  */
 @Composable
 fun OrangeDataTable(
@@ -55,108 +58,161 @@ fun OrangeDataTable(
     sortDirection: OrangeTableSortDirection = OrangeTableSortDirection.None,
     onColumnClick: ((Int) -> Unit)? = null,
     onRowClick: ((Int) -> Unit)? = null,
+    emptyContent: (@Composable () -> Unit)? = null,
 ) {
     if (columns.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(16.dp) }
+    val minTableWidth = remember(columns) {
+        columns.fold(16.dp) { acc, col -> acc + col.width }
+    }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(colors.cardSurface)
-            .horizontalScroll(rememberScrollState()),
+            .background(colors.cardSurface),
     ) {
-        Row(
+        val resolvedTableWidth = maxOf(maxWidth, minTableWidth)
+        Column(
             modifier = Modifier
-                .background(colors.inputSurface)
-                .padding(vertical = 10.dp, horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
         ) {
-            columns.forEachIndexed { colIdx, col ->
-                val isSorted = colIdx == sortColumnIndex && sortDirection != OrangeTableSortDirection.None
-                val arrow = when {
-                    !col.sortable -> ""
-                    isSorted && sortDirection == OrangeTableSortDirection.Ascending -> " ↑"
-                    isSorted && sortDirection == OrangeTableSortDirection.Descending -> " ↓"
-                    else -> " ⇅"
-                }
-                val clickMod = if (col.sortable && onColumnClick != null) {
-                    Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            haptics.perform(OrangeHapticType.Tick)
-                            onColumnClick(colIdx)
-                        },
-                    )
-                } else {
-                    Modifier
-                }
-                Box(
+            Column(modifier = Modifier.width(resolvedTableWidth)) {
+                Row(
                     modifier = Modifier
-                        .width(col.width)
-                        .then(clickMod)
-                        .padding(horizontal = 8.dp),
+                        .fillMaxWidth()
+                        .background(colors.inputSurface)
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(
-                        text = "${col.title}$arrow",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            color = if (isSorted) colors.primary else colors.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+                    columns.forEachIndexed { colIdx, col ->
+                        val isSorted = colIdx == sortColumnIndex && sortDirection != OrangeTableSortDirection.None
+                        val arrow = when {
+                            !col.sortable -> ""
+                            isSorted && sortDirection == OrangeTableSortDirection.Ascending -> " ↑"
+                            isSorted && sortDirection == OrangeTableSortDirection.Descending -> " ↓"
+                            else -> " ⇅"
+                        }
+                        val cellAlign = when (col.alignment) {
+                            Alignment.CenterHorizontally -> Alignment.Center
+                            Alignment.End -> Alignment.CenterEnd
+                            else -> Alignment.CenterStart
+                        }
+                        val clickMod = if (col.sortable && onColumnClick != null) {
+                            Modifier.clickable(
+                                role = Role.Button,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    haptics.perform(OrangeHapticType.Tick)
+                                    onColumnClick(colIdx)
+                                },
+                            )
+                        } else {
+                            Modifier
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(col.width)
+                                .then(clickMod)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = cellAlign,
+                        ) {
+                            BasicText(
+                                text = "${col.title}$arrow",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    color = if (isSorted) colors.primary else colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                        }
+                    }
                 }
-            }
-        }
 
-        rows.forEachIndexed { rowIdx, row ->
-            if (rowIdx > 0) OrangeDivider()
-            val rowClick = if (onRowClick != null) {
-                Modifier
-                    .orangeHoverFocus(
-                        cornerRadius = 0.dp,
-                        hoverColor = colors.textPrimary.copy(alpha = 0.04f),
-                        focusRingColor = colors.primary.copy(alpha = 0.72f),
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            haptics.perform(OrangeHapticType.Click)
-                            onRowClick(rowIdx)
-                        },
-                    )
-            } else {
-                Modifier
-            }
+                if (rows.isEmpty()) {
+                    if (emptyContent != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp, horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            emptyContent()
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "暂无数据",
+                                style = OrangeTheme.typography.listSummary.copy(color = colors.textTertiary),
+                            )
+                        }
+                    }
+                } else {
+                    rows.forEachIndexed { rowIdx, row ->
+                        if (rowIdx > 0) OrangeDivider(modifier = Modifier.fillMaxWidth())
+                        val rowClick = if (onRowClick != null) {
+                            Modifier
+                                .orangeHoverFocus(
+                                    cornerRadius = 0.dp,
+                                    hoverColor = colors.hoverOverlay,
+                                    focusRingColor = colors.focusRing,
+                                )
+                                .clickable(
+                                    role = Role.Button,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onRowClick(rowIdx)
+                                    },
+                                )
+                        } else {
+                            Modifier
+                        }
 
-            Row(
-                modifier = Modifier
-                    .then(rowClick)
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                columns.forEachIndexed { colIdx, col ->
-                    Box(
-                        modifier = Modifier
-                            .width(col.width)
-                            .padding(horizontal = 8.dp),
-                    ) {
-                        BasicText(
-                            text = row.getOrElse(colIdx) { "" },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                color = colors.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = if (colIdx == 0) FontWeight.Medium else FontWeight.Normal,
-                            ),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(rowClick)
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            columns.forEachIndexed { colIdx, col ->
+                                val cellAlign = when (col.alignment) {
+                                    Alignment.CenterHorizontally -> Alignment.Center
+                                    Alignment.End -> Alignment.CenterEnd
+                                    else -> Alignment.CenterStart
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(col.width)
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = cellAlign,
+                                ) {
+                                    BasicText(
+                                        text = row.getOrElse(colIdx) { "" },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            color = colors.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (colIdx == 0) FontWeight.Medium else FontWeight.Normal,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

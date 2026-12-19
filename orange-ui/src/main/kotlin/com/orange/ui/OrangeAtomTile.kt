@@ -14,15 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -35,13 +36,13 @@ import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeTouchLight
 
 /**
- * 灵感源自 OriginOS 原子组件的桌面/仪表盘状态磁贴卡片：
- * 支持大号数值状态、激活微染底色、右上角控件槽位（如开关/标签）及底部微图扩展槽。
+ * 灵感源自 OriginOS 原子组件的桌面/仪表盘状态磁贴卡片。
  */
 @Composable
 fun OrangeAtomTile(
@@ -50,6 +51,7 @@ fun OrangeAtomTile(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     active: Boolean = false,
+    enabled: Boolean = true,
     cornerRadius: Dp = 22.dp,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -58,6 +60,7 @@ fun OrangeAtomTile(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val interactive = onClick != null && enabled
 
     val bg by animateColorAsState(
         targetValue = if (active) colors.primary.copy(alpha = 0.11f) else colors.cardSurface,
@@ -70,16 +73,18 @@ fun OrangeAtomTile(
         label = "atom_tile_border",
     )
 
-    val clickMod = if (onClick != null) {
+    val pressScaleMod = if (interactive) {
+        Modifier.orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
+    } else {
         Modifier
-            .orangeLiquidPress(spec = OrangeLiquidSpec.Card)
-            .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape)
-            .orangeHoverFocus(
-                cornerRadius = cornerRadius,
-                hoverColor = colors.textPrimary.copy(alpha = 0.04f),
-                focusRingColor = colors.primary.copy(alpha = 0.72f),
-            )
+    }
+    val innerClickMod = if (onClick != null) {
+        Modifier
+            .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape, enabled = if (enabled) null else false)
+            .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
             .clickable(
+                enabled = enabled,
+                role = Role.Button,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
@@ -94,63 +99,61 @@ fun OrangeAtomTile(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.48f)
+            .then(pressScaleMod)
             .clip(shape)
             .background(bg)
             .border(1.dp, borderColor, shape)
-            .then(clickMod)
+            .then(innerClickMod)
             .padding(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        CompositionLocalProvider(
+            LocalOrangeContentColor provides if (active) colors.primary else colors.textPrimary,
         ) {
-            BasicText(
-                text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                OrangeText(
+                    text = title,
                     color = if (active) colors.primary else colors.textSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            if (trailing != null) {
-                Spacer(Modifier.width(8.dp))
-                trailing()
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.label,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
-        BasicText(
-            text = value,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(
+            OrangeText(
+                text = value,
                 color = colors.textPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-        )
-
-        if (!subtitle.isNullOrEmpty()) {
-            Spacer(Modifier.height(3.dp))
-            BasicText(
-                text = subtitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    color = colors.textSecondary,
-                    fontSize = 12.sp,
-                ),
+                style = OrangeTheme.typography.headline.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
             )
-        }
 
-        if (footer != null) {
-            Spacer(Modifier.height(10.dp))
-            footer()
+            if (!subtitle.isNullOrEmpty()) {
+                Spacer(Modifier.height(3.dp))
+                OrangeText(
+                    text = subtitle,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.listSummary,
+                )
+            }
+
+            if (footer != null) {
+                Spacer(Modifier.height(10.dp))
+                footer()
+            }
         }
     }
 }

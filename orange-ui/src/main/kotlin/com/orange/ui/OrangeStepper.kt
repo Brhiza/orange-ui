@@ -2,6 +2,7 @@ package com.orange.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -44,11 +47,12 @@ import kotlinx.coroutines.launch
 
 internal fun stepOrangeValue(current: Int, delta: Int, range: IntRange): Int {
     if (range.isEmpty()) return current
-    return (current + delta).coerceIn(range.first, range.last)
+    val next = (current.toLong() + delta.toLong()).coerceIn(range.first.toLong(), range.last.toLong())
+    return next.toInt()
 }
 
 /**
- * OriginOS 7 数值步进器（G2 圆角胶囊 `-  值  +`，支持长按连续加减与边界震感拦截）。
+ * OriginOS 7 数值步进器（G2 圆角胶囊 `-  值  +`，支持长按连续加减、无障碍点击与防溢出）。
  */
 @Composable
 fun OrangeStepper(
@@ -68,10 +72,10 @@ fun OrangeStepper(
 
     Row(
         modifier = modifier
+            .alpha(if (enabled) 1f else 0.48f)
             .height(38.dp)
             .clip(containerShape)
             .background(colors.inputSurface)
-            .alpha(if (enabled) 1f else 0.45f)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -92,15 +96,11 @@ fun OrangeStepper(
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(
+            OrangeText(
                 text = formatter(value),
                 maxLines = 1,
-                style = OrangeTheme.typography.button.merge(
-                    TextStyle(
-                        color = colors.textPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                ),
+                color = colors.textPrimary,
+                style = OrangeTheme.typography.button.merge(TextStyle(fontWeight = FontWeight.SemiBold)),
             )
         }
 
@@ -137,18 +137,34 @@ private fun StepperActionButton(
         modifier = Modifier
             .width(34.dp)
             .height(32.dp)
+            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
             .clip(btnShape)
             .background(if (enabled) colors.cardSurface else Color.Transparent)
-            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
+            .orangeHoverFocus(cornerRadius = 11.dp, enabled = enabled)
+            .focusable(enabled = enabled)
             .semantics {
                 role = Role.Button
                 contentDescription = description
+                if (!enabled) {
+                    disabled()
+                } else {
+                    onClick(label = description) {
+                        val next = stepOrangeValue(latestValue, delta, range)
+                        if (next != latestValue) {
+                            haptics.perform(OrangeHapticType.Tick)
+                            latestOnChange(next)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                }
             }
             .pointerInput(enabled, delta, range) {
                 if (!enabled) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
-                        awaitFirstDown(requireUnconsumed = false)
+                        awaitFirstDown(requireUnconsumed = true)
                         val repeatJob = scope.launch {
                             var running = stepOrangeValue(latestValue, delta, range)
                             if (running != latestValue) {
@@ -165,8 +181,11 @@ private fun StepperActionButton(
                                 delay(90)
                             }
                         }
-                        waitForUpOrCancellation()
-                        repeatJob.cancel()
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            repeatJob.cancel()
+                        }
                     }
                 }
             },

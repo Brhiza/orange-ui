@@ -55,8 +55,10 @@ fun OrangeCallout(
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
+    val cardShape = remember { G2RoundedCornerShape(16.dp) }
+    val barShape = remember { G2RoundedCornerShape(2.dp) }
     val accent = when (tone) {
-        OrangeCalloutTone.Info -> colors.primary
+        OrangeCalloutTone.Info -> colors.info
         OrangeCalloutTone.Success -> colors.success
         OrangeCalloutTone.Warning -> colors.warning
         OrangeCalloutTone.Destructive -> colors.destructive
@@ -66,7 +68,7 @@ fun OrangeCallout(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(G2RoundedCornerShape(16.dp))
+            .clip(cardShape)
             .background(accent.copy(alpha = 0.09f))
             .padding(12.dp),
     ) {
@@ -74,7 +76,7 @@ fun OrangeCallout(
             modifier = Modifier
                 .width(4.dp)
                 .fillMaxHeight()
-                .clip(G2RoundedCornerShape(2.dp))
+                .clip(barShape)
                 .background(accent),
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -116,7 +118,10 @@ fun OrangeReadMoreText(
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val safeMaxLines = collapsedMaxLines.coerceAtLeast(1)
+    val toggleShape = remember { G2RoundedCornerShape(8.dp) }
+    var expanded by rememberSaveable(text, safeMaxLines) { mutableStateOf(false) }
+    var canExpand by remember(text, safeMaxLines) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -126,35 +131,43 @@ fun OrangeReadMoreText(
     ) {
         BasicText(
             text = text,
-            maxLines = if (expanded) Int.MAX_VALUE else collapsedMaxLines,
+            maxLines = if (expanded) Int.MAX_VALUE else safeMaxLines,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { result ->
+                if (!expanded) {
+                    canExpand = result.hasVisualOverflow
+                }
+            },
             style = typography.body.copy(
                 lineHeight = 21.sp,
                 color = colors.textPrimary,
             ),
         )
-        BasicText(
-            text = if (expanded) collapseLabel else expandLabel,
-            modifier = Modifier
-                .clip(G2RoundedCornerShape(8.dp))
-                .orangeHoverFocus(
-                    cornerRadius = 8.dp,
-                    hoverColor = colors.cardPressed.copy(alpha = 0.45f),
-                    focusRingColor = colors.primary,
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    haptics.perform(OrangeHapticType.Tick)
-                    expanded = !expanded
-                }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            style = typography.listSummary.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.primary,
-            ),
-        )
+        if (expanded || canExpand) {
+            BasicText(
+                text = if (expanded) collapseLabel else expandLabel,
+                modifier = Modifier
+                    .clip(toggleShape)
+                    .orangeHoverFocus(
+                        cornerRadius = 8.dp,
+                        hoverColor = colors.hoverOverlay,
+                        focusRingColor = colors.focusRing,
+                    )
+                    .clickable(
+                        role = androidx.compose.ui.semantics.Role.Button,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.perform(OrangeHapticType.Tick)
+                        expanded = !expanded
+                    }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                style = typography.listSummary.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.primary,
+                ),
+            )
+        }
     }
 }

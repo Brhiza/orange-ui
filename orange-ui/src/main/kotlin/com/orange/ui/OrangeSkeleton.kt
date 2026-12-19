@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,53 +17,59 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 
 /**
- * OriginOS 7 斜向扫光骨架屏占位块（自动适配浅色与纯黑 OLED 深色模式）。
+ * OriginOS 7 斜向扫光骨架屏占位块（在绘制阶段按实际宽度映射归一化相位，兼容平板/折叠屏宽屏且零组合期重组）。
  */
 @Composable
 fun OrangeSkeleton(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
 ) {
-    val isDark = OrangeTheme.isDark
+    val colors = OrangeTheme.colors
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
-    val base = if (isDark) Color(0xFF2A2A2D) else Color(0xFFE7E7EC)
-    val highlight = if (isDark) Color(0xFF3E3E44) else Color(0xFFF6F6FA)
+    val base = lerp(colors.cardSurface, colors.textPrimary, 0.08f)
+    val highlight = lerp(colors.cardSurface, colors.textPrimary, 0.16f)
 
     val transition = rememberInfiniteTransition(label = "orange_skeleton")
-    val shift by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
+    val phase = transition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1250, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "skeleton_shift",
-    )
-
-    val brush = Brush.linearGradient(
-        colors = listOf(base, highlight, base),
-        start = Offset(shift, 0f),
-        end = Offset(shift + 320f, 180f),
+        label = "skeleton_phase",
     )
 
     Box(
         modifier = modifier
             .clip(shape)
-            .background(brush),
+            .drawBehind {
+                val p = phase.value
+                val w = size.width.coerceAtLeast(1f)
+                val band = w * 0.48f
+                val startX = p * w - band
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(base, highlight, base),
+                        start = Offset(startX, 0f),
+                        end = Offset(startX + band, size.height),
+                    ),
+                )
+            },
     )
 }
 

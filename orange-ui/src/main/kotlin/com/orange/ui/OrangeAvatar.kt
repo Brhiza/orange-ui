@@ -16,15 +16,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
-import kotlin.math.abs
 
 private val AvatarPalette = listOf(
     Color(0xFF0F77FF),
@@ -36,28 +38,40 @@ private val AvatarPalette = listOf(
     Color(0xFF3F51B5),
 )
 
+private fun firstCodePoint(text: String): Int =
+    if (text.isEmpty()) 0 else text.codePointAt(0)
+
+private fun codePointString(cp: Int): String =
+    String(Character.toChars(cp))
+
 internal fun resolveAvatarMonogram(name: String): String {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "?"
-    val words = trimmed.split(' ').filter { it.isNotEmpty() }
-    val firstChar = words[0].first()
-    return if (words.size >= 2 && firstChar.code in 0x20..0x7E && words[1].first().code in 0x20..0x7E) {
-        "${firstChar.uppercaseChar()}${words[1].first().uppercaseChar()}"
+    val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val firstCp = firstCodePoint(words[0])
+    val isAsciiFirst = firstCp in 0x21..0x7E
+    return if (words.size >= 2 && isAsciiFirst) {
+        val secondCp = firstCodePoint(words[1])
+        if (secondCp in 0x21..0x7E) {
+            "${codePointString(firstCp).uppercase()}${codePointString(secondCp).uppercase()}"
+        } else {
+            codePointString(firstCp).uppercase()
+        }
     } else {
-        firstChar.uppercaseChar().toString()
+        codePointString(firstCp).uppercase()
     }
 }
 
 internal fun resolveAvatarColor(seed: String): Color {
     if (seed.isEmpty()) return AvatarPalette.first()
-    val idx = abs(seed.hashCode()) % AvatarPalette.size
+    val idx = (seed.hashCode() and 0x7FFFFFFF) % AvatarPalette.size
     return AvatarPalette[idx]
 }
 
 /**
  * OriginOS 7 头像组件（零外部图片依赖）：
  * - 默认圆形，传 `cornerRadius` 可切换为 G2 平滑圆角方形；
- * - 未传自定义 [content] 时根据 [name] 自动生成高可读单/双字与和谐背景色；
+ * - 未传自定义 [content] 时根据 [name] 自动生成高可读单/双字（兼容 Emoji 代理对）与和谐背景色；
  * - 支持右下角在线/运行态状态点 [statusColor]。
  */
 @Composable
@@ -69,6 +83,7 @@ fun OrangeAvatar(
     backgroundColor: Color? = null,
     contentColor: Color = Color.White,
     statusColor: Color? = null,
+    contentDescription: String? = name,
     content: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
@@ -79,7 +94,17 @@ fun OrangeAvatar(
     val monogram = remember(name) { resolveAvatarMonogram(name) }
     val dotSize = (size * 0.26f).coerceIn(8.dp, 13.dp)
 
-    Box(modifier = modifier.size(size)) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(
+                if (!contentDescription.isNullOrEmpty()) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -140,11 +165,12 @@ fun OrangeAvatarGroup(
     val visibleCount = maxVisible.coerceAtLeast(1)
     val visibleNames = names.take(visibleCount)
     val overflow = names.size - visibleNames.size
+    val overlap = (-size * 0.25f)
 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy((-8).dp),
+        horizontalArrangement = Arrangement.spacedBy(overlap),
     ) {
         visibleNames.forEachIndexed { idx, name ->
             OrangeAvatar(
@@ -166,11 +192,13 @@ fun OrangeAvatarGroup(
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
-                    text = "+$overflow",
+                    text = if (overflow > 99) "99+" else "+$overflow",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = OrangeTheme.typography.caption.merge(
                         TextStyle(
                             color = colors.textPrimary,
-                            fontSize = 10.sp,
+                            fontSize = (size.value * 0.32f).coerceIn(9f, 13f).sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
                     ),

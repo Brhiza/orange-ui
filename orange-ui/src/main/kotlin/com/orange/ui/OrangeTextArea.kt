@@ -102,40 +102,43 @@ fun OrangeTextArea(
                 .border(width = 1.4.dp, color = borderColor, shape = shape)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Box(
+            val safeMinLines = minLines.coerceAtLeast(1)
+            val safeMaxLines = maxLines.coerceAtLeast(safeMinLines)
+            val desc = label ?: placeholder.takeIf { it.isNotEmpty() }
+            BasicTextField(
+                value = value,
+                onValueChange = { next ->
+                    val clamped = if (maxLength != null && maxLength >= 0) next.takeCodePoints(maxLength) else next
+                    onValueChange(clamped)
+                },
+                enabled = enabled,
+                readOnly = readOnly,
+                minLines = safeMinLines,
+                maxLines = safeMaxLines,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(if (isError) colors.destructive else colors.primary),
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                interactionSource = interactionSource,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = (minLines.coerceAtLeast(2) * 22).dp),
-            ) {
-                if (value.isEmpty() && placeholder.isNotEmpty()) {
-                    BasicText(
-                        text = placeholder,
-                        style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textHint)),
-                    )
-                }
-                val desc = label ?: placeholder.takeIf { it.isNotEmpty() }
-                BasicTextField(
-                    value = value,
-                    onValueChange = { next ->
-                        val clamped = if (maxLength != null && maxLength >= 0) next.take(maxLength) else next
-                        onValueChange(clamped)
+                    .defaultMinSize(minHeight = (safeMinLines.coerceAtLeast(2) * 22).dp)
+                    .semantics {
+                        if (desc != null) contentDescription = desc
                     },
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    minLines = minLines,
-                    maxLines = maxLines,
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(if (isError) colors.destructive else colors.primary),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    interactionSource = interactionSource,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            if (desc != null) contentDescription = desc
-                        },
-                )
-            }
+                decorationBox = { innerTextField ->
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            OrangeText(
+                                text = placeholder,
+                                color = colors.textHint,
+                                style = OrangeTheme.typography.body,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
 
             if (footerActions != null || maxLength != null) {
                 Spacer(Modifier.height(8.dp))
@@ -162,13 +165,12 @@ fun OrangeTextArea(
             }
         }
 
-        val hintMsg = if (isError) errorText else supportingText
+        val hintMsg = if (isError && !errorText.isNullOrEmpty()) errorText else supportingText
         AnimatedVisibility(visible = !hintMsg.isNullOrEmpty()) {
-            BasicText(
+            OrangeText(
                 text = hintMsg.orEmpty(),
-                style = OrangeTheme.typography.caption.merge(
-                    TextStyle(color = if (isError) colors.destructive else colors.textSecondary),
-                ),
+                color = if (isError) colors.destructive else colors.textSecondary,
+                style = OrangeTheme.typography.listSummary,
             )
         }
     }

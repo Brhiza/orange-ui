@@ -4,14 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -34,10 +33,13 @@ import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.OrangeTouchLightScene
+import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
 
 /**
@@ -49,11 +51,12 @@ fun OrangeSplitButton(
     onPrimaryClick: () -> Unit,
     onSecondaryClick: () -> Unit,
     modifier: Modifier = Modifier,
+    style: OrangeButtonStyle = OrangeButtonStyle.Primary,
     enabled: Boolean = true,
     loading: Boolean = false,
     loadingText: String? = null,
-    height: Dp = 32.dp,
-    cornerRadius: Dp = 10.dp,
+    height: Dp = 44.dp,
+    cornerRadius: Dp = 22.dp,
     containerColor: Color? = null,
     contentColor: Color? = null,
     disabledContainerColor: Color? = null,
@@ -64,32 +67,48 @@ fun OrangeSplitButton(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val active = enabled && !loading
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val bg = if (active || loading) {
-        containerColor ?: colors.primary
+        containerColor ?: when (style) {
+            OrangeButtonStyle.Primary -> colors.primary
+            OrangeButtonStyle.Secondary, OrangeButtonStyle.Destructive -> colors.buttonGrayFill
+            OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined, OrangeButtonStyle.Ghost -> Color.Transparent
+        }
     } else {
-        disabledContainerColor ?: colors.buttonGrayFill
+        disabledContainerColor ?: colors.surfaceDisabled
     }
     val fg = if (active || loading) {
-        contentColor ?: colors.onPrimary
+        contentColor ?: when (style) {
+            OrangeButtonStyle.Primary -> colors.onPrimary
+            OrangeButtonStyle.Secondary -> colors.buttonGrayText
+            OrangeButtonStyle.Destructive -> colors.destructive
+            OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined -> colors.textPrimary
+            OrangeButtonStyle.Ghost -> colors.primary
+        }
     } else {
-        disabledContentColor ?: colors.textTertiary
+        disabledContentColor ?: colors.textDisabled
     }
-    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val bgMod = if (style == OrangeButtonStyle.Glass && containerColor == null && (active || loading)) {
+        Modifier.orangeGlass(level = OrangeGlassLevel.L1, shape = shape, cornerRadius = cornerRadius)
+    } else {
+        Modifier.background(bg)
+    }
     val displayText = if (loading) loadingText.orEmpty().ifEmpty { text } else text
 
-    Row(
+    OrangeAdaptiveLabelRow(
         modifier = modifier
             .height(height)
-            .clip(shape)
-            .background(bg)
             .orangeLiquidPress(enabled = active, spec = OrangeLiquidSpec.Button)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = active),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(shape)
+            .then(bgMod)
+            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (active) null else false),
+        fillFlexWhenBounded = true,
     ) {
-        Row(
+        OrangeAdaptiveLabelRow(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .layoutId(ORANGE_FLEX_LABEL_ID)
                 .fillMaxHeight()
+                .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
                 .clickable(
                     enabled = active,
                     interactionSource = remember { MutableInteractionSource() },
@@ -100,9 +119,9 @@ fun OrangeSplitButton(
                         onPrimaryClick()
                     },
                 )
-                .padding(start = 11.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 12.dp, end = 8.dp),
+            horizontalSpacing = 5.dp,
+            centerContentHorizontally = true,
         ) {
             if (loading) {
                 OrangeCircularProgressIndicator(
@@ -114,7 +133,7 @@ fun OrangeSplitButton(
             }
             OrangeText(
                 text = displayText,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
                 overflow = TextOverflow.Ellipsis,
                 color = fg,
                 fontSize = 12.sp,
@@ -123,15 +142,17 @@ fun OrangeSplitButton(
                 softWrap = false,
             )
         }
-        Box(
-            modifier = Modifier
-                .width(0.8.dp)
-                .height(14.dp)
-                .background(fg.copy(alpha = if (active) 0.34f else 0.18f)),
+        OrangeVerticalDivider(
+            topIndent = 10.dp,
+            bottomIndent = 10.dp,
+            thickness = 0.8.dp,
+            color = fg.copy(alpha = if (active) 0.34f else 0.18f),
         )
         Box(
             modifier = Modifier
                 .fillMaxHeight()
+                .widthIn(min = 34.dp)
+                .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
                 .semantics {
                     role = Role.Button
                     contentDescription = secondaryContentDescription
@@ -151,14 +172,14 @@ fun OrangeSplitButton(
             if (secondaryIcon != null) {
                 secondaryIcon(fg)
             } else {
+                val chevronPath = remember { Path() }
                 Canvas(modifier = Modifier.size(12.dp)) {
-                    val path = Path().apply {
-                        moveTo(size.width * 0.20f, size.height * 0.36f)
-                        lineTo(size.width * 0.50f, size.height * 0.66f)
-                        lineTo(size.width * 0.80f, size.height * 0.36f)
-                    }
+                    chevronPath.reset()
+                    chevronPath.moveTo(size.width * 0.20f, size.height * 0.36f)
+                    chevronPath.lineTo(size.width * 0.50f, size.height * 0.66f)
+                    chevronPath.lineTo(size.width * 0.80f, size.height * 0.36f)
                     drawPath(
-                        path = path,
+                        path = chevronPath,
                         color = fg,
                         style = Stroke(
                             width = 1.6.dp.toPx(),

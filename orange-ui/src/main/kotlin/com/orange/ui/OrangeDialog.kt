@@ -17,13 +17,20 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +65,7 @@ import com.orange.glass.orangeGlass
 fun OrangeDialog(
     visible: Boolean,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
     title: String? = null,
     confirmText: String? = null,
     onConfirm: (() -> Unit)? = null,
@@ -67,6 +77,7 @@ fun OrangeDialog(
     onNeutral: (() -> Unit)? = null,
     maxWidth: Dp = OrangeSpacing.DialogMaxWidthFold,
     dismissOnClickOutside: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     useGlass: Boolean = true,
     containerColor: Color? = null,
     scrollable: Boolean = false,
@@ -81,10 +92,19 @@ fun OrangeDialog(
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 dismissOnClickOutside = dismissOnClickOutside,
+                dismissOnBackPress = dismissOnBackPress,
+                decorFitsSystemWindows = false,
             ),
         ) {
-            Box(modifier = Modifier.imePadding()) {
+            Box(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .imePadding(),
+            ) {
                 OrangeDialogCard(
+                    modifier = modifier,
                     title = title,
                     confirmText = confirmText,
                     onConfirm = onConfirm,
@@ -130,10 +150,13 @@ fun OrangeDialog(
                         .fillMaxSize()
                         .background(colors.scrim)
                         .clickable(
-                            enabled = dismissOnClickOutside,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { if (transitionState.targetState) onDismissRequest() },
+                            onClick = {
+                                if (dismissOnClickOutside && transitionState.targetState) {
+                                    onDismissRequest()
+                                }
+                            },
                         ),
                 )
             }
@@ -149,13 +172,18 @@ fun OrangeDialog(
                 ),
             ) {
                 Box(
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
                 ) {
                     OrangeDialogCard(
+                        modifier = modifier,
                         title = title,
                         confirmText = confirmText,
                         onConfirm = onConfirm,
@@ -180,12 +208,12 @@ fun OrangeDialog(
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
@@ -195,6 +223,7 @@ fun OrangeDialog(
 
 @Composable
 private fun OrangeDialogCard(
+    modifier: Modifier = Modifier,
     title: String?,
     confirmText: String?,
     onConfirm: (() -> Unit)?,
@@ -215,8 +244,19 @@ private fun OrangeDialogCard(
     val colors = OrangeTheme.colors
     val windowInfo = OrangeTheme.windowInfo
     val shape = remember { G2RoundedCornerShape(OrangeSpacing.DialogCornerRadius) }
-    val outerMargin = if (windowInfo.isFoldInner) OrangeSpacing.DialogMarginFold else OrangeSpacing.DialogMarginPhone
-    val surfaceMod = if (useGlass) {
+    val outerMargin = windowInfo.adaptiveSpec.dialogMargin
+    val effectiveMaxWidth = if (maxWidth == OrangeSpacing.DialogMaxWidthFold) {
+        windowInfo.adaptiveSpec.dialogMaxWidth
+    } else {
+        maxWidth
+    }
+    val effectiveContentPadding = if (windowInfo.isCompactHeight && contentPadding == PaddingValues(24.dp)) {
+        PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+    } else {
+        contentPadding
+    }
+    val maxBodyHeight = (windowInfo.heightDp - 180.dp).coerceIn(120.dp, 360.dp)
+    val surfaceMod = if (useGlass && containerColor == null) {
         Modifier.orangeGlass(
             level = OrangeGlassLevel.L4,
             shape = shape,
@@ -230,23 +270,25 @@ private fun OrangeDialogCard(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = outerMargin)
-            .widthIn(max = maxWidth)
+            .widthIn(max = effectiveMaxWidth)
             .fillMaxWidth()
             .then(surfaceMod)
-            .padding(contentPadding),
+            .padding(effectiveContentPadding),
     ) {
         if (!title.isNullOrEmpty()) {
-            BasicText(
+            OrangeText(
                 text = title,
-                style = OrangeTheme.typography.dialogTitle.merge(TextStyle(color = colors.textPrimary)),
+                color = colors.textPrimary,
+                style = OrangeTheme.typography.dialogTitle,
+                modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(12.dp))
         }
 
         val scrollModifier = if (scrollable) {
-            Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+            Modifier.heightIn(max = maxBodyHeight).verticalScroll(rememberScrollState())
         } else {
             Modifier
         }
@@ -255,34 +297,40 @@ private fun OrangeDialogCard(
             content = content,
         )
 
-        if (confirmText != null || dismissText != null || neutralText != null) {
+        val hasNeutral = neutralText != null && onNeutral != null
+        val hasDismiss = dismissText != null && onDismiss != null
+        val hasConfirm = confirmText != null && onConfirm != null
+        if (hasNeutral || hasDismiss || hasConfirm) {
             Spacer(Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (neutralText != null && onNeutral != null) {
+                if (hasNeutral) {
                     OrangeButton(
-                        text = neutralText,
-                        onClick = onNeutral,
+                        text = neutralText!!,
+                        onClick = onNeutral!!,
                         style = OrangeButtonStyle.Secondary,
+                        minHeight = OrangeSpacing.DialogButtonMinHeight,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (dismissText != null && onDismiss != null) {
+                if (hasDismiss) {
                     OrangeButton(
-                        text = dismissText,
-                        onClick = onDismiss,
+                        text = dismissText!!,
+                        onClick = onDismiss!!,
                         style = OrangeButtonStyle.Secondary,
+                        minHeight = OrangeSpacing.DialogButtonMinHeight,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (confirmText != null && onConfirm != null) {
+                if (hasConfirm) {
                     OrangeButton(
-                        text = confirmText,
-                        onClick = onConfirm,
+                        text = confirmText!!,
+                        onClick = onConfirm!!,
                         style = if (destructiveConfirm) OrangeButtonStyle.Destructive else OrangeButtonStyle.Primary,
                         enabled = confirmEnabled,
+                        minHeight = OrangeSpacing.DialogButtonMinHeight,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -292,6 +340,7 @@ private fun OrangeDialogCard(
 }
 
 /** Retains the original positional call and JVM signature. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
 @Composable
 fun OrangeDialog(
     visible: Boolean,

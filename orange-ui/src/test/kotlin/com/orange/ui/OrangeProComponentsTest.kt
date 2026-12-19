@@ -83,4 +83,37 @@ class OrangeProComponentsTest {
             buildPaginationTokens(currentPage = 5, totalPages = 12),
         )
     }
+
+    @Test
+    fun chartsAndMathGuardNonFiniteOverflowAndSubUnitDonut() {
+        assertEquals(0f, Float.NaN.coerceFiniteIn(0f, 1f), 1e-4f)
+        assertEquals(0f, Float.POSITIVE_INFINITY.coerceFiniteIn(0f, 1f), 1e-4f)
+        assertEquals(0f, Float.NEGATIVE_INFINITY.coerceFiniteIn(0f, 1f), 1e-4f)
+        assertEquals(0.5f, Float.NaN.coerceFiniteIn(0f, 1f, fallback = 0.5f), 1e-4f)
+
+        val barNonFinite = normalizeBarRatios(listOf(Float.NaN, Float.POSITIVE_INFINITY, -5f, 10f))
+        assertEquals(listOf(0f, 0f, 0f, 1f), barNonFinite)
+        val barHuge = normalizeBarRatios(listOf(Float.MAX_VALUE, Float.MAX_VALUE / 2f))
+        assertEquals(1f, barHuge[0], 1e-4f)
+        assertEquals(0.5f, barHuge[1], 1e-4f)
+
+        val donutSubUnitPct = buildDonutPercentages(listOf(0.2f, 0.3f))
+        assertEquals(listOf(40, 60), donutSubUnitPct)
+        val donutBad = buildDonutSweepAngles(listOf(Float.NaN, Float.NEGATIVE_INFINITY, 1f, 1f), gapDegrees = 5f)
+        assertEquals(0f, donutBad[0], 1e-4f)
+        assertEquals(0f, donutBad[1], 1e-4f)
+        assertEquals(350f, donutBad.sum(), 0.01f)
+
+        val cmpBad = buildComparisonRatios(listOf(Float.NaN, Float.MAX_VALUE, Float.MAX_VALUE))
+        assertEquals(0f, cmpBad[0], 1e-4f)
+        assertEquals(0.5f, cmpBad[1], 1e-4f)
+        assertEquals(0.5f, cmpBad[2], 1e-4f)
+
+        val sparkBad = normalizeSparklinePoints(listOf(Float.NaN, 0f, 10f, Float.POSITIVE_INFINITY))
+        assertEquals(listOf(0.5f, 0f, 1f, 0.5f), sparkBad)
+        val sparkHuge = normalizeSparklinePoints(listOf(-Float.MAX_VALUE, 0f, Float.MAX_VALUE))
+        assertEquals(0f, sparkHuge[0], 1e-4f)
+        assertEquals(0.5f, sparkHuge[1], 1e-4f)
+        assertEquals(1f, sparkHuge[2], 1e-4f)
+    }
 }
