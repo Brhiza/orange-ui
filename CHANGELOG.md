@@ -2,11 +2,29 @@
 
 All notable changes to **Orange UI（橘子）** are documented in this file.
 
+## [0.5.0-alpha03] - 2026-12-20
+
+### 五形态多端体验统一对齐与实机复检
+- **统一自适应规格源（`orange-core`）**：新增 `OrangeHeightClass`、`OrangeFormFactor`、`OrangeAdaptiveSpec`、`LocalOrangeSuppressStatusBarsPadding` 与 `resolveOrangeSidePanelWidth`，集中收敛直板竖屏、横屏矮屏、折叠屏展开、平板竖/横屏的页边距、阅读/表单限宽、浮层尺寸与推荐列数，并修正横屏矮屏误触发常驻 `224dp` 侧栏与 `isFoldInner` 的判定。
+- **导航与浮层跨端一致（`orange-navigation` / `orange-ui`）**：横屏矮屏自动切换紧凑单行顶栏与紧凑纯图标侧栏；平板常驻宽侧栏下将 `hotCornerAction` 统一迁至内容区右下角并自动预留 `84dp`/`76dp` 避让槽（新增 `sidebarFooter` 插槽）；`TABLETOP` 下半屏自动抑制重复状态栏留白；全端顶栏、底栏与浮层补齐横向挖孔避让与动态高度上限，`OrangeSideSheet` 新增 `scrollable` 支持矮屏滚动，深色选中胶囊增强主题色对比度，`OrangeCodeBlock` 新增横滑边缘渐隐，`MainActivity` 关闭 API 29+ 导航栏强制对比度白条。
+- **实机视觉与连接测试**：基于 Android 16 ARM64 硬件 GPU 模拟器完成直板浅/深、横屏矮屏、折叠屏展开、平板竖屏与平板横屏全形态截图复检，修复深色开关/滑块圆钮、玻璃 `L1`/`L4` 透明度与轮廓、`OrangeDonutChart` 双端圆帽角度与宽屏图例限宽、`OrangeNoticeBar` 右缘渐隐、`OrangeCircularGauge` 指示点等视觉缺陷；`connectedDebugAndroidTest` 6/6 全绿，`176/176` Compose 可跳过（`NON_SKIP=0`）。
+
+### 深度 Review 修复与补齐
+- **核心与液态玻璃（`orange-core` / `orange-glass`）**：修复 `G2RoundedCornerShape` 切线方向与零尺寸守卫、提取 `scaleG2Corners`；补充 `OrangeColorScheme` 完整语义前景色与状态色（含 WCAG 对比度校验 `onWarning`）、`LocalOrangeContentColor` 与 `OrangeSpacing.MinTouchTarget`；修复 `OrangeGlassSpecs` L3 极性与 L4 模糊单调性；新增 API 31–32 `RenderEffect` 实时模糊路径、修复双重 alpha 叠加与 `orangeTouchLight` 浅色/禁用逻辑。
+- **组件全量健壮性与无障碍升级（`orange-ui`）**：统一提取 `OrangeInternalMath`（`coerceFiniteIn`、`orangeDaysInMonth`、`takeCodePoints`）；彻底修复 `OrangeColorPicker`（纯 Kotlin HSV 转换、保色相/保透明度、`showAlpha`）、`OrangeCharts` / `OrangeDonutChart` / `OrangeGauge` / `OrangeMetricRing` / `OrangeSparkline`（`NaN`/`Infinity`/`Float.MAX_VALUE` 防护、`<1` 总和百分比修复、弹簧过冲截断）、`OrangeWheelPicker` / `OrangeDatePicker` / `OrangeTimePicker`（防环回同步、`minuteStep`、`minDate`/`maxDate`）、`OrangeImageViewer`（统一手势仲裁兼容分页器与下拉关闭）、`OrangeDataTable`（横向滚动内分割线满宽）、`OrangeAvatar`（`Int.MIN_VALUE` 哈希与 Emoji 代理对安全）、`OrangeIndexBar`（悬浮气泡与横屏自适应）、`OrangeCalendar`（正反序区间、周一首列、固定六行、今日/限选/无障碍）、`OrangeNoticeBar`（WCAG 警告对比度）、`OrangeResultState`（独立次按钮与 `Info` 图标）及 `OrangeComposerBar` / `OrangeChatComponents` / `OrangeBadge` / `OrangeReadMoreText` / `OrangeMediaGrid` / `OrangeTimeline` 等。
+- **新增缺失组件**：新增 `OrangeVerticalDivider`、`OrangeExtendedFloatingActionButton`、`OrangeTriStateCheckbox`、`OrangeContextMenuBox`、`OrangeSideSheet`、`OrangeCarousel`、`OrangeDatePickerDialog`、`OrangeTimePickerDialog`、`OrangeParameterDial`（`OrangeCircularGauge` 语义别名）、`OrangeMultiFilterBar`、`OrangePreferenceRow`、`OrangeActionPreference`、`OrangeTextInputPreference`、`OrangeStepperPreference`、`OrangeSingleChoiceDialogPreference`。
+- **导航与设置（`orange-navigation` / `orange-preference`）**：修复 `OrangeNavHost` 重复路由 ID 与 `SaveableStateHolder` 保活、`OrangeTwoPaneLayout` 铰链坐标对齐与 `onCompactBack`、`OrangeAdaptiveScaffold` 挖孔屏/键盘/背景源隔离、`OrangeModalDrawer` 弹性手势与状态恢复；消除 `OrangePreferenceItems` 双层点击/双倍震动/双倍置灰。
+- **工程、文档与测试**：移除 `orange-ui` 冗余 `tooling-preview` 依赖，对齐 `catalog` 版本号至 `orange.version`，`release-maven.yml` 补充 `-sources.jar` 校验；全面修复 `catalog` 演示并补充新组件入口；文档统一对齐自托管 GitHub Pages Maven 坐标；新增并扩充 5 模块 JVM 单元测试。
+
+## [0.5.0-alpha02] - 2026-12-16
+
+- 配置 GitHub Actions 自动发布 5 模块 Maven 产物至自托管 GitHub Pages 仓库（`https://brhiza.github.io/orange-ui/maven`）并同步触发网站部署。
+
 ## [0.5.0-alpha01] - 2026-12-16
 
 ### 新增组件与能力
 - **品牌更名**：由早期内部代号更名为 **Orange UI（橘子）**，新增 `Tangerine`（橘子橙 `#FF6A1A`）主题强调色预设；Maven 坐标对齐为 `io.github.brhiza:orange-*:0.5.0-alpha01`。
-- **同窗浮层入口**：新增公开 `OrangeOverlayPortal`，并强化 `LocalOrangeActiveSources` 活跃背景源防递归环路机制，杜绝误传同源 `backdropState` 触发渲染死循环。
+- **同窗浮层入口**：新增公开 `OrangeOverlayPortal`，并强化内部活跃背景源防递归环路机制，杜绝误传同源 `backdropState` 触发渲染死循环。
 - **信息列表、头像与仪表盘展示**：新增 `OrangeListItem`、`OrangeSectionHeader`、`OrangeAvatar`、`OrangeAvatarGroup`、`OrangeStatCard`、`OrangeTag`、`OrangeStatusDot`、`OrangeKeyValueRow`、`OrangeStepIndicator`。
 - **进阶表单与 AI 输入**：新增 `OrangeStepper`（支持长按连发）、`OrangeTextArea`、`OrangeOtpField`（兼容短信自动填充与密文模式）、`OrangeScrollableTabRow`、`OrangePagerIndicator`、`OrangeComposerBar`。
 - **大屏与浮层套件**：新增 `OrangeActionSheet`、`OrangeTooltipBox`、`OrangeImageViewer`（双指缩放/双击/下拉关闭及暗底白字 HUD 自适应）、`OrangeModalDrawer`、`OrangeCenteredContent` 与 `OrangeAdaptiveColumns`。

@@ -24,6 +24,7 @@ import com.orange.ui.OrangeTooltipBox
 internal fun ComponentsFeedbackTab(
     onOpenDialog: () -> Unit,
     onOpenSheet: () -> Unit,
+    onOpenSideSheet: () -> Unit = {},
     onOpenActionSheet: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenImageViewer: () -> Unit,
@@ -104,22 +105,29 @@ internal fun ComponentsFeedbackTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         OrangeButton(
+                            text = "侧边面板",
+                            onClick = onOpenSideSheet,
+                            style = OrangeButtonStyle.Secondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OrangeButton(
                             text = "大图预览",
                             onClick = onOpenImageViewer,
                             style = OrangeButtonStyle.Glass,
                             modifier = Modifier.weight(1f),
                         )
-                        OrangeTooltipBox(
-                            tooltip = "L4 实时玻璃长按气泡说明",
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            OrangeButton(
-                                text = "长按气泡提示",
-                                onClick = onShowToast,
-                                style = OrangeButtonStyle.Secondary,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OrangeTooltipBox(
+                        tooltip = "L4 实时玻璃长按气泡说明",
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OrangeButton(
+                            text = "长按气泡提示",
+                            onClick = onShowToast,
+                            style = OrangeButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 

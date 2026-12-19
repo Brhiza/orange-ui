@@ -52,9 +52,9 @@ jobs:
           MAVEN_DIR="$RUNNER_TEMP/orange-maven-repo"
           for mod in orange-core orange-glass orange-ui orange-preference orange-navigation; do
             BASE="${MAVEN_DIR}/io/github/brhiza/${mod}/${VERSION}/${mod}-${VERSION}"
-            for ext in pom aar; do
-              if [ ! -f "${BASE}.${ext}" ]; then
-                echo "Missing Maven artifact: ${BASE}.${ext}" >&2
+            for suffix in .pom .aar -sources.jar; do
+              if [ ! -f "${BASE}${suffix}" ]; then
+                echo "Missing Maven artifact: ${BASE}${suffix}" >&2
                 exit 1
               fi
             done

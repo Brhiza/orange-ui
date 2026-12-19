@@ -1,9 +1,12 @@
 package com.orange.catalog.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -18,7 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeAdaptiveColumns
@@ -29,10 +34,14 @@ import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCalendar
 import com.orange.ui.OrangeCalendarDate
 import com.orange.ui.OrangeCard
+import com.orange.ui.OrangeCarousel
 import com.orange.ui.OrangeCountdownButton
 import com.orange.ui.OrangeDataTable
+import com.orange.ui.OrangeHudPill
 import com.orange.ui.OrangeIndexBar
+import com.orange.ui.OrangeLoadingPill
 import com.orange.ui.OrangeNumberPad
+import com.orange.ui.OrangeParameterDial
 import com.orange.ui.OrangeRatingBar
 import com.orange.ui.OrangeSectionHeader
 import com.orange.ui.OrangeSparkline
@@ -60,8 +69,10 @@ internal fun ComponentsExtendedTab(
 
     var calYear by rememberSaveable { mutableIntStateOf(2026) }
     var calMonth by rememberSaveable { mutableIntStateOf(12) }
-    var calStartDay by rememberSaveable { mutableIntStateOf(14) }
-    var calEndDay by rememberSaveable { mutableIntStateOf(18) }
+    var calStart by remember { mutableStateOf(OrangeCalendarDate(2026, 12, 14)) }
+    var calEnd by remember { mutableStateOf(OrangeCalendarDate(2026, 12, 18)) }
+    var dialSelected by rememberSaveable { mutableStateOf(true) }
+    var dialValue by rememberSaveable { mutableFloatStateOf(0.45f) }
 
     var rating by rememberSaveable { mutableFloatStateOf(4.5f) }
     var countdownRunning by rememberSaveable { mutableStateOf(false) }
@@ -92,10 +103,10 @@ internal fun ComponentsExtendedTab(
     }
     val rawRows = remember {
         listOf(
-            listOf("orange-ui", "42", "100% Skip", "稳定"),
+            listOf("orange-ui", "55+", "100% Skip", "稳定"),
             listOf("orange-navigation", "12", "100% Skip", "稳定"),
             listOf("orange-core", "14", "100% Skip", "稳定"),
-            listOf("orange-preference", "8", "100% Skip", "稳定"),
+            listOf("orange-preference", "12", "100% Skip", "稳定"),
         )
     }
     val sortedRows = remember(rawRows, sortCol, sortDir) {
@@ -202,17 +213,18 @@ internal fun ComponentsExtendedTab(
                     calYear = y
                     calMonth = m
                 },
-                rangeStart = OrangeCalendarDate(2026, 12, calStartDay),
-                rangeEnd = OrangeCalendarDate(2026, 12, calEndDay),
+                rangeStart = calStart,
+                rangeEnd = calEnd,
                 markedDays = setOf(10, 16, 24),
                 onDateClick = { date ->
-                    if (date.month == 12 && date.year == 2026) {
-                        if (date.day < calStartDay || calStartDay != calEndDay) {
-                            calStartDay = date.day
-                            calEndDay = date.day
-                        } else {
-                            calEndDay = date.day
-                        }
+                    if (calStart != calEnd) {
+                        calStart = date
+                        calEnd = date
+                    } else if (date < calStart) {
+                        calEnd = calStart
+                        calStart = date
+                    } else {
+                        calEnd = date
                     }
                     onNotify("已选择 ${date.year}-${date.month}-${date.day}")
                 },
@@ -275,15 +287,28 @@ internal fun ComponentsExtendedTab(
     )
 
     OrangeCard(modifier = Modifier.fillMaxWidth()) {
+        OrangeTimeline(items = timelineItems)
+    }
+
+    OrangeCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OrangeTimeline(
-                items = timelineItems,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(10.dp))
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BasicText(
+                    text = "字母快速定位条（OrangeIndexBar）",
+                    style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                )
+                BasicText(
+                    text = "当前定位分组：${letters.getOrElse(indexSelected) { "A" }}（点按或纵向滑动右侧字母）",
+                    style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             OrangeIndexBar(
                 letters = letters,
                 selectedIndex = indexSelected,
@@ -308,5 +333,54 @@ internal fun ComponentsExtendedTab(
             confirmText = "确认数字",
             onConfirmClick = { onNotify("确认输入：$padInput") },
         )
+    }
+
+    OrangeCard(modifier = Modifier.fillMaxWidth()) {
+        BasicText(
+            text = "轮播容器、HUD 胶囊与参数旋钮",
+            style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+        )
+        Spacer(Modifier.height(10.dp))
+        OrangeCarousel(pageCount = 3, height = 104.dp) { page ->
+            val bg = when (page) {
+                0 -> colors.primary.copy(alpha = 0.14f)
+                1 -> colors.success.copy(alpha = 0.14f)
+                else -> colors.warning.copy(alpha = 0.16f)
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = "卡片轮播页 #${page + 1}",
+                    style = OrangeTheme.typography.toolbarTitleCompact.copy(
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OrangeHudPill(text = "100% · 120Hz", onClick = { onNotify("重置视图比例") })
+            OrangeLoadingPill(text = "同步中", onCancel = { onNotify("已取消同步") })
+            Spacer(Modifier.weight(1f))
+            OrangeParameterDial(
+                label = "对比度",
+                valueFraction = dialValue,
+                valueText = "${(dialValue * 100).toInt()}%",
+                selected = dialSelected,
+                isModified = dialValue != 0f,
+                onClick = { dialSelected = !dialSelected },
+                onDoubleTapReset = { dialValue = 0f },
+                icon = { tint ->
+                    Box(modifier = Modifier.width(10.dp).height(10.dp).background(tint))
+                },
+            )
+        }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeFormFactor
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeDrawerState
 import com.orange.navigation.OrangeModalDrawer
@@ -25,13 +26,16 @@ import com.orange.ui.OrangeAvatar
 import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
+import com.orange.ui.OrangeDatePickerDialog
 import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeImageViewer
 import com.orange.ui.OrangeListItem
+import com.orange.ui.OrangeSideSheet
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeTextField
+import com.orange.ui.OrangeTimePickerDialog
 
 @Composable
 internal fun ComponentsOverlays(
@@ -41,6 +45,19 @@ internal fun ComponentsOverlays(
     onDialogNoteChange: (String) -> Unit,
     showSheet: Boolean,
     onDismissSheet: () -> Unit,
+    showSideSheet: Boolean = false,
+    onDismissSideSheet: () -> Unit = {},
+    showDateDialog: Boolean = false,
+    onDismissDateDialog: () -> Unit = {},
+    dateYear: Int = 2026,
+    dateMonth: Int = 12,
+    dateDay: Int = 16,
+    onConfirmDate: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    showTimeDialog: Boolean = false,
+    onDismissTimeDialog: () -> Unit = {},
+    pickerHour: Int = 9,
+    pickerMinute: Int = 30,
+    onConfirmTime: (Int, Int) -> Unit = { _, _ -> },
     showActionSheet: Boolean,
     onDismissActionSheet: () -> Unit,
     selectedActionIndex: Int,
@@ -61,8 +78,9 @@ internal fun ComponentsOverlays(
         dismissText = "取消",
         onDismiss = onDismissDialog,
     ) {
+        val dialogMaxDp = OrangeTheme.windowInfo.adaptiveSpec.dialogMaxWidth.value.toInt()
         BasicText(
-            text = "同窗 L4 实时液态玻璃与 30dp G2 平滑圆角，支持输入键盘自动避让与大屏 420dp 限宽。",
+            text = "同窗 L4 实时液态玻璃与 30dp G2 平滑圆角，支持输入键盘自动避让与大屏 ${dialogMaxDp}dp 限宽。",
             style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
         )
         Spacer(Modifier.height(12.dp))
@@ -90,6 +108,66 @@ internal fun ComponentsOverlays(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    OrangeSideSheet(
+        visible = showSideSheet,
+        onDismissRequest = onDismissSideSheet,
+        title = "侧边面板",
+        scrollable = true,
+    ) {
+        val windowInfo = OrangeTheme.windowInfo
+        val formLabel = when (windowInfo.formFactor) {
+            OrangeFormFactor.PHONE_PORTRAIT -> "手机竖屏"
+            OrangeFormFactor.PHONE_LANDSCAPE -> "横屏矮屏"
+            OrangeFormFactor.FOLDABLE -> "折叠屏展开"
+            OrangeFormFactor.TABLET -> "平板大屏"
+        }
+        val navLabel = when {
+            windowInfo.usePermanentSidebar -> "常驻宽侧栏 + 右下热区"
+            windowInfo.useNavigationRail -> if (windowInfo.adaptiveSpec.useCompactNavRail) "紧凑图标侧栏" else "悬浮侧边胶囊"
+            else -> "底部悬浮胶囊"
+        }
+        BasicText(
+            text = "适用多端自适应的侧边抽屉面板，支持 L4 玻璃模糊与拖拽关闭。",
+            style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
+        )
+        Spacer(Modifier.height(12.dp))
+        OrangeListItem(
+            title = "当前形态",
+            subtitle = formLabel,
+            metaText = "${windowInfo.widthDp.value.toInt()}dp",
+        )
+        OrangeDivider()
+        OrangeListItem(
+            title = "导航策略",
+            subtitle = navLabel,
+            metaText = "推荐 ${windowInfo.adaptiveSpec.recommendedColumns} 列",
+        )
+        Spacer(Modifier.height(16.dp))
+        OrangeButton(
+            text = "关闭侧边面板",
+            style = OrangeButtonStyle.Secondary,
+            onClick = onDismissSideSheet,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    OrangeDatePickerDialog(
+        visible = showDateDialog,
+        year = dateYear,
+        month = dateMonth,
+        day = dateDay,
+        onDismissRequest = onDismissDateDialog,
+        onConfirm = onConfirmDate,
+    )
+
+    OrangeTimePickerDialog(
+        visible = showTimeDialog,
+        hour = pickerHour,
+        minute = pickerMinute,
+        onDismissRequest = onDismissTimeDialog,
+        onConfirm = onConfirmTime,
+    )
 
     OrangeActionSheet(
         visible = showActionSheet,
@@ -134,7 +212,7 @@ internal fun ComponentsOverlays(
             Spacer(Modifier.height(12.dp))
             OrangeListItem(
                 title = "OriginOS 7 视觉对标",
-                subtitle = "已完成 46 个控件封装",
+                subtitle = "已封装 85+ 零依赖控件",
                 selected = true,
                 leading = { OrangeAvatar(name = "AI", size = 36.dp) },
                 onClick = {

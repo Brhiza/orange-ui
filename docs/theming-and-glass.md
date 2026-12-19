@@ -8,7 +8,9 @@
 
 1. **默认 OriginOS 7 蓝**：不传额外参数即可获得标准校准色板。
 2. **任意品牌种子色**：传入 `seedColor` 自动在 HSL 空间规范主色明暗对比度，并按 WCAG 亮度自动计算 `onPrimary`（亮黄等高亮度主色会自动配深黑文字）。
-3. **Android 12+ 动态取色**：设置 `dynamicColor = true`，自动读取壁纸 `system_accent1` 色系；低于 Android 12 时回退默认色板。
+3. **Android 12+ 动态取色**：设置 `dynamicColor = true`，自动读取壁纸 `system_accent1` 色系；低于 Android 12 时回退至基于 `fallbackSeed` 的种子色板。
+
+> `OrangeColorScheme` 同时提供 `info`、`onDestructive`、`onSuccess`、`onWarning`、`onInfo`、`textDisabled`、`surfaceDisabled`、`focusRing`、`hoverOverlay`、`outline` 语义色，并配合 `LocalOrangeContentColor`（`OrangeTheme.contentColor`）自动向下传递内容前景色。
 
 ```kotlin
 // 方式 1：使用自带橘子橙主题
@@ -56,6 +58,8 @@ OrangeTheme(dynamicColor = true) { ... }
 - **`SOFT`（柔和）**：关闭折射着色计算，仅保留实时模糊与遮罩，适合中低端设备或文字密集页面。
 - **`OFF`（关闭）**：退回半透明纯色底 + 高光细边框，零离屏渲染开销。
 
+> **系统分级**：API 33+ 走完整 AGSL 实时折射着色器；API 31–32 自动走 `RenderEffect.createBlurEffect` 实时背景模糊路径；API 26–30 平滑降级为带内描边的高透遮罩面。
+
 ### 性能分辨率档位（`OrangeGlassQuality`）
 
 针对多张玻璃同屏滚动的 120Hz 高刷设备，可通过 `LocalOrangeGlassQuality` 全局降采样：
@@ -82,7 +86,7 @@ CompositionLocalProvider(LocalOrangeGlassQuality provides OrangeGlassQuality.Bal
 val backdrop = rememberOrangeGlassBackdrop()
 
 Box(Modifier.fillMaxSize()) {
-    // 1. 底层背景源（库内部已通过 LocalOrangeActiveSources 杜绝递归绘制）
+    // 1. 底层背景源（库内部已自动追踪活跃背景源，杜绝递归绘制死循环）
     OrangeGlassSourceBox(state = backdrop, modifier = Modifier.fillMaxSize()) {
         MainScrollableContent()
     }

@@ -10,7 +10,7 @@
 |---|---|---|
 | Android `minSdk` | `26`（Android 8.0） | `26` |
 | `compileSdk` | `35` | `36` |
-| AGSL 实时光学玻璃生效系统 | `33`（Android 13） | `33+`（`<33` 自动柔和磨砂降级） |
+| AGSL 实时光学玻璃生效系统 | `33`（Android 13） | `33+`（API 31–32 启用 `RenderEffect` 实时模糊，`<31` 自动柔和磨砂降级） |
 | Kotlin | `2.0.20` | `2.1.21` |
 | Android Gradle Plugin | `8.5.0` | `8.13.0` |
 | Jetpack Compose BOM | `2024.10.00` | `2025.02.00` |
@@ -21,16 +21,16 @@
 
 ## 2. 配置依赖
 
-### 方式 A：通过 JitPack 引入
+### 方式 A：通过 GitHub Pages Maven 引入（推荐）
 
-在 `settings.gradle.kts` 中加入 JitPack 仓库：
+在 `settings.gradle.kts` 中加入自托管公开 Maven 仓库：
 
 ```kotlin
 dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://brhiza.github.io/orange-ui/maven") }
     }
 }
 ```
@@ -39,11 +39,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.github.Brhiza.orange-ui:orange-core:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-glass:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-ui:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-preference:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-navigation:0.5.0-alpha01")
+    implementation("io.github.brhiza:orange-core:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-glass:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-ui:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-preference:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-navigation:0.5.0-alpha03")
 }
 ```
 
@@ -57,7 +57,7 @@ cd orange-ui
 ./gradlew publishToMavenLocal
 ```
 
-然后在消费项目的 `settings.gradle.kts` 中加入 `mavenLocal()`，依赖坐标为 `io.github.brhiza:orange-{core,glass,ui,preference,navigation}:0.5.0-alpha01`。
+然后在消费项目的 `settings.gradle.kts` 中加入 `mavenLocal()`，依赖坐标为 `io.github.brhiza:orange-{core,glass,ui,preference,navigation}:0.5.0-alpha03`。
 
 ---
 
@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
 
 ## 4. 运行 `:catalog` 演示应用
 
-`:catalog` 模块包含了完整交互式展厅（液态玻璃实验室、50+ 全组件分类、设置双栏体验）：
+`:catalog` 模块包含了完整交互式展厅（液态玻璃实验室、85+ 全组件分类、设置双栏体验）：
 
 ```sh
 ./gradlew :catalog:installDebug

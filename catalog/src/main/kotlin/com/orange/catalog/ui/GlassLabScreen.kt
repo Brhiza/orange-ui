@@ -34,10 +34,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.motion.rememberOrangeTopAppBarScrollBehavior
-import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.LocalOrangeGlassQuality
@@ -98,11 +98,16 @@ fun GlassLabScreen(
                 .fillMaxSize()
                 .orangeOverScroll()
                 .verticalScroll(scrollState)
-                .padding(start = startPad + OrangeSpacing.CardHorizontalMargin, end = endPad + OrangeSpacing.CardHorizontalMargin)
-                .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 16.dp),
+                .padding(
+                    start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
+                    end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
+                )
+                .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
         ) {
             OrangeCenteredContent(
-                maxWidth = if (windowInfo.usePermanentSidebar) 980.dp else 2000.dp,
+                maxWidth = windowInfo.adaptiveSpec.contentMaxWidth.let {
+                    if (it == Dp.Unspecified) 2000.dp else it
+                },
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OrangeGlassCard(
@@ -180,8 +185,8 @@ fun GlassLabScreen(
                     OrangeAdaptiveColumns(
                         itemCount = levels.size,
                         compactColumns = 1,
-                        mediumColumns = 1,
-                        expandedColumns = if (windowInfo.usePermanentSidebar) 2 else 1,
+                        mediumColumns = 2,
+                        expandedColumns = 2,
                         verticalSpacing = 12.dp,
                     ) { index ->
                         val (level, title) = levels[index]

@@ -9,12 +9,12 @@
 | 组件 | 所在模块 | 说明 |
 |---|---|---|
 | `OrangeScaffold` | `orange-ui` | 单页脚手架，集成顶栏、主内容区、`OrangeOverlayHost` 与 `OrangeSnackbarHost`（带 FAB 避让） |
-| `OrangeAdaptiveScaffold` | `orange-navigation` | 手机/折叠屏全自适应脚手架，支持 Duo 右侧胶囊 + 右下角热区与滚动收纳 |
+| `OrangeAdaptiveScaffold` | `orange-navigation` | 5 形态全自适应脚手架，支持横屏矮屏紧凑导航、平板右下角热区避让、`sidebarFooter` 插槽与滚动收纳 |
 | `OrangeTopAppBar` | `orange-ui` | 支持大标题平滑折叠（`28sp → 18sp`）与滚动渐显 `L1` 液态玻璃 |
 | `OrangeFloatingBottomBar` | `orange-navigation` | `54dp` 悬浮玻璃底栏，支持横向拖拽扫选、收纳态与右侧热区钮槽位 |
-| `OrangeNavigationRail` | `orange-navigation` | `76dp` / `58dp`（纯图标）Duo 竖向胶囊，支持拖拽扫选与长按文字提示 |
+| `OrangeNavigationRail` | `orange-navigation` | `84dp` / `58dp`（纯图标）Duo 竖向胶囊，支持拖拽扫选与长按文字提示 |
 | `OrangeHotCornerButton` | `orange-navigation` | `54dp` 右下角独立拇指热区动作圆钮（支持普通玻璃态与主色强调态） |
-| `OrangeTwoPaneLayout` | `orange-navigation` | `4:6` 主从双栏，自动感知硬件铰链 `BOOK` / `TABLETOP` 姿态 |
+| `OrangeTwoPaneLayout` | `orange-navigation` | `4:6` 主从双栏，自动感知硬件铰链 `BOOK` / `TABLETOP` 姿态（下半屏自动抑制重复状态栏留白） |
 | `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器（默认 `640dp`） |
 | `OrangeAdaptiveColumns` | `orange-navigation` | 自动按断点分配 1 / 2 / 3 列的轻量卡片网格 |
 | `OrangeModalDrawer` | `orange-navigation` | 同窗实时玻璃模态侧滑抽屉，支持手势关闭 |
@@ -46,7 +46,8 @@
 | `OrangeKeyValueRow` | 规整键值对展示行，支持等宽数字/代码字形 `monospace = true` |
 | `OrangeStepIndicator` | 水平多步骤进度条（已完成对勾、当前高亮环、连接线进度） |
 | `OrangeBadge` | `#F41222` 小红点或数字胶囊（`>99` 显示 `99+`） |
-| `OrangeDivider` | `0.33dp` 系统级细分割线（支持左右缩进） |
+| `OrangeDivider` / `OrangeVerticalDivider` | 系统级细分割线（最小 `1px` 防亚像素丢失，支持水平/垂直方向与缩进） |
+| `OrangeSurface` / `OrangeText` / `OrangeIcon` | 遵循 `LocalOrangeContentColor` 的基础容器、文本与 Canvas 图标基元 |
 | `OrangeSkeleton` / `OrangeSkeletonCard` | 流光脉冲加载骨架占位 |
 
 ---
@@ -55,16 +56,18 @@
 
 | 组件 | 核心用途与特性 |
 |---|---|
-| `OrangeButton` | 4 种样式（`Primary / Secondary / Destructive / Glass`）主按钮，高度固定 `48dp` 带流体按压缩放与触感 |
+| `OrangeButton` | 6 种样式（`Primary / Secondary / Destructive / Glass / Outlined / Ghost`），默认高度 `44dp`，内置 `loading` 态、流体按压缩放与触感 |
+| `OrangeSplitButton` | 左侧主操作 + 竖分割线 + 右侧下拉触发区的分裂胶囊按钮 |
+| `OrangeFloatingActionButton` / `OrangeExtendedFloatingActionButton` | 圆形 FAB 与可展开/收起的图标+文案扩展悬浮动作按钮 |
 | `OrangeIconButton` | `40dp` 圆形图标按钮 |
 | `OrangeChip` / `OrangeFilterChip` | G2 胶囊标签与可勾选筛选胶囊 |
-| `OrangeTextField` / `OrangeSearchBar` | 单行表单输入框（焦点/错误动画描边、密码显隐切换、最大字数计数、错误无障碍语义）与胶囊玻璃搜索框 |
+| `OrangeTextField` / `OrangeSearchBar` | 单行表单输入框（焦点/错误动画描边、密码显隐切换、码点安全计数、错误无障碍语义）与胶囊玻璃搜索框 |
 | `OrangeTextArea` | 多行文本编辑域，支持 `minLines / maxLines / maxLength`、字数统计与底部自定义操作槽 |
 | `OrangeOtpField` | 4–8 位验证码 / PIN 分格输入框，兼容系统短信填充与整串粘贴，支持 `masked = true` 密文圆点 |
 | `OrangeStepper` | `- 值 +` 数值微调胶囊，支持长按连发递增/递减与到达边界自动置灰拦截 |
 | `OrangeSwitch` | `46×24dp` 圆环轨道弹性开关 |
-| `OrangeCheckbox` / `OrangeRadioButton` | G2 圆角复选框与单选框 |
-| `OrangeSlider` / `OrangeGearSlider` | 连续滑块与支持档位刻度震动的齿轮滑块 |
+| `OrangeCheckbox` / `OrangeTriStateCheckbox` / `OrangeRadioButton` | G2 圆角复选框（含半选三态）与单选框 |
+| `OrangeSlider` | 连续滑块（传入 `steps > 0` 即为带档位刻度与震动的分档滑块） |
 | `OrangeRangeSlider` | 双端区间范围滑块 |
 | `OrangeComposerBar` | 悬浮 `L1` 玻璃底部输入栏（1–4 行自动增高 + 发送态/流式生成停止按钮），开箱适配 AI 对话与 IM 场景 |
 | `OrangeCalendar` | 阳历月历选择器（单选 / 起止日期区间选 / 日程标记点） |
@@ -81,11 +84,13 @@
 |---|---|
 | `OrangeSegmentedTabRow` | 锁定 `40dp` 高度的 2–4 项分段胶囊页签，支持手指横向拖拽扫选与弹性微拉伸 |
 | `OrangeScrollableTabRow` | 面向 5–12+ 分类的横向滚动胶囊页签，选中项自动平滑滚入视野中心 |
-| `OrangePagerIndicator` | 当前页平滑拉长成 `20dp` 的液态胶囊分页点 |
+| `OrangePagerIndicator` | 当前页平滑拉长成 `20dp` 的液态胶囊分页点（支持 `pageOffsetFraction` 实时跟手） |
+| `OrangeCarousel` | 整合 `HorizontalPager`、`OrangePagerIndicator` 与 G2 圆角裁剪的横向轮播容器（支持自动轮播） |
 | `OrangeDropdown` | 在 `OrangeOverlayHost` 内自动防溢出翻转的同窗玻璃下拉选择框 |
-| `OrangeWheelPicker` | 惯性滚轮底座，支持刻度吸附 `Tick` 震动与循环/非循环滚动 |
-| `OrangeTimePicker` / `OrangeDatePicker` | 时分双滚轮与年月日三列联动（内置闰年与大小月天数校验） |
-| `OrangeColorPicker` | HSB 色相环与明度调节调色板 |
+| `OrangeWheelPicker` | 惯性滚轮底座，支持刻度吸附 `Tick` 震动与防反馈环回同步 |
+| `OrangeTimePicker` / `OrangeDatePicker` | 时分双滚轮（支持 `minuteStep`）与年月日三列联动（闰年校验、`minDate / maxDate` 约束） |
+| `OrangeDatePickerDialog` / `OrangeTimePickerDialog` | 封装同窗 L4 玻璃 `OrangeDialog` 的开箱即用日期/时间选择弹窗 |
+| `OrangeColorPicker` | HSV 色相/饱和度/明度与可选透明度（`showAlpha` 棋盘格）调色板，支持换行预设色块 |
 
 ---
 
@@ -94,12 +99,14 @@
 | 组件 | 核心用途与特性 |
 |---|---|
 | `OrangeDialog` | `L4` 液态玻璃弹窗（G2 `30dp` 圆角、大屏限宽 `420dp`、`.imePadding()` 软键盘避让） |
-| `OrangeBottomSheet` | 顶部 G2 `28dp` 圆角底部面板，支持手势下拉阻尼关闭与阈值震动 |
+| `OrangeBottomSheet` | 顶部 G2 `28dp` 圆角底部面板，支持手势下拉阻尼关闭、甩动速度关闭与阈值震动 |
+| `OrangeSideSheet` | 折叠屏/平板侧边弹出面板（接入 `OrangeAdaptiveSpec` 多端宽度、`scrollable` 矮屏滚动、`Start / End` 拖拽关闭、RTL 与挖孔屏避让） |
 | `OrangeActionSheet` | 底部操作表，支持标题描述、选中对勾、红字危险操作与独立「取消」胶囊 |
-| `OrangePopupMenu` | 根据触发按钮四象限自动防溢出翻转并从按钮边缘原地弹开（动态 `TransformOrigin`）的玻璃菜单 |
+| `OrangePopupMenu` / `OrangePopover` / `OrangeContextMenuBox` | 自动防溢出翻转与动态 `TransformOrigin` 玻璃菜单、通用浮层卡片与长按/右键上下文菜单容器 |
 | `OrangeTooltipBox` | 包裹任意锚点的长按解释气泡（1.8 秒自动消隐） |
 | `OrangeImageViewer` | 全屏同窗预览浮层（零图片库依赖），支持双指缩放、双击放大、平移夹紧、下拉关闭及自动白色状态栏图标 |
-| `OrangeFloatingToolbar` | `54dp` 悬浮玻璃多动作工具栏 |
+| `OrangeFloatingToolbar` | `54dp` 最小高度悬浮玻璃多动作工具栏（窄屏自动横向滚动） |
+| `OrangeHudPill` / `OrangeLoadingPill` | 轻量悬浮状态读数胶囊与带环形加载+取消动作的加载胶囊 |
 | `OrangeSnackbarHost` / `OrangeToast` | 玻璃底部提示条（支持 Action 撤销按钮）与轻量中心悬浮提示 |
 | `OrangeBannerTip` | 4 种语义顶部提示横幅（支持关闭与操作链接） |
 | `OrangePullToRefreshBox` | 物理阻尼下拉刷新容器（支持刷新阈值震动确认） |
@@ -113,11 +120,12 @@
 ## 六、设置页组件（`orange-preference`）
 
 - `OrangePreferenceCategory`：自动包裹 `OrangeCard` 与组标题/底部注解。
-- `OrangeTextPreference`：纯信息或右值展示行。
-- `OrangeNavigationPreference`：带右值与矢量的详情跳转行。
-- `OrangeSwitchPreference` / `OrangeCheckboxPreference` / `OrangeRadioPreference`：全行可点联动开关、复选与单选。
-- `OrangeSliderPreference`：内嵌实时数值显示的滑块设置项。
-- `OrangeDropdownPreference`：标题与右对齐同窗玻璃下拉触发器（窄双栏下自动防挤压）。
+- `OrangePreferenceRow`：通用设置行骨架（统一触达高度、图标与文字槽位）。
+- `OrangeTextPreference` / `OrangeNavigationPreference` / `OrangeActionPreference`：信息展示、跳转详情与可执行动作行。
+- `OrangeTextInputPreference` / `OrangeStepperPreference` / `OrangeSingleChoiceDialogPreference`：弹窗输入、行内步进与单选弹窗设置项。
+- `OrangeSwitchPreference` / `OrangeCheckboxPreference` / `OrangeRadioPreference`：全行可点单层语义联动开关、复选与单选。
+- `OrangeSliderPreference`：内嵌实时数值显示与双击归零的滑块设置项。
+- `OrangeDropdownPreference`：全行可点且支持 `List<String>` 与 `List<OrangeDropdownOption>` 的下拉设置项。
 
 ---
 
@@ -127,9 +135,10 @@
 |---|---|
 | `OrangeBarChart` | OriginOS 7 胶囊圆角柱状图，支持柱体选中态高亮、弹簧过渡动画与悬停聚焦态 |
 | `OrangeDonutChart` | 多段圆弧环图（支持间隙控制、中心大字摘要与百分比右侧图例） |
-| `OrangeGauge` | 240° 仪表盘弧形刻度器，适合容量、性能与健康度读数 |
-| `OrangeHeatmapGrid` | GitHub 风格 G2 圆角活跃度热力图矩阵（支持 5 档阶梯图例与自适应列数） |
-| `OrangeComparisonBar` | 多项比例分段横向胶囊对比条，自动按值归一化渲染占比与图例 |
+| `OrangeGauge` | 只读 240° 仪表盘弧形刻度器，适合容量、性能与健康度读数 |
+| `OrangeCircularGauge` / `OrangeParameterDial` | 交互式圆形参数旋钮（支持单/双向弧与双击归零，`OrangeParameterDial` 为语义别名） |
+| `OrangeHeatmapGrid` | GitHub 风格 G2 圆角活跃度热力图矩阵（5 档图例，`>14` 列自动横向滚动） |
+| `OrangeComparisonBar` | 多项比例分段横向胶囊对比条（`FlowRow` 自动换行图例防挤压） |
 | `OrangeMetricRing` | 三环同心圆目标进度对比器，附带左侧三环动画与右侧指标列 |
 | `OrangeChatBubble` | 收发双向对话气泡，内置发送者角标、时间戳与圆角容器 |
 | `OrangeTypingIndicator` | 三点呼吸律动流式生成中胶囊指示器 |
@@ -141,7 +150,7 @@
 | `OrangeFileTile` | 文件与安装包附件行（格式标牌、体积元信息、内嵌上传/下载进度条与操作钮） |
 | `OrangeNoticeBar` | 顶部跑马灯公告条（支持 `marquee` 横向滚动与一键关闭） |
 | `OrangeResultState` | 居中结果确认页（几何状态徽标、说明文案与主/次级双操作按钮） |
-| `OrangeFilterBar` | 横向可滚动多选筛选条，支持数量角标与触感反馈 |
+| `OrangeFilterBar` / `OrangeMultiFilterBar` | 横向可滚动单选与多选筛选胶囊条，支持数量角标与无障碍语义 |
 | `OrangeAccordion` | 分组折叠手风琴列表（支持单展开或多展开及物理弹簧显隐） |
 | `OrangeTreeView` | 多层级树形目录视图（缩进层级、折叠箭头、节点角标与选中底纹） |
 | `OrangePagination` | 智能 `…` 省略号收拢的分页器胶囊条 |

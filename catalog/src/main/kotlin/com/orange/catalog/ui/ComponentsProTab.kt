@@ -150,8 +150,25 @@ internal fun ComponentsProTab(
                             OrangeTreeNode("gauge", "OrangeGauge"),
                         ),
                     ),
-                    OrangeTreeNode("chat", "OrangeChatComponents.kt", "3"),
-                    OrangeTreeNode("media", "OrangeMediaComponents.kt", "3"),
+                    OrangeTreeNode(
+                        id = "chat",
+                        label = "OrangeChatComponents.kt",
+                        badge = "3",
+                        children = listOf(
+                            OrangeTreeNode("bubble", "OrangeChatBubble"),
+                            OrangeTreeNode("typing", "OrangeTypingIndicator"),
+                            OrangeTreeNode("code", "OrangeCodeBlock"),
+                        ),
+                    ),
+                    OrangeTreeNode(
+                        id = "media",
+                        label = "OrangeMediaComponents.kt",
+                        badge = "2",
+                        children = listOf(
+                            OrangeTreeNode("audio", "OrangeAudioPlayerBar"),
+                            OrangeTreeNode("file", "OrangeFileTile"),
+                        ),
+                    ),
                 ),
             ),
         )
@@ -231,7 +248,7 @@ internal fun ComponentsProTab(
                 }
             } else {
                 OrangeCard(modifier = Modifier.fillMaxWidth()) {
-                    OrangeMetricRing(metrics = ringMetrics, centerValue = "0", centerLabel = "NonSkip")
+                    OrangeMetricRing(metrics = ringMetrics, centerValue = "100%", centerLabel = "可跳过")
                     Spacer(Modifier.height(12.dp))
                     OrangeHeatmapGrid(levels = heatmapLevels, columns = 7)
                 }
@@ -281,7 +298,7 @@ internal fun ComponentsProTab(
             onCycleSpeed = { speedIdx = (speedIdx + 1) % speeds.size },
         )
         OrangeFileTile(
-            fileName = "orange-ui-1.1.0-release.aar",
+            fileName = "orange-ui-0.5.0-alpha03.aar",
             metaLabel = "3.8 MB · Compose Strong Skipping",
             badgeText = "AAR",
             progress = fileProgress,

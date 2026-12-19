@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 4
-        versionName = "0.5.0"
+        versionName = providers.gradleProperty("orange.version").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

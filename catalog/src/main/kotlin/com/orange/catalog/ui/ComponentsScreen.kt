@@ -40,11 +40,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.motion.rememberOrangeTopAppBarScrollBehavior
-import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassSourceBox
 import com.orange.glass.rememberOrangeGlassBackdrop
@@ -103,10 +103,13 @@ fun ComponentsScreen(
     var dateYear by remember { mutableIntStateOf(2026) }
     var dateMonth by remember { mutableIntStateOf(12) }
     var dateDay by remember { mutableIntStateOf(16) }
-    var pickedColor by remember { mutableStateOf(Color(0xFF0F77FF)) }
+    var pickedColor by remember { mutableStateOf(colors.primary) }
 
     var showDialog by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
+    var showSideSheet by remember { mutableStateOf(false) }
+    var showDateDialog by remember { mutableStateOf(false) }
+    var showTimeDialog by remember { mutableStateOf(false) }
     var showActionSheet by remember { mutableStateOf(false) }
     var selectedActionIndex by remember { mutableIntStateOf(0) }
     var showImageViewer by remember { mutableStateOf(false) }
@@ -127,10 +130,10 @@ fun ComponentsScreen(
     val endPad = contentPadding.calculateEndPadding(layoutDir)
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
-    val tabletMaxWidth = if (windowInfo.usePermanentSidebar) {
-        if (tabIndex == 1 || tabIndex == 4) 1040.dp else 860.dp
-    } else {
-        2000.dp
+    val tabletMaxWidth = when {
+        windowInfo.usePermanentSidebar && (tabIndex == 1 || tabIndex == 4) -> 1040.dp
+        windowInfo.adaptiveSpec.contentMaxWidth != Dp.Unspecified -> windowInfo.adaptiveSpec.contentMaxWidth
+        else -> 2000.dp
     }
 
     Box(
@@ -169,10 +172,10 @@ fun ComponentsScreen(
                         .orangeOverScroll()
                         .verticalScroll(scrollState)
                         .padding(
-                            start = startPad + OrangeSpacing.CardHorizontalMargin,
-                            end = endPad + OrangeSpacing.CardHorizontalMargin,
+                            start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
+                            end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
                         )
-                        .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 24.dp),
+                        .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
                 ) {
                     OrangeCenteredContent(maxWidth = tabletMaxWidth) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -277,6 +280,8 @@ fun ComponentsScreen(
                                     },
                                     pickedColor = pickedColor,
                                     onColorChange = { pickedColor = it },
+                                    onOpenDateDialog = { showDateDialog = true },
+                                    onOpenTimeDialog = { showTimeDialog = true },
                                 )
                                 3 -> ComponentsExtendedTab(
                                     onOpenLoadingOverlay = { showLoadingOverlay = true },
@@ -288,6 +293,7 @@ fun ComponentsScreen(
                                 else -> ComponentsFeedbackTab(
                                     onOpenDialog = { showDialog = true },
                                     onOpenSheet = { showSheet = true },
+                                    onOpenSideSheet = { showSideSheet = true },
                                     onOpenActionSheet = { showActionSheet = true },
                                     onOpenDrawer = { drawerState.open() },
                                     onOpenImageViewer = { showImageViewer = true },
@@ -371,6 +377,28 @@ fun ComponentsScreen(
         onDialogNoteChange = { dialogNote = it },
         showSheet = showSheet,
         onDismissSheet = { showSheet = false },
+        showSideSheet = showSideSheet,
+        onDismissSideSheet = { showSideSheet = false },
+        showDateDialog = showDateDialog,
+        onDismissDateDialog = { showDateDialog = false },
+        dateYear = dateYear,
+        dateMonth = dateMonth,
+        dateDay = dateDay,
+        onConfirmDate = { y, m, d ->
+            dateYear = y
+            dateMonth = m
+            dateDay = d
+            snackbarHostState.show(message = "已选日期：%04d-%02d-%02d".format(y, m, d))
+        },
+        showTimeDialog = showTimeDialog,
+        onDismissTimeDialog = { showTimeDialog = false },
+        pickerHour = pickerHour,
+        pickerMinute = pickerMinute,
+        onConfirmTime = { h, m ->
+            pickerHour = h
+            pickerMinute = m
+            snackbarHostState.show(message = "已选时间：%02d:%02d".format(h, m))
+        },
         showActionSheet = showActionSheet,
         onDismissActionSheet = { showActionSheet = false },
         selectedActionIndex = selectedActionIndex,

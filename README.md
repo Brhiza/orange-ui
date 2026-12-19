@@ -3,7 +3,7 @@
 [![CI](https://github.com/Brhiza/orange-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/Brhiza/orange-ui/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/在线展示台-brhiza.github.io%2Forange--ui-FF6A1A)](https://brhiza.github.io/orange-ui/)
 [![Release](https://img.shields.io/github/v/release/Brhiza/orange-ui?include_prereleases&label=release&color=FF6A1A)](https://github.com/Brhiza/orange-ui/releases)
-[![JitPack](https://jitpack.io/v/Brhiza/orange-ui.svg)](https://jitpack.io/#Brhiza/orange-ui)
+[![Maven](https://img.shields.io/badge/Maven-brhiza.github.io%2Forange--ui%2Fmaven-FF6A1A)](https://brhiza.github.io/orange-ui/maven/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![API](https://img.shields.io/badge/API-26%2B%20(AGSL%2033%2B)-green.svg)](https://developer.android.com/about/versions/13)
 
@@ -26,15 +26,15 @@
 
 ---
 
-## 直板手机 · 折叠屏 · 平板三形态适配
+## 五形态统一多端适配（手机 · 横屏矮屏 · 折叠屏 · 平板）
 
-| 维度 | 直板手机（`< 600dp`） | 折叠屏展开（`600–899dp`） | 平板横屏 / 桌面窗（`>= 900dp`） |
-|---|---|---|---|
-| **主导航形态** | 底部 `54dp` 悬浮玻璃胶囊 | 右侧中下 Duo 竖向玻璃胶囊 | 左侧 `224dp` 常驻宽侧边栏（带标题与徽标） |
-| **快捷动作区** | 底栏右侧 `54dp` 圆形热区钮 | 侧栏下方 `54dp` 圆形热区钮 | 常驻侧栏底部独立操作槽位 |
-| **分栏与防拉长** | 单列聚焦，详情全屏切换 | `4:6` 主从双栏 + `BOOK`/`TABLETOP` 铰链避让 | 左栏封顶 `360dp` + 右侧详情铺满，内容限宽居中 |
-| **仪表盘列数** | `1` 列纵向卡片 | `2` 列自适应网格 | `3` 列自适应网格（玻璃卡双列限宽防长条） |
-| **输入与浮层** | 贴合拇指区底部面板 | 同窗 `420dp` 居中弹窗 / `320dp` 玻璃抽屉 | 原生鼠标悬停高亮、键盘焦点框、`Esc` 关浮层 |
+| 维度 | 直板手机（`< 600dp`） | 横屏矮屏（高度 `< 480dp`） | 折叠屏展开（`600–899dp`） | 平板横屏 / 桌面窗（`>= 900dp`） |
+|---|---|---|---|---|
+| **主导航形态** | 底部 `54dp` 悬浮玻璃胶囊 | 右侧纯图标紧凑胶囊（不误触发常驻侧栏） | 右侧中下 Duo 竖向玻璃胶囊 | 左侧 `224dp` 常驻宽侧边栏（带标题与徽标） |
+| **快捷动作区** | 底栏右侧 `54dp` 圆形热区钮 | 紧凑侧栏下方 `54dp` 圆形热区钮 | 侧栏下方 `54dp` 圆形热区钮 | 内容区右下角 `54dp` 悬浮热区钮（自动预留 `84dp`/`76dp` 避让槽；侧栏底部另设 `sidebarFooter`） |
+| **顶栏与分栏** | 单列聚焦，大标题可折叠 | 自动切换紧凑单行顶栏（禁用大标题） | `4:6` 主从双栏 + `BOOK`/`TABLETOP` 铰链避让（下半屏无重复状态栏留白） | 左栏封顶 `360dp` + 右侧详情铺满，表单限宽居中 |
+| **仪表盘列数** | `1` 列纵向卡片 | `2` 列自适应网格 | `2` 列自适应网格 | `3` 列自适应网格（玻璃卡双列限宽防长条） |
+| **输入与浮层** | `400dp` 限宽弹窗 / `320dp` 侧栏 | 矮屏动态限高、可滚动 `OrangeSideSheet` | `OrangeAdaptiveSpec` 统一限宽（弹窗 `440dp` / 侧栏 `360dp`） | 弹窗 `480dp` / 侧栏与抽屉 `400dp`，全端横向挖孔避让，支持键鼠悬停、`Focus` 框与 `Esc` 关浮层 |
 
 ---
 
@@ -102,8 +102,8 @@
 ```mermaid
 flowchart TD
     APP["你的 Android / Jetpack Compose 应用"] --> NAV["orange-navigation\n自适应脚手架 / Duo 侧栏 / 双栏 / 抽屉 / 预测性返回"]
-    APP --> PREF["orange-preference\n分组设置卡片 / 7 类设置行"]
-    APP --> UI["orange-ui\n50+ 控件 / 同窗浮层宿主 / 表单 / 列表 / 预览"]
+    APP --> PREF["orange-preference\n分组设置卡片 / 11+ 类设置行"]
+    APP --> UI["orange-ui\n85+ 控件 / 同窗浮层宿主 / 表单 / 图表 / 轮播 / 预览"]
     NAV --> UI
     NAV --> GLASS
     PREF --> UI
@@ -117,7 +117,7 @@ flowchart TD
 | `orange-core` | 双态与动态种子色板、字阶栅格、G2 平滑圆角、原子弹簧、`Modifier.Node` 过界回弹/按压、`WindowManager` 铰链姿态、触感封装 | [orange-core](orange-core) |
 | `orange-glass` | 基于 `Modifier.Node` 的实时 AGSL 液态玻璃、跟手镜面高光、`OrangeTouchLight` 点触光感、`High / Balanced / LowPower` 降采样档位、组合树防循环隔离 | [orange-glass](orange-glass) |
 | `orange-ui` | 同窗浮层宿主（`OrangeOverlayHost` / `OrangeOverlayPortal`）、卡片、按钮、列表、头像、指标卡、步进器、OTP、文本域、AI 输入底栏、滚轮选择器、弹窗/面板/操作表/大图预览 | [orange-ui](orange-ui) |
-| `orange-preference` | 分组设置容器与 7 类开箱即用设置项（文本、跳转、开关、复选、单选、滑块、下拉） | [orange-preference](orange-preference) |
+| `orange-preference` | 分组设置容器与 11+ 类开箱即用设置项（文本、跳转、操作、输入、步进、单选弹窗、开关、复选、单选、滑块、下拉） | [orange-preference](orange-preference) |
 | `orange-navigation` | `OrangeAdaptiveScaffold`、Duo 右侧竖向胶囊与右下角热区钮、滚动自动收纳与拖拽扫选、`OrangeModalDrawer`、双栏与响应式网格、`OrangeNavHost` | [orange-navigation](orange-navigation) |
 | `catalog` | 交互式组件展厅演示 App 与 Compose UI 自动化测试 | [catalog](catalog) |
 
@@ -127,7 +127,7 @@ flowchart TD
 
 ### 1. 添加仓库
 
-推荐使用 **JitPack**（或克隆本仓库执行 `./gradlew publishToMavenLocal` 后从 `mavenLocal()` 引入）：
+使用官方自托管 **GitHub Pages Maven** 仓库（或克隆本仓库执行 `./gradlew publishToMavenLocal` 后从 `mavenLocal()` 引入）：
 
 ```kotlin
 // settings.gradle.kts
@@ -135,23 +135,23 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://brhiza.github.io/orange-ui/maven") }
     }
 }
 ```
 
 ### 2. 引入依赖
 
-按需引入完整套件或单独模块（通过 JitPack 引入时 Group 为 `com.github.Brhiza.orange-ui`；本地 Maven 发布坐标为 `io.github.brhiza:orange-*:0.5.0-alpha01`）：
+按需引入完整套件或单独模块（坐标统一为 `io.github.brhiza:orange-*:0.5.0-alpha03`）：
 
 ```kotlin
-// build.gradle.kts (JitPack)
+// build.gradle.kts
 dependencies {
-    implementation("com.github.Brhiza.orange-ui:orange-core:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-glass:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-ui:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-preference:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-navigation:0.5.0-alpha01")
+    implementation("io.github.brhiza:orange-core:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-glass:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-ui:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-preference:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-navigation:0.5.0-alpha03")
 }
 ```
 
@@ -189,7 +189,7 @@ OrangeTheme(
 - [快速接入指南（环境、Manifest、Edge-to-Edge 与演示工程）](docs/getting-started.md)
 - [主题色系统与液态玻璃材质深潜（Seed 取色、L0–L5 预设、性能调优）](docs/theming-and-glass.md)
 - [折叠屏适配与 iPhone Duo 导航规范（断点、铰链分屏、滚动收纳、拖拽扫选）](docs/foldable-and-duo.md)
-- [50+ 全量组件速查手册](docs/components.md)
+- [85+ 全量组件速查手册](docs/components.md)
 - [版本变更记录（CHANGELOG）](CHANGELOG.md) · [贡献指南（CONTRIBUTING）](CONTRIBUTING.md)
 
 ---

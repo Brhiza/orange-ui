@@ -1,5 +1,6 @@
 package com.orange.catalog
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -86,6 +87,9 @@ class MainActivity : ComponentActivity() {
                         android.graphics.Color.TRANSPARENT,
                     ) { darkTheme },
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                }
                 onDispose {}
             }
 
@@ -252,7 +256,7 @@ private fun OrangeCatalogRoot(
                     Image(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(Color.White),
+                        colorFilter = ColorFilter.tint(colors.onPrimary),
                         modifier = Modifier.size(24.dp),
                     )
                 }

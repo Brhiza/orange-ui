@@ -2,11 +2,16 @@ package com.orange.catalog
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -115,5 +120,77 @@ class OrangeCatalogUiTest {
         rule.onNodeWithContentDescription("增加").performScrollTo().performClick()
         rule.onNodeWithText("5").assertIsDisplayed()
         rule.onNodeWithContentDescription("向 AI 助手或团队发送消息...").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun extendedAndProComponentsInteractWithoutCrash() {
+        rule.onNodeWithText("组件").performClick()
+
+        // 「扩展」页：面包屑回跳、月历跨月点击、加载遮罩、轮播与 HUD 胶囊
+        rule.onNodeWithText("扩展").performClick()
+        rule.onNodeWithText("组件模块").performScrollTo().performClick()
+        rule.onNodeWithText("恢复完整路径").performScrollTo().performClick()
+
+        rule.onNodeWithContentDescription("2026年12月24日", substring = true).performScrollTo()
+        rule.onNodeWithContentDescription("下个月").performClick()
+        rule.onNodeWithText("2027 年 1 月").assertIsDisplayed()
+        rule.onNodeWithContentDescription("2027年1月15日", substring = true).performClick()
+
+        rule.onNodeWithText("唤起全局加载遮罩").performScrollTo().performClick()
+        rule.onNodeWithText("正在校验扩展组件状态…").assertIsDisplayed()
+        rule.onAllNodesWithText("取消").onLast().performClick()
+
+        rule.onNodeWithText("100% · 120Hz").performScrollTo().performClick()
+        rule.onNodeWithText("卡片轮播页 #1").assertIsDisplayed()
+        rule.onNodeWithText("同步中").assertIsDisplayed()
+
+        // 「进阶」页：真正下拉回到顶部展开顶栏与标签栏，再切页验证
+        repeat(4) {
+            rule.onRoot().performTouchInput { swipeDown(startY = 500f, endY = 2000f) }
+        }
+        rule.onNodeWithText("进阶").performClick()
+        rule.onNodeWithText("Orange UI Pro 套件", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("关闭公告").performScrollTo().performClick()
+        rule.onNodeWithText("Orange UI Pro 套件", substring = true).assertDoesNotExist()
+
+        rule.onNodeWithText("重置页码").performScrollTo().performClick()
+        rule.onNodeWithText("恢复公告").performScrollTo().performClick()
+        rule.onNodeWithText("Orange UI Pro 套件", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun newDialogsSideSheetButtonsAndSettingsWork() {
+        rule.onNodeWithText("组件").performClick()
+
+        // 「基础」页：新按钮风格、分裂按钮与扩展 FAB
+        rule.onNodeWithText("描边").performScrollTo().performClick()
+        rule.onNodeWithText("幽灵").performScrollTo().performClick()
+        rule.onNodeWithText("导出").performScrollTo().performClick()
+        rule.onNodeWithText("新建任务").performScrollTo().performClick()
+
+        // 「选择器」页：日期与时间选择弹窗
+        rule.onNodeWithText("选择器").performClick()
+        rule.onNodeWithText("弹窗选择日期").performScrollTo().performClick()
+        rule.onNodeWithText("选择日期").assertIsDisplayed()
+        rule.onNodeWithText("确定").performClick()
+
+        rule.onNodeWithText("弹窗选择时间").performScrollTo().performClick()
+        rule.onNodeWithText("选择时间").assertIsDisplayed()
+        rule.onNodeWithText("确定").performClick()
+
+        // 「浮层」页：侧边面板开关
+        rule.onNodeWithText("浮层").performClick()
+        rule.onNodeWithText("侧边面板").performScrollTo().performClick()
+        rule.onNodeWithText("关闭侧边面板").assertIsDisplayed()
+        rule.onNodeWithText("关闭侧边面板").performClick()
+
+        // 「设置」页：滑块设置项与单栏返回
+        rule.onNodeWithText("设置").performClick()
+        rule.onNodeWithText("字号缩放预览").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("质感档位详解").performScrollTo().performClick()
+        rule.onNodeWithText("质感档位").assertIsDisplayed()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithText("质感档位详解").assertIsDisplayed()
     }
 }

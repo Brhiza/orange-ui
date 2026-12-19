@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeColorPicker
 import com.orange.ui.OrangeDatePicker
@@ -34,6 +36,8 @@ internal fun ComponentsPickersTab(
     onDateChange: (Int, Int, Int) -> Unit,
     pickedColor: Color,
     onColorChange: (Color) -> Unit,
+    onOpenDateDialog: () -> Unit = {},
+    onOpenTimeDialog: () -> Unit = {},
 ) {
     val colors = OrangeTheme.colors
     val dropdownOptions = remember {
@@ -84,6 +88,13 @@ internal fun ComponentsPickersTab(
             day = dateDay,
             onDateChange = onDateChange,
         )
+        Spacer(Modifier.height(10.dp))
+        OrangeButton(
+            text = "弹窗选择日期",
+            style = OrangeButtonStyle.Secondary,
+            onClick = onOpenDateDialog,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     OrangeCard(modifier = Modifier.fillMaxWidth()) {
@@ -106,6 +117,13 @@ internal fun ComponentsPickersTab(
             hour = pickerHour,
             minute = pickerMinute,
             onTimeChange = onTimeChange,
+        )
+        Spacer(Modifier.height(10.dp))
+        OrangeButton(
+            text = "弹窗选择时间",
+            style = OrangeButtonStyle.Secondary,
+            onClick = onOpenTimeDialog,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 
