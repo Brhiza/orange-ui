@@ -1,0 +1,145 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-navigation",
+    "version": "0.5.0-alpha03",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha03.aar",
+          "url": "orange-navigation-0.5.0-alpha03.aar",
+          "size": 333736,
+          "sha512": "d528ebf63577f5b5bfe9a72dd506c1e5b75ae8d6c3f171d5e25f80d89a1c8fc0d27191e5a4cc70629dbffea643c771ee4f39b934fedb63d962ec670ffb838e71",
+          "sha256": "e97ef74131def2d1423d7606ce69b170df5cc75fdd60965696b19e1cd3f1cefb",
+          "sha1": "736762a5184f625cfcaf89b18b3a3e3f81f265dd",
+          "md5": "5ab5c36fd7bc70ad018cbd0940a7ac8d"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha03.aar",
+          "url": "orange-navigation-0.5.0-alpha03.aar",
+          "size": 333736,
+          "sha512": "d528ebf63577f5b5bfe9a72dd506c1e5b75ae8d6c3f171d5e25f80d89a1c8fc0d27191e5a4cc70629dbffea643c771ee4f39b934fedb63d962ec670ffb838e71",
+          "sha256": "e97ef74131def2d1423d7606ce69b170df5cc75fdd60965696b19e1cd3f1cefb",
+          "sha1": "736762a5184f625cfcaf89b18b3a3e3f81f265dd",
+          "md5": "5ab5c36fd7bc70ad018cbd0940a7ac8d"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha03-sources.jar",
+          "url": "orange-navigation-0.5.0-alpha03-sources.jar",
+          "size": 31863,
+          "sha512": "cc3e5d68c5c9a31547aab701c5bda55790d3122fa93154e66e82d371993345974b3d51e1f9b6a9e4bca2ffb81101ea2f5e49e4ac23e7f850247573aa1090b474",
+          "sha256": "c8da0f55f36349b55d05ce523faf9b06a09ecd4fbe07acd35ba3c6fd043fe1d3",
+          "sha1": "c4dca6a827f2cef447d931fa5041a6a27250ecbc",
+          "md5": "f4ba3639ecc71f17d856352fb1a9f372"
+        }
+      ]
+    }
+  ]
+}

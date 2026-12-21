@@ -1,0 +1,131 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-ui",
+    "version": "0.5.0-alpha03",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha03.aar",
+          "url": "orange-ui-0.5.0-alpha03.aar",
+          "size": 1608783,
+          "sha512": "26e9795d4a8074a6315aefc4950ec51c033d9333589b26f711e1bf2e8ef8b53fe2499752e8cf28c175477e47b3254ea92e8c2b525eb604692858472662b63637",
+          "sha256": "33039a322441752a09c2c59d62d43c6ae0c82f7e60228df414d0bcf9a30cd4c1",
+          "sha1": "e6ebb6f329c76ad00890b2135b3374c238de3ffb",
+          "md5": "4aaf5d2ed01094304b0ec22dd23e08b4"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha03.aar",
+          "url": "orange-ui-0.5.0-alpha03.aar",
+          "size": 1608783,
+          "sha512": "26e9795d4a8074a6315aefc4950ec51c033d9333589b26f711e1bf2e8ef8b53fe2499752e8cf28c175477e47b3254ea92e8c2b525eb604692858472662b63637",
+          "sha256": "33039a322441752a09c2c59d62d43c6ae0c82f7e60228df414d0bcf9a30cd4c1",
+          "sha1": "e6ebb6f329c76ad00890b2135b3374c238de3ffb",
+          "md5": "4aaf5d2ed01094304b0ec22dd23e08b4"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha03-sources.jar",
+          "url": "orange-ui-0.5.0-alpha03-sources.jar",
+          "size": 168296,
+          "sha512": "36988b63022a0432836f3b43ffdff1fc74ea6b2a033fe14df25e908f6c762cdc70d4144624b676d11f0d0492ffeeca89be671cf330032f686763faf9fc54a3ff",
+          "sha256": "0302174141ba1e22d0524ed79bd8026888d7dffa5f8198df1a843368f70d4032",
+          "sha1": "a446b14d26c8fc5cbc490856aaf87254a0f05f4b",
+          "md5": "b32dbdc2970a630cfcab5ec432e59005"
+        }
+      ]
+    }
+  ]
+}

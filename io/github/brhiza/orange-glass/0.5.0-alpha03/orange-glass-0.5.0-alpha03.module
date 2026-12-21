@@ -1,0 +1,118 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-glass",
+    "version": "0.5.0-alpha03",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui-graphics"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-glass-0.5.0-alpha03.aar",
+          "url": "orange-glass-0.5.0-alpha03.aar",
+          "size": 89689,
+          "sha512": "fd4228e1064656bbe716bea5c61d7859e7ccbc4c3201245951b4aa00f04d73b4025d18ae13709b05910485da3bb0cf62fbd95c96ce9dd8143e0a4b44dc99ded6",
+          "sha256": "eaed8f1364286d03494225e199993a823d6423180e4ec1bdc81f84edbe31d9bc",
+          "sha1": "8aa930cc79ab9eec91a77ac82bfa2f166a7403bd",
+          "md5": "fe03118267042cfdb96c4150bcab1209"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha03"
+          }
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui-graphics"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-glass-0.5.0-alpha03.aar",
+          "url": "orange-glass-0.5.0-alpha03.aar",
+          "size": 89689,
+          "sha512": "fd4228e1064656bbe716bea5c61d7859e7ccbc4c3201245951b4aa00f04d73b4025d18ae13709b05910485da3bb0cf62fbd95c96ce9dd8143e0a4b44dc99ded6",
+          "sha256": "eaed8f1364286d03494225e199993a823d6423180e4ec1bdc81f84edbe31d9bc",
+          "sha1": "8aa930cc79ab9eec91a77ac82bfa2f166a7403bd",
+          "md5": "fe03118267042cfdb96c4150bcab1209"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-glass-0.5.0-alpha03-sources.jar",
+          "url": "orange-glass-0.5.0-alpha03-sources.jar",
+          "size": 16728,
+          "sha512": "473912a05f40d2549e04fbd2c0ecf1bb32e79c2ac4f58066583619def1d115e9af2d4f0b36f52a4411d29cedaf831ac3dc92d430de51ebeaa74532e3c42bbb4e",
+          "sha256": "22dc8bf54e54ab8c382dc5300752fd2457ca5df99888db92ddfb082f32e6e2b6",
+          "sha1": "f8e426ce8afdcb32ec0e8e9cd133acd5475c60e3",
+          "md5": "688bec2862465c863757b9a389645e9c"
+        }
+      ]
+    }
+  ]
+}
