@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -212,6 +213,7 @@ fun OrangeSectionHeader(
     count: Int? = null,
     actionText: String? = null,
     onActionClick: (() -> Unit)? = null,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
@@ -243,7 +245,9 @@ fun OrangeSectionHeader(
                 )
             }
         }
-        if (!actionText.isNullOrEmpty() && onActionClick != null) {
+        if (trailingContent != null) {
+            trailingContent()
+        } else if (!actionText.isNullOrEmpty() && onActionClick != null) {
             Box(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 36.dp)

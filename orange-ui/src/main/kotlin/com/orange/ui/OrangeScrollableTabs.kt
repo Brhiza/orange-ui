@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -54,7 +55,10 @@ fun OrangeScrollableTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    height: Dp = 36.dp,
+    horizontalSpacing: Dp = 8.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 4.dp),
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     if (tabs.isEmpty()) return
     val colors = OrangeTheme.colors
@@ -81,72 +85,87 @@ fun OrangeScrollableTabRow(
         }
     }
 
-    LazyRow(
-        state = listState,
-        modifier = modifier
-            .fillMaxWidth()
-            .orangeEdgeFade(
-                fadeStart = listState.canScrollBackward,
-                fadeEnd = listState.canScrollForward,
-                fadeWidth = 24.dp,
-            )
-            .alpha(if (enabled) 1f else 0.48f)
-            .selectableGroup(),
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        itemsIndexed(
-            items = tabs,
-            key = { index, label -> "${index}_$label" },
-        ) { index, label ->
-            val isSelected = index == clamped
-            val bgColor by animateColorAsState(
-                targetValue = if (isSelected) colors.primary else colors.inputSurface,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "scroll_tab_bg_$index",
-            )
-            val textColor by animateColorAsState(
-                targetValue = if (isSelected) colors.onPrimary else colors.textSecondary,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "scroll_tab_fg_$index",
-            )
-
-            Box(
-                modifier = Modifier
-                    .height(36.dp)
-                    .clip(pillShape)
-                    .background(bgColor)
-                    .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = pillShape, enabled = if (enabled) null else false)
-                    .orangeHoverFocus(cornerRadius = 18.dp, enabled = enabled)
-                    .semantics {
-                        role = Role.Tab
-                        selected = isSelected
-                    }
-                    .clickable(
-                        enabled = enabled,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
-                            onTabSelected(index)
-                        },
-                    )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                OrangeText(
-                    text = label,
-                    color = textColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    style = OrangeTheme.typography.button.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
+    val listRow: @Composable (Modifier) -> Unit = { rowMod ->
+        LazyRow(
+            state = listState,
+            modifier = rowMod
+                .orangeEdgeFade(
+                    fadeStart = listState.canScrollBackward,
+                    fadeEnd = listState.canScrollForward,
+                    fadeWidth = 24.dp,
                 )
+                .alpha(if (enabled) 1f else 0.48f)
+                .selectableGroup(),
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(
+                items = tabs,
+                key = { index, label -> "${index}_$label" },
+            ) { index, label ->
+                val isSelected = index == clamped
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) colors.primary else colors.inputSurface,
+                    animationSpec = OrangeMotion.snappySpring(),
+                    label = "scroll_tab_bg_$index",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) colors.onPrimary else colors.textSecondary,
+                    animationSpec = OrangeMotion.snappySpring(),
+                    label = "scroll_tab_fg_$index",
+                )
+
+                Box(
+                    modifier = Modifier
+                        .height(height)
+                        .clip(pillShape)
+                        .background(bgColor)
+                        .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = pillShape, enabled = if (enabled) null else false)
+                        .orangeHoverFocus(cornerRadius = height / 2f, enabled = enabled)
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                        }
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
+                                onTabSelected(index)
+                            },
+                        )
+                        .padding(horizontal = if (height <= 30.dp) 10.dp else 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrangeText(
+                        text = label,
+                        color = textColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = OrangeTheme.typography.button.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                    )
+                }
             }
         }
+    }
+
+    if (trailingContent != null) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listRow(Modifier.weight(1f))
+            OrangeVerticalDivider(topIndent = 4.dp, bottomIndent = 4.dp)
+            trailingContent()
+        }
+    } else {
+        listRow(modifier.fillMaxWidth())
     }
 }
 

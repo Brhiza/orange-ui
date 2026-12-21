@@ -20,7 +20,7 @@ internal object OrangeGlassShader {
     internal const val AGSL_SOURCE = """
         uniform shader content;
         uniform float2 resolution;
-        uniform float cornerRadius;
+        uniform float4 cornerRadii;
         uniform float refractionRange;
         uniform float refractionIntensity;
         uniform float4 mask1;
@@ -33,9 +33,11 @@ internal object OrangeGlassShader {
         uniform float2 pointerPos;
         uniform float pointerGlow;
 
-        float sdRoundBox(float2 p, float2 b, float r) {
-            float2 q = abs(p) - b + float2(r);
-            return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+        float sdRoundBox(float2 p, float2 b, float4 r) {
+            r.xy = (p.x > 0.0) ? r.xy : r.zw;
+            r.x  = (p.y > 0.0) ? r.y  : r.x;
+            float2 q = abs(p) - b + float2(r.x);
+            return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x;
         }
 
         half3 adjustSaturation(half3 rgb, float satBoost) {
@@ -46,7 +48,8 @@ internal object OrangeGlassShader {
 
         half4 main(float2 fragCoord) {
             float2 halfSize = max(resolution * 0.5, float2(1.0));
-            float clampedR = min(max(cornerRadius, 0.0), min(halfSize.x, halfSize.y));
+            float maxR = min(halfSize.x, halfSize.y);
+            float4 clampedR = clamp(cornerRadii, float4(0.0), float4(maxR));
             float2 p = fragCoord - halfSize;
 
             float d = sdRoundBox(p, halfSize, clampedR);
@@ -134,7 +137,10 @@ internal class OrangeGlassEffectCache {
     private var lastSpec: OrangeGlassSpec? = null
     private var lastWidthPx: Float = -1f
     private var lastHeightPx: Float = -1f
-    private var lastCornerRadiusPx: Float = -1f
+    private var lastTopRightRadiusPx: Float = -1f
+    private var lastBottomRightRadiusPx: Float = -1f
+    private var lastTopLeftRadiusPx: Float = -1f
+    private var lastBottomLeftRadiusPx: Float = -1f
     private var lastBlurPx: Float = -1f
     private var lastRefractionRangePx: Float = -1f
     private var lastIntensity: Float = -1f
@@ -154,7 +160,10 @@ internal class OrangeGlassEffectCache {
         spec: OrangeGlassSpec,
         widthPx: Float,
         heightPx: Float,
-        cornerRadiusPx: Float,
+        topRightRadiusPx: Float,
+        bottomRightRadiusPx: Float,
+        topLeftRadiusPx: Float,
+        bottomLeftRadiusPx: Float,
         blurPx: Float,
         refractionRangePx: Float,
         intensity: Float = 1f,
@@ -178,7 +187,10 @@ internal class OrangeGlassEffectCache {
             lastSpec == spec &&
             abs(lastWidthPx - widthPx) < 0.25f &&
             abs(lastHeightPx - heightPx) < 0.25f &&
-            abs(lastCornerRadiusPx - cornerRadiusPx) < 0.25f &&
+            abs(lastTopRightRadiusPx - topRightRadiusPx) < 0.25f &&
+            abs(lastBottomRightRadiusPx - bottomRightRadiusPx) < 0.25f &&
+            abs(lastTopLeftRadiusPx - topLeftRadiusPx) < 0.25f &&
+            abs(lastBottomLeftRadiusPx - bottomLeftRadiusPx) < 0.25f &&
             abs(lastBlurPx - blurPx) < 0.25f &&
             abs(lastRefractionRangePx - refractionRangePx) < 0.25f &&
             abs(lastIntensity - alpha) < 0.01f &&
@@ -202,7 +214,13 @@ internal class OrangeGlassEffectCache {
             blurEffect
         } else {
             shader.setFloatUniform("resolution", widthPx, heightPx)
-            shader.setFloatUniform("cornerRadius", cornerRadiusPx.coerceAtLeast(0f))
+            shader.setFloatUniform(
+                "cornerRadii",
+                topRightRadiusPx.coerceAtLeast(0f),
+                bottomRightRadiusPx.coerceAtLeast(0f),
+                topLeftRadiusPx.coerceAtLeast(0f),
+                bottomLeftRadiusPx.coerceAtLeast(0f),
+            )
             shader.setFloatUniform("refractionRange", refractionRangePx)
             shader.setFloatUniform("refractionIntensity", effectiveRefraction)
             shader.setFloatUniform(
@@ -240,7 +258,10 @@ internal class OrangeGlassEffectCache {
         lastSpec = spec
         lastWidthPx = widthPx
         lastHeightPx = heightPx
-        lastCornerRadiusPx = cornerRadiusPx
+        lastTopRightRadiusPx = topRightRadiusPx
+        lastBottomRightRadiusPx = bottomRightRadiusPx
+        lastTopLeftRadiusPx = topLeftRadiusPx
+        lastBottomLeftRadiusPx = bottomLeftRadiusPx
         lastBlurPx = blurPx
         lastRefractionRangePx = refractionRangePx
         lastIntensity = alpha

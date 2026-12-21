@@ -2,7 +2,11 @@
 
 All notable changes to **Orange UI（橘子）** are documented in this file.
 
-## [0.5.0-alpha03] - 2026-12-20
+## [0.5.0-alpha03] - 2026-12-21
+
+### 液态玻璃四角独立圆角与组件增强
+- **四角独立圆角折射（`orange-glass`）**：`OrangeGlassModifier` 与 `OrangeGlassShader` 支持 `float4 cornerRadii` 四角独立 SDF 计算，修复 `OrangeBottomSheet`（`G2TopRoundedCornerShape`）等非对称圆角容器在直角边角处出现假折射与内描边弧线的问题。
+- **创作分栏与组件打磨（`orange-core` / `orange-ui` / `orange-navigation`）**：新增 `OrangeImmersiveSystemBarsEffect`、`Modifier.orangeInnerBorder` 与 `OrangeCanvasSideSplitLayout`；优化 `OrangeEdgeFade` 多段平滑渐隐，`OrangeSectionHeader` 新增 `trailingContent` 插槽，并增强 `OrangeHudPill`、`OrangeScrollableTabs` 与 `OrangeSlider`。
 
 ### 五形态多端体验统一对齐与实机复检
 - **统一自适应规格源（`orange-core`）**：新增 `OrangeHeightClass`、`OrangeFormFactor`、`OrangeAdaptiveSpec`、`LocalOrangeSuppressStatusBarsPadding` 与 `resolveOrangeSidePanelWidth`，集中收敛直板竖屏、横屏矮屏、折叠屏展开、平板竖/横屏的页边距、阅读/表单限宽、浮层尺寸与推荐列数，并修正横屏矮屏误触发常驻 `224dp` 侧栏与 `isFoldInner` 的判定。

@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,7 @@ import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.LocalOrangeTexturedTier
@@ -357,7 +359,34 @@ private class OrangeGlassNode(
                 val renderScaleY = scaledH.toFloat() / size.height
                 val blurPx = (spec.blurRadiusDp.dp.toPx() * captureScale).coerceAtLeast(1f)
                 val rangePx = spec.refractionRangeDp.dp.toPx() * captureScale
-                val radiusPx = cornerRadius.toPx() * captureScale
+                val topLeftPx: Float
+                val topRightPx: Float
+                val bottomRightPx: Float
+                val bottomLeftPx: Float
+                val currentShape = shape
+                if (currentShape is CornerBasedShape) {
+                    val ts = currentShape.topStart.toPx(size, this) * captureScale
+                    val te = currentShape.topEnd.toPx(size, this) * captureScale
+                    val be = currentShape.bottomEnd.toPx(size, this) * captureScale
+                    val bs = currentShape.bottomStart.toPx(size, this) * captureScale
+                    if (layoutDirection == LayoutDirection.Rtl) {
+                        topLeftPx = te
+                        topRightPx = ts
+                        bottomRightPx = bs
+                        bottomLeftPx = be
+                    } else {
+                        topLeftPx = ts
+                        topRightPx = te
+                        bottomRightPx = be
+                        bottomLeftPx = bs
+                    }
+                } else {
+                    val r = cornerRadius.toPx() * captureScale
+                    topLeftPx = r
+                    topRightPx = r
+                    bottomRightPx = r
+                    bottomLeftPx = r
+                }
                 val refractionScale = (density / 3f).coerceIn(0.5f, 1.5f) * captureScale
                 val targetEffect = if (Build.VERSION.SDK_INT >= 33 && effectCache != null) {
                     runCatching {
@@ -365,7 +394,10 @@ private class OrangeGlassNode(
                             spec = spec,
                             widthPx = scaledW.toFloat(),
                             heightPx = scaledH.toFloat(),
-                            cornerRadiusPx = radiusPx,
+                            topRightRadiusPx = topRightPx,
+                            bottomRightRadiusPx = bottomRightPx,
+                            topLeftRadiusPx = topLeftPx,
+                            bottomLeftRadiusPx = bottomLeftPx,
                             blurPx = blurPx,
                             refractionRangePx = rangePx,
                             intensity = alpha,

@@ -2,12 +2,15 @@ package com.orange.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +43,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/**
+ * 控制子树内的 [OrangeSlider] 是否默认启用“纵向滚动让位”手势仲裁（适合放入 `verticalScroll` 侧栏与底表）。
+ */
+val LocalOrangeScrollSafeSlider = compositionLocalOf { false }
+
 internal fun applyBipolarDetent(
     fraction: Float,
     centerFraction: Float,
@@ -59,6 +67,8 @@ fun OrangeSlider(
     enabled: Boolean = true,
     bipolarCenter: Float? = null,
     detentFraction: Float = 0.025f,
+    scrollSafe: Boolean = LocalOrangeScrollSafeSlider.current,
+    onDragStart: (() -> Unit)? = null,
     onValueChangeFinished: (() -> Unit)? = null,
     onDoubleTapReset: (() -> Unit)? = null,
     trackHeight: Dp = OrangeSpacing.SliderTrackHeight,
@@ -69,6 +79,7 @@ fun OrangeSlider(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
     val latestOnFinished by rememberUpdatedState(onValueChangeFinished)
     val latestOnReset by rememberUpdatedState(onDoubleTapReset)
     val hasDoubleTapReset = onDoubleTapReset != null
@@ -169,12 +180,14 @@ fun OrangeSlider(
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
+                        latestOnDragStart?.invoke()
                         val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
                         emitAndHaptic(f, fromTap = true)
                         latestOnFinished?.invoke()
                     },
                     onDoubleTap = if (hasDoubleTapReset) {
                         {
+                            latestOnDragStart?.invoke()
                             haptics.perform(OrangeHapticType.Confirm)
                             latestOnReset?.invoke()
                             latestOnFinished?.invoke()
@@ -182,31 +195,79 @@ fun OrangeSlider(
                     } else null,
                 )
             }
-            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction) {
+            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, scrollSafe) {
                 if (!enabled) return@pointerInput
-                try {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            dragging = true
-                            val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                            emitAndHaptic(f, fromTap = true)
-                        },
-                        onDragEnd = {
-                            dragging = false
-                            latestOnFinished?.invoke()
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            latestOnFinished?.invoke()
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            change.consume()
-                            val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                            emitAndHaptic(f, fromTap = false)
-                        },
-                    )
-                } finally {
-                    dragging = false
+                if (scrollSafe) {
+                    val slop = viewConfiguration.touchSlop
+                    try {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val pointerId = down.id
+                            var totalDx = 0f
+                            var totalDy = 0f
+                            var locked = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                if (!change.pressed) {
+                                    break
+                                }
+                                if (!locked) {
+                                    val delta = change.position - change.previousPosition
+                                    totalDx += delta.x
+                                    totalDy += delta.y
+                                    if (abs(totalDy) > slop && abs(totalDy) > abs(totalDx)) {
+                                        // Yield immediately to parent vertical scroll container
+                                        return@awaitEachGesture
+                                    }
+                                    if (abs(totalDx) > slop && abs(totalDx) >= abs(totalDy)) {
+                                        locked = true
+                                        dragging = true
+                                        latestOnDragStart?.invoke()
+                                        change.consume()
+                                        val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                                        emitAndHaptic(f, fromTap = true)
+                                    }
+                                } else {
+                                    change.consume()
+                                    val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                                    emitAndHaptic(f, fromTap = false)
+                                }
+                            }
+                            if (locked) {
+                                dragging = false
+                                latestOnFinished?.invoke()
+                            }
+                        }
+                    } finally {
+                        dragging = false
+                    }
+                } else {
+                    try {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                dragging = true
+                                latestOnDragStart?.invoke()
+                                val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                                emitAndHaptic(f, fromTap = true)
+                            },
+                            onDragEnd = {
+                                dragging = false
+                                latestOnFinished?.invoke()
+                            },
+                            onDragCancel = {
+                                dragging = false
+                                latestOnFinished?.invoke()
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                                emitAndHaptic(f, fromTap = false)
+                            },
+                        )
+                    } finally {
+                        dragging = false
+                    }
                 }
             },
     ) {

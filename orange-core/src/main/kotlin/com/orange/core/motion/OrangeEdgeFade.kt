@@ -113,6 +113,8 @@ private class OrangeEdgeFadeNode(
             drawRect(
                 brush = Brush.horizontalGradient(
                     0f to Color.Transparent,
+                    0.28f to Color.Black.copy(alpha = 0.18f),
+                    0.65f to Color.Black.copy(alpha = 0.72f),
                     1f to Color.Black,
                     startX = 0f,
                     endX = leftPx,
@@ -126,6 +128,8 @@ private class OrangeEdgeFadeNode(
             drawRect(
                 brush = Brush.horizontalGradient(
                     0f to Color.Black,
+                    0.35f to Color.Black.copy(alpha = 0.72f),
+                    0.72f to Color.Black.copy(alpha = 0.18f),
                     1f to Color.Transparent,
                     startX = w - rightPx,
                     endX = w,

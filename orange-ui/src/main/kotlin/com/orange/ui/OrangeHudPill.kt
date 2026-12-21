@@ -4,12 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,6 +222,93 @@ fun OrangeLoadingPill(
                         color = if (enabled) colors.primary else colors.textDisabled,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Immutable
+data class OrangeHudSegmentedOption<T>(
+    val value: T,
+    val label: String,
+    val icon: (@Composable (Color) -> Unit)? = null,
+)
+
+/**
+ * OriginOS 7 悬浮分段切换胶囊（如画布「分屏 | 并排」对比切换），统一 L2 液态玻璃质感、按压与触感反馈。
+ */
+@Composable
+fun <T> OrangeHudSegmentedPill(
+    options: List<OrangeHudSegmentedOption<T>>,
+    selectedValue: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    useGlass: Boolean = true,
+    backdropState: OrangeGlassBackdropState? = null,
+    height: Dp = 28.dp,
+    activeContainerColor: Color? = null,
+    activeContentColor: Color? = null,
+) {
+    if (options.isEmpty()) return
+    val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
+    val selBg = activeContainerColor ?: colors.primary
+    val selFg = activeContentColor ?: colors.onPrimary
+    val surfaceMod = if (useGlass) {
+        Modifier.orangeGlass(
+            level = OrangeGlassLevel.L2,
+            shape = CircleShape,
+            cornerRadius = height / 2f,
+            backdropState = backdropState,
+        )
+    } else {
+        Modifier
+            .clip(CircleShape)
+            .background(colors.toastSurface.copy(alpha = 0.92f))
+            .border(0.5.dp, colors.divider, CircleShape)
+    }
+
+    Row(
+        modifier = modifier
+            .height(height)
+            .then(surfaceMod)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEach { option ->
+            val selected = selectedValue == option.value
+            val fg = if (selected) selFg else colors.textPrimary
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .orangeLiquidPress()
+                    .clip(CircleShape)
+                    .background(if (selected) selBg else Color.Transparent)
+                    .clickable(
+                        role = Role.Tab,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.perform(OrangeHapticType.SegmentTick)
+                            onSelect(option.value)
+                        },
+                    )
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                CompositionLocalProvider(LocalOrangeContentColor provides fg) {
+                    option.icon?.invoke(fg)
+                    OrangeText(
+                        text = option.label,
+                        color = fg,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
                     )
