@@ -27,7 +27,7 @@ OrangeTheme(dynamicColor = true) { ... }
 
 | 预设 | 名称 | 说明 |
 |---|---|---|
-| `OriginBlue` | OriginOS 蓝 | 标准 `#0F77FF` / `#2785FF` 双态基准 |
+| `OriginBlue` | OriginOS 蓝 | 标准 `#0066EE` / `#1C6FE6` 双态基准 |
 | `Tangerine` | 橘子橙 | `#FF6A1A` 品牌活力橙 |
 | `Crimson` | 绯红 | `#E53955` |
 | `Emerald` | 翠绿 | `#10A86B` |

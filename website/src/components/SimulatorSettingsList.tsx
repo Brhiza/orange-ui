@@ -82,7 +82,7 @@ export function SimulatorSettingsTab(props: {
             {['tangerine', 'origin-blue', 'crimson', 'emerald', 'amber', 'titanium'].map((id) => {
               const colorMap: Record<string, string> = {
                 tangerine: '#FF6A1A',
-                'origin-blue': '#0A59F7',
+                'origin-blue': '#0066EE',
                 crimson: '#E53955',
                 emerald: '#10A86B',
                 amber: '#E68A00',
