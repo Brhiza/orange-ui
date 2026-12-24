@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,12 +41,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.orange.core.adaptive.OrangeHingeOrientation
+import com.orange.core.adaptive.resolveOrangeVerticalHingeSafeRegion
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
@@ -102,43 +113,99 @@ fun OrangeDialog(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            AnimatedVisibility(
-                visibleState = transitionState,
-                enter = fadeIn(tween(200)) + scaleIn(
-                    initialScale = 0.90f,
-                    animationSpec = OrangeMotion.snappySpring(),
-                ),
-                exit = fadeOut(tween(140)) + scaleOut(
-                    targetScale = 0.94f,
-                    animationSpec = tween(140),
-                ),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        .imePadding(),
+            val dialogWindowInfo = OrangeTheme.windowInfo
+            val avoidVerticalHinge = dialogWindowInfo.hasOccludingHinge &&
+                dialogWindowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
+            val dialogCardContent: @Composable () -> Unit = {
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = fadeIn(tween(200)) + scaleIn(
+                        initialScale = 0.90f,
+                        animationSpec = OrangeMotion.snappySpring(),
+                    ),
+                    exit = fadeOut(tween(140)) + scaleOut(
+                        targetScale = 0.94f,
+                        animationSpec = tween(140),
+                    ),
                 ) {
-                    OrangeDialogCard(
-                        modifier = modifier,
-                        title = title,
-                        confirmText = confirmText,
-                        onConfirm = onConfirm,
-                        dismissText = dismissText,
-                        onDismiss = onDismiss,
-                        destructiveConfirm = destructiveConfirm,
-                        confirmEnabled = confirmEnabled,
-                        neutralText = neutralText,
-                        onNeutral = onNeutral,
-                        maxWidth = maxWidth,
-                        useLiveBackdrop = false,
-                        useGlass = useGlass,
-                        containerColor = containerColor,
-                        scrollable = scrollable,
-                        contentPadding = contentPadding,
-                        content = content,
+                    Box(
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .imePadding()
+                            .then(
+                                if (avoidVerticalHinge) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        OrangeDialogCard(
+                            modifier = modifier,
+                            title = title,
+                            confirmText = confirmText,
+                            onConfirm = onConfirm,
+                            dismissText = dismissText,
+                            onDismiss = onDismiss,
+                            destructiveConfirm = destructiveConfirm,
+                            confirmEnabled = confirmEnabled,
+                            neutralText = neutralText,
+                            onNeutral = onNeutral,
+                            maxWidth = maxWidth,
+                            useLiveBackdrop = false,
+                            useGlass = useGlass,
+                            containerColor = containerColor,
+                            scrollable = scrollable,
+                            contentPadding = contentPadding,
+                            content = content,
+                        )
+                    }
+                }
+            }
+            if (!avoidVerticalHinge) {
+                dialogCardContent()
+            } else {
+                val density = LocalDensity.current
+                var hostLeftPx by remember { mutableFloatStateOf(0f) }
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { hostLeftPx = it.positionInWindow().x }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                if (dismissOnClickOutside && transitionState.targetState) {
+                                    onDismissRequest()
+                                }
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val safeRegion = resolveOrangeVerticalHingeSafeRegion(
+                        containerWidthDp = maxWidth,
+                        containerLeftDp = with(density) { hostLeftPx.toDp() },
+                        hinge = dialogWindowInfo.hinge,
                     )
+                    Box(
+                        modifier = if (safeRegion.isConstrained) {
+                            Modifier
+                                .align(AbsoluteAlignment.CenterLeft)
+                                .absoluteOffset(x = safeRegion.startOffsetDp)
+                                .width(safeRegion.widthDp)
+                        } else {
+                            Modifier.align(Alignment.Center)
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        dialogCardContent()
+                    }
                 }
             }
         }
@@ -174,12 +241,10 @@ fun OrangeDialog(
     val overlayContent = remember<@Composable () -> Unit> {
         {
             val colors = OrangeTheme.colors
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding(),
-                contentAlignment = Alignment.Center,
-            ) {
+            val windowInfo = OrangeTheme.windowInfo
+            val avoidVerticalHinge = windowInfo.hasOccludingHinge &&
+                windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
+            val scrimContent: @Composable () -> Unit = {
                 AnimatedVisibility(
                     visibleState = transitionState,
                     enter = fadeIn(tween(180)),
@@ -200,6 +265,8 @@ fun OrangeDialog(
                             ),
                     )
                 }
+            }
+            val cardContent: @Composable () -> Unit = {
                 AnimatedVisibility(
                     visibleState = transitionState,
                     enter = fadeIn(tween(200)) + scaleIn(
@@ -241,6 +308,47 @@ fun OrangeDialog(
                             contentPadding = latestContentPadding,
                             content = latestContent,
                         )
+                    }
+                }
+            }
+            if (!avoidVerticalHinge) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    scrimContent()
+                    cardContent()
+                }
+            } else {
+                val density = LocalDensity.current
+                var hostLeftPx by remember { mutableFloatStateOf(0f) }
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                        .onGloballyPositioned { hostLeftPx = it.positionInWindow().x },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val safeRegion = resolveOrangeVerticalHingeSafeRegion(
+                        containerWidthDp = maxWidth,
+                        containerLeftDp = with(density) { hostLeftPx.toDp() },
+                        hinge = windowInfo.hinge,
+                    )
+                    scrimContent()
+                    Box(
+                        modifier = if (safeRegion.isConstrained) {
+                            Modifier
+                                .align(AbsoluteAlignment.CenterLeft)
+                                .absoluteOffset(x = safeRegion.startOffsetDp)
+                                .width(safeRegion.widthDp)
+                        } else {
+                            Modifier.align(Alignment.Center)
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        cardContent()
                     }
                 }
             }

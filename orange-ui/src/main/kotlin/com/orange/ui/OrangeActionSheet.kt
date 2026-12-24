@@ -12,11 +12,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +38,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +53,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -55,6 +64,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeHingeOrientation
+import com.orange.core.adaptive.resolveOrangeVerticalHingeSafeRegion
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
@@ -94,7 +105,6 @@ fun OrangeActionSheet(
     dismissOnBackPress: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
-    val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(22.dp) }
     val checkPath = remember { Path() }
@@ -103,6 +113,9 @@ fun OrangeActionSheet(
         visible = visible,
         onDismissRequest = { if (dismissOnBackPress) onDismissRequest() },
     ) { transitionState, useLiveBackdrop ->
+        val windowInfo = OrangeTheme.windowInfo
+        val avoidVerticalHinge = windowInfo.hasOccludingHinge &&
+            windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
         val surfaceMod = if (useGlass) {
             Modifier.orangeGlass(
                 level = OrangeGlassLevel.L4,
@@ -116,10 +129,7 @@ fun OrangeActionSheet(
                 .background(colors.sheetSurface)
         }
 
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
+        val scrimContent: @Composable () -> Unit = {
             AnimatedVisibility(
                 visibleState = transitionState,
                 enter = fadeIn(tween(180)),
@@ -140,7 +150,9 @@ fun OrangeActionSheet(
                         ),
                 )
             }
+        }
 
+        val sheetContent: @Composable () -> Unit = {
             AnimatedVisibility(
                 visibleState = transitionState,
                 enter = slideInVertically(OrangeMotion.snappySpring()) { it } + fadeIn(tween(160)),
@@ -320,6 +332,45 @@ fun OrangeActionSheet(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        if (!avoidVerticalHinge) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                scrimContent()
+                sheetContent()
+            }
+        } else {
+            val density = LocalDensity.current
+            var hostLeftPx by remember { mutableFloatStateOf(0f) }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { hostLeftPx = it.positionInWindow().x },
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                val safeRegion = resolveOrangeVerticalHingeSafeRegion(
+                    containerWidthDp = maxWidth,
+                    containerLeftDp = with(density) { hostLeftPx.toDp() },
+                    hinge = windowInfo.hinge,
+                )
+                scrimContent()
+                Box(
+                    modifier = if (safeRegion.isConstrained) {
+                        Modifier
+                            .align(AbsoluteAlignment.BottomLeft)
+                            .absoluteOffset(x = safeRegion.startOffsetDp)
+                            .width(safeRegion.widthDp)
+                    } else {
+                        Modifier.align(Alignment.BottomCenter)
+                    },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    sheetContent()
                 }
             }
         }
