@@ -308,7 +308,7 @@ fun OrangeAdaptiveScaffold(
                                 topBar = topBar,
                                 navInsets = navInsets,
                                 pageBackground = colors.pageBackground,
-                                scrollModifier = scrollModifier,
+                                modifier = scrollModifier,
                                 floatingAction = hotCornerAction,
                                 content = movableContent,
                             )
@@ -332,7 +332,7 @@ fun OrangeAdaptiveScaffold(
                                 topBar = topBar,
                                 navInsets = navInsets,
                                 pageBackground = colors.pageBackground,
-                                scrollModifier = scrollModifier,
+                                modifier = scrollModifier,
                                 content = movableContent,
                             )
                         }
@@ -602,12 +602,12 @@ private fun RowScope.OrangeSidebarContentHost(
     topBar: (@Composable () -> Unit)?,
     navInsets: WindowInsets,
     pageBackground: Color,
-    scrollModifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     floatingAction: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
-    OrangeNavContentLayout(topBar, backdropState, Modifier.weight(1f).then(scrollModifier)) { topPadding, _ ->
+    OrangeNavContentLayout(topBar, backdropState, Modifier.weight(1f).then(modifier)) { topPadding, _ ->
         val fabEndClearance = if (floatingAction != null) 84.dp else 0.dp
         val fabBottomClearance = if (floatingAction != null) 76.dp else 0.dp
         val contentPadding = remember(density, navInsets, topPadding, fabBottomClearance) {

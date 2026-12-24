@@ -70,6 +70,7 @@ fun OrangePermanentSidebar(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val clampedIdx = if (items.isEmpty()) -1 else selectedIndex.coerceIn(0, items.lastIndex)
     val itemShape = remember { G2RoundedCornerShape(14.dp) }
@@ -110,7 +111,7 @@ fun OrangePermanentSidebar(
                     key(item.id) {
                         val isSelected = idx == clampedIdx
                         val bgColor = if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
-                        val a11yDescription = buildNavItemSemanticsDescription(item)
+                        val a11yDescription = buildNavItemSemanticsDescription(item, strings)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

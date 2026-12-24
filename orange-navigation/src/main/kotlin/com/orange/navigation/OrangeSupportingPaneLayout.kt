@@ -98,6 +98,7 @@ fun OrangeSupportingPaneLayout(
     supportingHeaderTrailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
     val safeSupportingWidth = supportingWidth.coerceAtLeast(0.dp)
@@ -183,7 +184,7 @@ fun OrangeSupportingPaneLayout(
                                             latestOnDismiss()
                                         },
                                     )
-                                    .semantics { contentDescription = "关闭面板" },
+                                    .semantics { contentDescription = strings.closePanel },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Canvas(modifier = Modifier.size(12.dp)) {

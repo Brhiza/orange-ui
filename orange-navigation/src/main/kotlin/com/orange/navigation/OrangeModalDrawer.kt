@@ -112,6 +112,7 @@ fun OrangeModalDrawer(
     drawerContent: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val isStart = side == OrangeRailSide.Start
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -166,7 +167,7 @@ fun OrangeModalDrawer(
                     Modifier
                         .semantics {
                             role = Role.Button
-                            contentDescription = "关闭抽屉遮罩"
+                            contentDescription = strings.closePanel
                         }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

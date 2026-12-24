@@ -2,6 +2,8 @@ package com.orange.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import com.orange.core.theme.OrangeStrings
+import java.util.Locale
 
 /**
  * 导航项模型。
@@ -17,11 +19,20 @@ data class OrangeNavItem(
     val contentDescription: String? = null,
 )
 
-internal fun buildNavItemSemanticsDescription(item: OrangeNavItem): String {
+internal fun buildNavItemSemanticsDescription(
+    item: OrangeNavItem,
+    strings: OrangeStrings = OrangeStrings.Chinese,
+): String {
     val base = item.contentDescription ?: item.label
-    return when {
-        item.badgeCount > 0 -> "$base，${item.badgeCount} 条未读"
-        item.showBadgeDot -> "$base，有新消息"
-        else -> base
+    val suffix = when {
+        item.badgeCount > 0 -> String.format(Locale.ROOT, strings.unreadCount, item.badgeCount)
+        item.showBadgeDot -> strings.hasUnread
+        else -> return base
     }
+    val separator = if (suffix.any { it.code in 0x3000..0x303F || it.code in 0x3040..0x30FF || it.code in 0x4E00..0x9FFF }) {
+        "，"
+    } else {
+        ", "
+    }
+    return "$base$separator$suffix"
 }

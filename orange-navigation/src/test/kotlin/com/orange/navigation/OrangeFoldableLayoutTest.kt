@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeFoldPosture
 import com.orange.core.adaptive.OrangeHingeInfo
 import com.orange.core.adaptive.OrangeHingeOrientation
+import com.orange.core.theme.OrangeStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -351,5 +352,26 @@ class OrangeFoldableLayoutTest {
                 maxColumns = 6,
             ),
         )
+    }
+
+    @Test
+    fun normalizeDetailExpandedForWidthClearsExpandedWhenLeavingSplitWidth() {
+        assertTrue(normalizeDetailExpandedForWidth(isDetailExpanded = true, canSplit = true))
+        assertFalse(normalizeDetailExpandedForWidth(isDetailExpanded = true, canSplit = false))
+        assertFalse(normalizeDetailExpandedForWidth(isDetailExpanded = false, canSplit = true))
+        assertFalse(normalizeDetailExpandedForWidth(isDetailExpanded = false, canSplit = false))
+    }
+
+    @Test
+    fun buildNavItemSemanticsDescriptionSupportsChineseAndEnglishStrings() {
+        val zhItem = OrangeNavItem(id = "inbox", label = "消息", icon = {})
+        assertEquals("消息", buildNavItemSemanticsDescription(zhItem, OrangeStrings.Chinese))
+        assertEquals("消息，3 条未读", buildNavItemSemanticsDescription(zhItem.copy(badgeCount = 3), OrangeStrings.Chinese))
+        assertEquals("收件箱，有新消息", buildNavItemSemanticsDescription(zhItem.copy(showBadgeDot = true, contentDescription = "收件箱"), OrangeStrings.Chinese))
+
+        val enItem = OrangeNavItem(id = "inbox", label = "Inbox", icon = {})
+        assertEquals("Inbox", buildNavItemSemanticsDescription(enItem, OrangeStrings.English))
+        assertEquals("Inbox, 3 unread", buildNavItemSemanticsDescription(enItem.copy(badgeCount = 3), OrangeStrings.English))
+        assertEquals("Messages, Unread messages", buildNavItemSemanticsDescription(enItem.copy(showBadgeDot = true, contentDescription = "Messages"), OrangeStrings.English))
     }
 }

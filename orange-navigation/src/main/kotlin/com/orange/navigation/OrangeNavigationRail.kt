@@ -109,6 +109,7 @@ fun OrangeNavigationRail(
 ) {
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
     val accessibilityManager = LocalAccessibilityManager.current
@@ -148,10 +149,11 @@ fun OrangeNavigationRail(
             val activeItem = items[clampedIdx]
             val canExpand = onExpandRequest != null
             val miniShape = remember { G2RoundedCornerShape(OrangeSpacing.FloatingBarRadius) }
+            val activeDesc = buildNavItemSemanticsDescription(activeItem, strings)
             val expandDesc = if (canExpand) {
-                "展开导航栏（当前：${buildNavItemSemanticsDescription(activeItem)}）"
+                "${strings.expandNavigation} ($activeDesc)"
             } else {
-                buildNavItemSemanticsDescription(activeItem)
+                activeDesc
             }
             Box(
                 modifier = Modifier
@@ -320,7 +322,7 @@ fun OrangeNavigationRail(
                         items.forEachIndexed { index, item ->
                             key(item.id) {
                                 val isSelected = index == clampedIdx
-                                val a11yDescription = buildNavItemSemanticsDescription(item)
+                                val a11yDescription = buildNavItemSemanticsDescription(item, strings)
                                 val itemMod = if (compactIconOnly) {
                                     Modifier.combinedClickable(
                                         enabled = item.enabled,

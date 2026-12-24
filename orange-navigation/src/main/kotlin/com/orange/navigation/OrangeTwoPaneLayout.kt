@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -40,6 +42,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -60,6 +72,8 @@ import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeVerticalDivider
 import kotlin.math.abs
@@ -151,6 +165,44 @@ fun rememberOrangeTwoPaneState(
     OrangeTwoPaneState(
         initialSplitFraction = initialSplitFraction,
         initialDetailExpanded = initialDetailExpanded,
+    )
+}
+
+/**
+ * 在容器宽度从可分栏降为紧凑单栏时清除 [isDetailExpanded]，避免再次展开时仍停留在单栏全屏详情态。
+ */
+internal fun normalizeDetailExpandedForWidth(
+    isDetailExpanded: Boolean,
+    canSplit: Boolean,
+): Boolean = isDetailExpanded && canSplit
+
+private fun isPaneFocusToggleEvent(event: KeyEvent): Boolean =
+    event.type == KeyEventType.KeyDown &&
+        event.nativeKeyEvent.repeatCount == 0 &&
+        event.key == Key.Backslash &&
+        (event.isAltPressed || event.isCtrlPressed) &&
+        !event.isShiftPressed &&
+        !event.isMetaPressed
+
+/**
+ * 配套 [OrangeTwoPaneLayout] 的详情聚焦全屏 / 恢复双栏切换按钮。
+ */
+@Composable
+fun OrangePaneFocusToggleButton(
+    state: OrangeTwoPaneState,
+    modifier: Modifier = Modifier,
+    showWhenCompact: Boolean = false,
+) {
+    val windowInfo = OrangeTheme.windowInfo
+    if (!showWhenCompact && !windowInfo.canFitTwoPane() && !state.isDetailExpanded) return
+    val strings = OrangeTheme.strings
+    OrangeButton(
+        text = if (state.isDetailExpanded) strings.restoreSplit else strings.focusDetail,
+        onClick = { state.toggleDetailExpanded() },
+        modifier = modifier,
+        style = OrangeButtonStyle.Ghost,
+        minHeight = 36.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     )
 }
 
@@ -261,6 +313,7 @@ fun OrangeTwoPaneLayout(
 ) {
     val windowInfo = OrangeTheme.windowInfo
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -346,6 +399,30 @@ fun OrangeTwoPaneLayout(
             useContainerWidth = useContainerWidth,
             windowAllowsHorizontalTwoPane = windowInfo.useHorizontalTwoPane,
         )
+        val hasPositiveWidth = localWidth > 0.dp
+        LaunchedEffect(state, naturalCanSplit, containerPositioned, hasPositiveWidth) {
+            if (containerPositioned && hasPositiveWidth && state.isDetailExpanded) {
+                val normalized = normalizeDetailExpandedForWidth(
+                    isDetailExpanded = state.isDetailExpanded,
+                    canSplit = naturalCanSplit,
+                )
+                if (!normalized) {
+                    state.restoreSplit()
+                }
+            }
+        }
+        val focusShortcutModifier = if (windowInfo.canFitTwoPane() || naturalCanSplit || state.isDetailExpanded) {
+            Modifier.onPreviewKeyEvent { event ->
+                if (isPaneFocusToggleEvent(event)) {
+                    state.toggleDetailExpanded()
+                    true
+                } else {
+                    false
+                }
+            }
+        } else {
+            Modifier
+        }
 
         if (isTabletop) {
             val hingeGap = windowInfo.hinge.hingeHeightDp.coerceAtLeast(OrangeSpacing.HairlineDivider)
@@ -416,7 +493,7 @@ fun OrangeTwoPaneLayout(
             val resolvedMasterWidth = cappedMasterWidth ?: (usableWidth * effectiveSplit)
             val showResizeHandle = resizable && !hasVerticalHinge
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().then(focusShortcutModifier)) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = if (cappedMasterWidth != null) {
@@ -529,7 +606,7 @@ fun OrangeTwoPaneLayout(
                                 },
                             )
                             .semantics {
-                                contentDescription = "调整分栏比例"
+                                contentDescription = strings.resizeDivider
                                 stateDescription = "${(effectiveSplit * 100).roundToInt()}%"
                                 onClick(label = "重置分栏比例") {
                                     userResized = false
@@ -563,7 +640,13 @@ fun OrangeTwoPaneLayout(
                     else -> onCompactBack?.invoke()
                 }
             }
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = if (state.isDetailExpanded) {
+                    Modifier.fillMaxSize().then(focusShortcutModifier)
+                } else {
+                    Modifier.fillMaxSize()
+                },
+            ) {
                 if (showDetailSingle) {
                     movableDetail()
                 } else {

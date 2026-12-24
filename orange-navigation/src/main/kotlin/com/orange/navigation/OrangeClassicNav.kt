@@ -81,6 +81,7 @@ fun OrangeClassicBottomBar(
 ) {
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
     val itemShape = remember { G2RoundedCornerShape(14.dp) }
@@ -122,7 +123,7 @@ fun OrangeClassicBottomBar(
                 items.forEachIndexed { idx, item ->
                     key(item.id) {
                         val isSelected = idx == clampedIdx
-                        val a11yDescription = buildNavItemSemanticsDescription(item)
+                        val a11yDescription = buildNavItemSemanticsDescription(item, strings)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -203,6 +204,7 @@ fun OrangeClassicNavigationRail(
 ) {
     if (items.isEmpty() && footer == null) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val clampedIdx = if (items.isEmpty()) -1 else selectedIndex.coerceIn(0, items.lastIndex)
     val itemShape = remember { G2RoundedCornerShape(14.dp) }
@@ -249,7 +251,7 @@ fun OrangeClassicNavigationRail(
                 items.forEachIndexed { idx, item ->
                     key(item.id) {
                         val isSelected = idx == clampedIdx
-                        val a11yDescription = buildNavItemSemanticsDescription(item)
+                        val a11yDescription = buildNavItemSemanticsDescription(item, strings)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
