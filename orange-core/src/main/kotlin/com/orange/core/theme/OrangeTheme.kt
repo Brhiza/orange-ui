@@ -48,6 +48,7 @@ fun OrangeTheme(
     colorScheme: OrangeColorScheme? = null,
     typography: OrangeTypography = DefaultOrangeTypography,
     windowInfo: OrangeWindowInfo = rememberOrangeWindowInfo(),
+    strings: OrangeStrings = OrangeStrings.Chinese,
     content: @Composable () -> Unit,
 ) {
     val resolvedColorScheme = colorScheme ?: when {
@@ -80,6 +81,7 @@ fun OrangeTheme(
         HapticsEnabledLocal provides hapticsEnabled,
         LocalOrangeIsDark provides darkTheme,
         LocalOrangeWindowInfo provides windowInfo,
+        LocalOrangeStrings provides strings,
         content = content,
     )
 }
@@ -110,4 +112,7 @@ object OrangeTheme {
 
     val windowInfo: OrangeWindowInfo
         @Composable @ReadOnlyComposable get() = LocalOrangeWindowInfo.current
+
+    val strings: OrangeStrings
+        @Composable @ReadOnlyComposable get() = LocalOrangeStrings.current
 }
