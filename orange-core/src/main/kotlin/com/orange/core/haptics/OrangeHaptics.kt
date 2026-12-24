@@ -38,7 +38,7 @@ class OrangeHaptics(
             OrangeHapticType.Confirm -> if (Build.VERSION.SDK_INT >= 30) {
                 HapticFeedbackConstants.CONFIRM
             } else {
-                HapticFeedbackConstants.CONTEXT_CLICK
+                HapticFeedbackConstants.VIRTUAL_KEY
             }
             OrangeHapticType.Reject -> if (Build.VERSION.SDK_INT >= 30) {
                 HapticFeedbackConstants.REJECT

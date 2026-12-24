@@ -29,7 +29,9 @@ val LocalOrangeTouchLightEnabled = staticCompositionLocalOf { true }
 )
 val LocalOrangeHapticsEnabled = HapticsEnabledLocal
 val LocalOrangeIsDark = staticCompositionLocalOf { false }
-val LocalOrangeWindowInfo = staticCompositionLocalOf { classifyOrangeWindow(392.dp, 844.dp) }
+val LocalOrangeWindowInfo = compositionLocalOf { classifyOrangeWindow(392.dp, 844.dp) }
+
+private val DefaultOrangeTypography = OrangeTypography()
 
 /**
  * Orange 主题入口，统一提供双态色板、字阶、三档界面质感、点触光感、触感反馈与折叠屏窗口断点。
@@ -44,15 +46,22 @@ fun OrangeTheme(
     dynamicColor: Boolean = false,
     tintSurfaces: Boolean = false,
     colorScheme: OrangeColorScheme? = null,
-    typography: OrangeTypography = OrangeTypography(),
+    typography: OrangeTypography = DefaultOrangeTypography,
     windowInfo: OrangeWindowInfo = rememberOrangeWindowInfo(),
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
     val resolvedColorScheme = colorScheme ?: when {
-        dynamicColor -> remember(context, configuration, darkTheme, tintSurfaces) {
-            dynamicOrangeColorScheme(context, darkTheme, tintSurfaces)
+        dynamicColor -> {
+            val context = LocalContext.current
+            // 读取当前配置仅用于在动态壁纸/深浅模式变更时重算系统强调色值
+            val accentArgb = LocalConfiguration.current.let {
+                resolveSystemAccentColorInt(context, darkTheme)
+            }
+            remember(accentArgb, darkTheme, tintSurfaces) {
+                val seed = accentArgb?.let(::Color)
+                    ?: if (darkTheme) Color(0xFF1C6FE6) else Color(0xFF0066EE)
+                orangeColorSchemeFromSeed(seed, darkTheme, tintSurfaces)
+            }
         }
         seedColor != null -> remember(seedColor, darkTheme, tintSurfaces) {
             orangeColorSchemeFromSeed(seedColor, darkTheme, tintSurfaces)

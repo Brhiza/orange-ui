@@ -1,14 +1,12 @@
 package com.orange.core.adaptive
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
@@ -189,6 +187,7 @@ data class OrangeHingeInfo(
     val hingeHeightDp: Dp = 0.dp,
     val boundsLeftDp: Dp = 0.dp,
     val boundsTopDp: Dp = 0.dp,
+    val isOccluding: Boolean = false,
 )
 
 /**
@@ -223,18 +222,17 @@ data class OrangeWindowInfo(
 
     val useNavigationRail: Boolean get() = widthClass != OrangeWidthClass.COMPACT
 
+    /** 当前窗口对应的多端统一自适应规格（构造时缓存，避免高频读取重复分配）。 */
+    val adaptiveSpec: OrangeAdaptiveSpec = resolveOrangeAdaptiveSpec(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        widthClass = widthClass,
+        heightClass = heightClass,
+    )
+
     /** 当前识别出的设备形态。 */
     val formFactor: OrangeFormFactor
         get() = adaptiveSpec.formFactor
-
-    /** 当前窗口对应的多端统一自适应规格。 */
-    val adaptiveSpec: OrangeAdaptiveSpec
-        get() = resolveOrangeAdaptiveSpec(
-            widthDp = widthDp,
-            heightDp = heightDp,
-            widthClass = widthClass,
-            heightClass = heightClass,
-        )
 
     /** 是否应使用左右双栏布局（排除竖折机窄屏 `TABLETOP` 形态）。 */
     val useHorizontalTwoPane: Boolean
@@ -285,21 +283,29 @@ fun classifyOrangeWindow(
     )
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+@Immutable
+private data class RawHingeMetrics(
+    val posture: OrangeFoldPosture = OrangeFoldPosture.FLAT,
+    val isSeparating: Boolean = false,
+    val isOccluding: Boolean = false,
+    val orientation: OrangeHingeOrientation = OrangeHingeOrientation.NONE,
+    val widthPx: Int = 0,
+    val heightPx: Int = 0,
+    val leftPx: Int = 0,
+    val topPx: Int = 0,
+)
 
 @Composable
 fun rememberOrangeWindowInfo(): OrangeWindowInfo {
     val config = LocalConfiguration.current
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val activity = remember(context) { context.findActivity() }
-    var hingePair by remember { mutableStateOf(OrangeFoldPosture.FLAT to OrangeHingeInfo()) }
+    val fallbackDensity = LocalDensity.current.density
+    val atomicDensity = if (config.densityDpi > 0) config.densityDpi / 160f else fallbackDensity
+    val currentDensity by rememberUpdatedState(atomicDensity)
+    val activity = remember(context) { context.findOrangeActivity() }
+    var rawHinge by remember { mutableStateOf(RawHingeMetrics()) }
 
-    LaunchedEffect(activity, density) {
+    LaunchedEffect(activity) {
         val host = activity ?: return@LaunchedEffect
         WindowInfoTracker.getOrCreate(host)
             .windowLayoutInfo(host)
@@ -308,7 +314,7 @@ fun rememberOrangeWindowInfo(): OrangeWindowInfo {
                     .filterIsInstance<FoldingFeature>()
                     .firstOrNull()
                 if (feature == null) {
-                    hingePair = OrangeFoldPosture.FLAT to OrangeHingeInfo()
+                    rawHinge = RawHingeMetrics()
                 } else {
                     val orientation = when (feature.orientation) {
                         FoldingFeature.Orientation.VERTICAL -> OrangeHingeOrientation.VERTICAL
@@ -319,19 +325,31 @@ fun rememberOrangeWindowInfo(): OrangeWindowInfo {
                         isHalfOpened = feature.state == FoldingFeature.State.HALF_OPENED,
                         orientation = orientation,
                     )
-                    val hingeInfo = with(density) {
-                        OrangeHingeInfo(
-                            isSeparating = feature.isSeparating,
-                            orientation = orientation,
-                            hingeWidthDp = feature.bounds.width().toDp(),
-                            hingeHeightDp = feature.bounds.height().toDp(),
-                            boundsLeftDp = feature.bounds.left.toDp(),
-                            boundsTopDp = feature.bounds.top.toDp(),
-                        )
-                    }
-                    hingePair = posture to hingeInfo
+                    rawHinge = RawHingeMetrics(
+                        posture = posture,
+                        isSeparating = feature.isSeparating,
+                        isOccluding = feature.occlusionType == FoldingFeature.OcclusionType.FULL,
+                        orientation = orientation,
+                        widthPx = feature.bounds.width(),
+                        heightPx = feature.bounds.height(),
+                        leftPx = feature.bounds.left,
+                        topPx = feature.bounds.top,
+                    )
                 }
             }
+    }
+
+    val hingePair = remember(rawHinge, currentDensity) {
+        val scale = currentDensity.coerceAtLeast(0.5f)
+        rawHinge.posture to OrangeHingeInfo(
+            isSeparating = rawHinge.isSeparating,
+            orientation = rawHinge.orientation,
+            hingeWidthDp = (rawHinge.widthPx / scale).dp,
+            hingeHeightDp = (rawHinge.heightPx / scale).dp,
+            boundsLeftDp = (rawHinge.leftPx / scale).dp,
+            boundsTopDp = (rawHinge.topPx / scale).dp,
+            isOccluding = rawHinge.isOccluding,
+        )
     }
 
     val windowBounds = remember(activity, config) {
@@ -342,7 +360,8 @@ fun rememberOrangeWindowInfo(): OrangeWindowInfo {
         }
     }
     val (w, h) = if (windowBounds != null && windowBounds.width() > 0 && windowBounds.height() > 0) {
-        with(density) { windowBounds.width().toDp() to windowBounds.height().toDp() }
+        val scale = atomicDensity.coerceAtLeast(0.5f)
+        (windowBounds.width() / scale).dp to (windowBounds.height() / scale).dp
     } else {
         config.screenWidthDp.dp to config.screenHeightDp.dp
     }

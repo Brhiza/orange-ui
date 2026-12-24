@@ -30,6 +30,7 @@ internal object OrangeGlassShader {
         uniform float innerLightIntensity;
         uniform float innerLightStrokePx;
         uniform float isDark;
+        uniform float intensity;
         uniform float2 pointerPos;
         uniform float pointerGlow;
 
@@ -84,18 +85,20 @@ internal object OrangeGlassShader {
                 base = half4(mix(base.r, rSample, half(0.45)), base.g, mix(base.b, bSample, half(0.45)), base.a);
             }
 
-            // 背景透明像素兜底预合成（防止透明底页在浅色模式下采样成深灰）
+            half alpha = half(clamp(intensity, 0.0, 1.0));
+            // 背景透明像素兜底预合成（低 progress 下随 intensity 平滑过渡，防止突然闪白/闪黑）
             half3 canvasFallback = isDark > 0.5 ? half3(0.0) : half3(0.95);
-            half3 opaqueRgb = base.rgb + canvasFallback * (1.0 - base.a);
+            half fallbackMix = smoothstep(half(0.0), half(0.15), alpha);
+            half3 opaqueRgb = base.rgb + canvasFallback * ((half(1.0) - base.a) * fallbackMix);
 
-            // 2. 饱和度增强与连续过渡可读性防干扰保护（避免分段突变产生硬边轮廓）
+            // 2. 饱和度增强与随 intensity 缩放的可读性防干扰保护（消除 progressive glass 跃变）
             half3 rgb = adjustSaturation(opaqueRgb, saturation);
             half luma = dot(rgb, half3(0.2126, 0.7152, 0.0722));
             if (isDark < 0.5) {
-                half darkLift = (half(1.0) - smoothstep(half(0.10), half(0.45), luma)) * half(0.24);
+                half darkLift = (half(1.0) - smoothstep(half(0.10), half(0.45), luma)) * half(0.24) * alpha;
                 rgb = mix(rgb, half3(0.96), darkLift);
             } else {
-                half brightTame = smoothstep(half(0.55), half(0.88), luma) * half(0.24);
+                half brightTame = smoothstep(half(0.55), half(0.88), luma) * half(0.24) * alpha;
                 rgb = mix(rgb, half3(0.10), brightTame);
             }
 
@@ -149,10 +152,15 @@ internal class OrangeGlassEffectCache {
     private var lastPointerY: Float = -1f
     private var lastPointerGlow: Float = -1f
     private var lastStrokeScale: Float = -1f
+    private var lastSkipRefraction: Boolean = false
+    private var lastBlurOnlyPx: Float = -1f
+    private var cachedBlurEffect: RenderEffect? = null
     private var cachedEffect: ComposeRenderEffect? = null
 
     fun clear() {
         cachedEffect = null
+        cachedBlurEffect = null
+        lastBlurOnlyPx = -1f
         lastSpec = null
     }
 
@@ -172,6 +180,7 @@ internal class OrangeGlassEffectCache {
         pointerGlow: Float = 0f,
         strokeScale: Float = 1f,
         refractionScale: Float = 1f,
+        skipRefraction: Boolean = false,
     ): ComposeRenderEffect {
         val alpha = intensity.coerceIn(0f, 1f)
         val glow = if (spec.tier == OrangeTexturedTier.SOFT) 0f else pointerGlow.coerceIn(0f, 1f)
@@ -185,6 +194,7 @@ internal class OrangeGlassEffectCache {
             (abs(lastPointerX - pointerX) < 2f && abs(lastPointerY - pointerY) < 2f)
         if (existing != null &&
             lastSpec == spec &&
+            lastSkipRefraction == skipRefraction &&
             abs(lastWidthPx - widthPx) < 0.25f &&
             abs(lastHeightPx - heightPx) < 0.25f &&
             abs(lastTopRightRadiusPx - topRightRadiusPx) < 0.25f &&
@@ -203,13 +213,25 @@ internal class OrangeGlassEffectCache {
         }
 
         val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
-        val effectiveRefraction = spec.refractionIntensity * alpha * refractionScale.coerceAtLeast(0.1f)
+        val effectiveRange = if (skipRefraction) 0f else refractionRangePx
+        val effectiveRefraction = if (skipRefraction) {
+            0f
+        } else {
+            spec.refractionIntensity * alpha * refractionScale.coerceAtLeast(0.1f)
+        }
         val effectiveLight = spec.innerLightIntensity * alpha
-        val blurEffect = RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP)
+        val blurEffect = cachedBlurEffect?.takeIf { abs(lastBlurOnlyPx - effectiveBlur) < 0.1f }
+            ?: RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP).also {
+                cachedBlurEffect = it
+                lastBlurOnlyPx = effectiveBlur
+            }
 
+        val hasVisibleMask = spec.mask1.opacity > 0.001f ||
+            spec.mask2.opacity > 0.001f ||
+            spec.mask3.opacity > 0.001f
         val rawEffect = if (
             spec.tier == OrangeTexturedTier.SOFT ||
-            (effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f)
+            (!hasVisibleMask && effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f)
         ) {
             blurEffect
         } else {
@@ -221,7 +243,7 @@ internal class OrangeGlassEffectCache {
                 topLeftRadiusPx.coerceAtLeast(0f),
                 bottomLeftRadiusPx.coerceAtLeast(0f),
             )
-            shader.setFloatUniform("refractionRange", refractionRangePx)
+            shader.setFloatUniform("refractionRange", effectiveRange)
             shader.setFloatUniform("refractionIntensity", effectiveRefraction)
             shader.setFloatUniform(
                 "mask1",
@@ -248,6 +270,7 @@ internal class OrangeGlassEffectCache {
             shader.setFloatUniform("innerLightIntensity", effectiveLight)
             shader.setFloatUniform("innerLightStrokePx", (spec.innerLightStrokeWidthPx * strokeScale).coerceAtLeast(1.25f))
             shader.setFloatUniform("isDark", if (spec.isDark) 1f else 0f)
+            shader.setFloatUniform("intensity", alpha)
             shader.setFloatUniform("pointerPos", pointerX, pointerY)
             shader.setFloatUniform("pointerGlow", glow * alpha)
             val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
@@ -256,6 +279,7 @@ internal class OrangeGlassEffectCache {
 
         val composed = rawEffect.asComposeRenderEffect()
         lastSpec = spec
+        lastSkipRefraction = skipRefraction
         lastWidthPx = widthPx
         lastHeightPx = heightPx
         lastTopRightRadiusPx = topRightRadiusPx

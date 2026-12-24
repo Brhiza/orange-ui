@@ -1,12 +1,16 @@
 package com.orange.core.motion
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -112,8 +116,20 @@ private class OrangeLiquidPressNode(
     private var spec: OrangeLiquidSpec,
 ) : DelegatingNode(), PointerInputModifierNode, LayoutModifierNode {
 
-    private val scaleAnim = Animatable(1f)
+    private var scaleValue by mutableFloatStateOf(1f)
     private var animJob: Job? = null
+    private var releaseInProgress = false
+
+    private fun animateScaleTo(target: Float, animationSpec: SpringSpec<Float>, isRelease: Boolean) {
+        releaseInProgress = isRelease
+        val start = scaleValue
+        animJob?.cancel()
+        animJob = coroutineScope.launch {
+            AnimationState(initialValue = start).animateTo(target, animationSpec) {
+                scaleValue = value
+            }
+        }
+    }
 
     private val pointerNode = delegate(
         SuspendingPointerInputModifierNode {
@@ -124,22 +140,20 @@ private class OrangeLiquidPressNode(
                         waitForUpOrCancellation()
                         continue
                     }
-                    animJob?.cancel()
-                    animJob = coroutineScope.launch {
-                        scaleAnim.animateTo(
-                            targetValue = spec.pressedScale,
-                            animationSpec = spring(dampingRatio = 0.88f, stiffness = spec.pressStiffness),
-                        )
-                    }
-                    waitForUpOrCancellation()
-                    animJob?.cancel()
-                    animJob = coroutineScope.launch {
-                        scaleAnim.animateTo(
-                            targetValue = 1f,
+                    animateScaleTo(
+                        target = spec.pressedScale,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = spec.pressStiffness),
+                        isRelease = false,
+                    )
+                    val up = waitForUpOrCancellation()
+                    if (up != null || !releaseInProgress) {
+                        animateScaleTo(
+                            target = 1f,
                             animationSpec = spring(
                                 dampingRatio = spec.releaseDampingRatio,
                                 stiffness = spec.releaseStiffness,
                             ),
+                            isRelease = true,
                         )
                     }
                 }
@@ -154,15 +168,17 @@ private class OrangeLiquidPressNode(
         if (!newEnabled && enabledChanged) {
             pointerNode.resetPointerInputHandler()
             animJob?.cancel()
-            if (isAttached) {
-                animJob = coroutineScope.launch { scaleAnim.snapTo(1f) }
-            }
+            animJob = null
+            releaseInProgress = false
+            scaleValue = 1f
         }
     }
 
     override fun onDetach() {
         animJob?.cancel()
         animJob = null
+        releaseInProgress = false
+        scaleValue = 1f
     }
 
     override fun onPointerEvent(
@@ -175,17 +191,15 @@ private class OrangeLiquidPressNode(
 
     override fun onCancelPointerInput() {
         pointerNode.onCancelPointerInput()
-        animJob?.cancel()
-        if (isAttached && scaleAnim.value != 1f) {
-            animJob = coroutineScope.launch {
-                scaleAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = spec.releaseDampingRatio,
-                        stiffness = spec.releaseStiffness,
-                    ),
-                )
-            }
+        if (isAttached && scaleValue != 1f && !releaseInProgress) {
+            animateScaleTo(
+                target = 1f,
+                animationSpec = spring(
+                    dampingRatio = spec.releaseDampingRatio,
+                    stiffness = spec.releaseStiffness,
+                ),
+                isRelease = true,
+            )
         }
     }
 
@@ -196,7 +210,7 @@ private class OrangeLiquidPressNode(
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
             placeable.placeWithLayer(0, 0) {
-                val s = if (enabled) scaleAnim.value else 1f
+                val s = if (enabled) scaleValue else 1f
                 scaleX = s
                 scaleY = s
             }

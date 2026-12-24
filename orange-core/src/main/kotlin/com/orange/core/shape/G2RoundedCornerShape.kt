@@ -37,8 +37,9 @@ private val COS_25 = cos(Math.toRadians(25.0)).toFloat()
 private val SIN_25 = sin(Math.toRadians(25.0)).toFloat()
 
 /**
- * 计算 OriginOS 7 G2 连续曲率平滑圆角的几何控制参数。
- * 规则：25° 切入三阶贝塞尔（控制点严格沿圆弧端点切线方向）+ 40° 中心圆弧，消除接缝折返尖点。
+ * 计算 OriginOS 7 平滑圆角几何控制参数（$G^1$ 切线连续近似 G2 视觉观感）。
+ * 规则：25° 切入三阶贝塞尔（控制点严格沿圆弧端点切线方向）+ 40° 中心圆弧，消除接缝折返尖点；
+ * 注：端点曲率存在小幅跃变，属 $G^1$ 切线连续而非严格 $G^2$ 曲率连续。
  */
 internal fun computeG2CornerMetrics(
     width: Float,
@@ -90,7 +91,7 @@ internal fun scaleG2Corners(
 }
 
 /**
- * OriginOS 7 G2 连续曲率平滑圆角 [CornerBasedShape]。
+ * OriginOS 7 平滑圆角 [CornerBasedShape]（$G^1$ 切线连续三阶贝塞尔 + 圆弧近似 G2 观感）。
  */
 @Immutable
 class G2RoundedCornerShape(

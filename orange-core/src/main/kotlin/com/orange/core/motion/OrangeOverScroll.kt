@@ -1,10 +1,14 @@
 package com.orange.core.motion
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -88,7 +92,7 @@ private class OrangeOverScrollNode(
     LayoutAwareModifierNode,
     NestedScrollConnection {
 
-    private val offsetY = Animatable(0f)
+    private var offsetPx by mutableFloatStateOf(0f)
     private var animJob: Job? = null
     private var rawDragPx = 0f
     private var viewportHeightPx = 1600f
@@ -96,6 +100,16 @@ private class OrangeOverScrollNode(
 
     init {
         delegate(nestedScrollModifierNode(this, null))
+    }
+
+    private fun animateOffsetTo(target: Float) {
+        val start = offsetPx
+        animJob?.cancel()
+        animJob = coroutineScope.launch {
+            AnimationState(initialValue = start).animateTo(target, OrangeMotion.snappySpring()) {
+                offsetPx = value
+            }
+        }
     }
 
     fun updateParams(newEnabled: Boolean, newMaxOverScroll: Dp) {
@@ -106,9 +120,8 @@ private class OrangeOverScrollNode(
         if (!newEnabled && wasEnabled) {
             rawDragPx = 0f
             animJob?.cancel()
-            if (isAttached) {
-                animJob = coroutineScope.launch { offsetY.snapTo(0f) }
-            }
+            animJob = null
+            offsetPx = 0f
         }
         if (maxChanged) invalidateMeasurement()
     }
@@ -117,6 +130,7 @@ private class OrangeOverScrollNode(
         animJob?.cancel()
         animJob = null
         rawDragPx = 0f
+        offsetPx = 0f
     }
 
     override fun onRemeasured(size: IntSize) {
@@ -139,7 +153,8 @@ private class OrangeOverScrollNode(
         rawDragPx = if (crossedZero) 0f else nextRaw
         val mapped = calculateOverScrollOffset(rawDragPx, viewportHeightPx, maxPx)
         animJob?.cancel()
-        animJob = coroutineScope.launch { offsetY.snapTo(mapped) }
+        animJob = null
+        offsetPx = mapped
         return Offset(0f, consumedY)
     }
 
@@ -160,18 +175,16 @@ private class OrangeOverScrollNode(
         rawDragPx += available.y
         val mapped = calculateOverScrollOffset(rawDragPx, viewportHeightPx, maxPx)
         animJob?.cancel()
-        animJob = coroutineScope.launch { offsetY.snapTo(mapped) }
+        animJob = null
+        offsetPx = mapped
         return Offset(0f, available.y)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (!enabled) return Velocity.Zero
-        if (rawDragPx != 0f || abs(offsetY.value) > 0.5f) {
+        if (rawDragPx != 0f || abs(offsetPx) > 0.5f) {
             rawDragPx = 0f
-            animJob?.cancel()
-            animJob = coroutineScope.launch {
-                offsetY.animateTo(0f, OrangeMotion.snappySpring())
-            }
+            animateOffsetTo(0f)
             return Velocity(0f, available.y)
         }
         return Velocity.Zero
@@ -180,22 +193,32 @@ private class OrangeOverScrollNode(
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
         if (!enabled) return Velocity.Zero
         rawDragPx = 0f
+        if (available.y > 0f && isAttached) {
+            val topBarState = currentValueOf(LocalOrangeTopAppBarState)
+            if (topBarState != null && topBarState.heightOffset < -0.5f) {
+                return Velocity.Zero
+            }
+        }
         if (abs(available.y) > 450f) {
             val bounceTarget = calculateOverScrollOffset(
                 rawDragPx = available.y * 0.045f,
                 viewportPx = viewportHeightPx,
                 maxOverScrollPx = maxPx * 0.55f,
             )
+            val start = offsetPx
             animJob?.cancel()
             animJob = coroutineScope.launch {
-                offsetY.animateTo(bounceTarget, OrangeMotion.snappySpring())
-                offsetY.animateTo(0f, OrangeMotion.snappySpring())
+                AnimationState(initialValue = start).animateTo(bounceTarget, OrangeMotion.snappySpring()) {
+                    offsetPx = value
+                }
+                AnimationState(initialValue = offsetPx).animateTo(0f, OrangeMotion.snappySpring()) {
+                    offsetPx = value
+                }
             }
             return Velocity(0f, available.y)
         }
-        if (abs(offsetY.value) > 0.5f) {
-            animJob?.cancel()
-            animJob = coroutineScope.launch { offsetY.animateTo(0f, OrangeMotion.snappySpring()) }
+        if (abs(offsetPx) > 0.5f) {
+            animateOffsetTo(0f)
         }
         return Velocity.Zero
     }
@@ -208,7 +231,7 @@ private class OrangeOverScrollNode(
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
             placeable.placeWithLayer(0, 0) {
-                translationY = if (enabled) offsetY.value else 0f
+                translationY = if (enabled) offsetPx else 0f
             }
         }
     }

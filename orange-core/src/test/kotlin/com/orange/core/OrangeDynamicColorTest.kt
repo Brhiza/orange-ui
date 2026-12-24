@@ -1,7 +1,9 @@
 package com.orange.core
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import com.orange.core.theme.OrangeColorScheme
 import com.orange.core.theme.OrangeColorSeedPreset
 import com.orange.core.theme.darkOrangeColorScheme
 import com.orange.core.theme.lightOrangeColorScheme
@@ -20,10 +22,84 @@ private fun contrastRatio(a: Color, b: Color): Float {
 class OrangeDynamicColorTest {
 
     @Test
+    fun baseSchemesMeetWcagContrastRequirements() {
+        val light = lightOrangeColorScheme()
+        assertTrue("light primary/onPrimary", contrastRatio(light.primary, light.onPrimary) >= 4.5f)
+        assertTrue("light primary/card", contrastRatio(light.primary, light.cardSurface) >= 4.5f)
+        assertTrue("light primary/page", contrastRatio(light.primary, light.pageBackground) >= 4.5f)
+        assertTrue("light actionLink/card", contrastRatio(light.actionLink, light.cardSurface) >= 4.5f)
+        assertTrue("light destructive/onDestructive", contrastRatio(light.destructive, light.onDestructive) >= 4.5f)
+        assertTrue("light success/onSuccess", contrastRatio(light.success, light.onSuccess) >= 4.5f)
+        assertTrue("light warning/onWarning", contrastRatio(light.warning, light.onWarning) >= 4.5f)
+        assertTrue("light info/onInfo", contrastRatio(light.info, light.onInfo) >= 4.5f)
+        assertTrue("light badge/white", contrastRatio(light.badge, Color.White) >= 4.5f)
+        assertTrue(
+            "light textSecondary/card",
+            contrastRatio(light.textSecondary.compositeOver(light.cardSurface), light.cardSurface) >= 4.5f,
+        )
+        assertTrue(
+            "light textTertiary/card",
+            contrastRatio(light.textTertiary.compositeOver(light.cardSurface), light.cardSurface) >= 4.5f,
+        )
+
+        val dark = darkOrangeColorScheme()
+        assertEquals(Color.White, dark.onPrimary)
+        assertEquals(Color.White, dark.onDestructive)
+        assertTrue("dark primary/onPrimary", contrastRatio(dark.primary, dark.onPrimary) >= 4.5f)
+        assertTrue("dark destructive/onDestructive", contrastRatio(dark.destructive, dark.onDestructive) >= 4.5f)
+        assertTrue("dark actionLink/card", contrastRatio(dark.actionLink, dark.cardSurface) >= 4.5f)
+        assertTrue("dark success/onSuccess", contrastRatio(dark.success, dark.onSuccess) >= 4.5f)
+        assertTrue("dark warning/onWarning", contrastRatio(dark.warning, dark.onWarning) >= 4.5f)
+        assertTrue("dark info/onInfo", contrastRatio(dark.info, dark.onInfo) >= 4.5f)
+        assertTrue("dark badge/white", contrastRatio(dark.badge, Color.White) >= 4.5f)
+        assertEquals(dark.textHint, dark.textDisabled)
+        assertEquals(Color(0xFF0066EE), light.primary)
+        assertEquals(Color(0xFF1C6FE6), dark.primary)
+
+        val customDefault = OrangeColorScheme(
+            pageBackground = dark.pageBackground,
+            cardSurface = dark.cardSurface,
+            cardPressed = dark.cardPressed,
+            sheetSurface = dark.sheetSurface,
+            dialogSurface = dark.dialogSurface,
+            floatingSurface = dark.floatingSurface,
+            bottomNavSurface = dark.bottomNavSurface,
+            inputSurface = dark.inputSurface,
+            divider = dark.divider,
+            primary = dark.primary,
+            onPrimary = dark.onPrimary,
+            actionLink = dark.actionLink,
+            destructive = dark.destructive,
+            badge = dark.badge,
+            textPrimary = dark.textPrimary,
+            textToolbar = dark.textToolbar,
+            textSecondary = dark.textSecondary,
+            textTertiary = dark.textTertiary,
+            textHint = dark.textHint,
+            buttonGrayFill = dark.buttonGrayFill,
+            buttonGrayText = dark.buttonGrayText,
+            switchTrackOff = dark.switchTrackOff,
+            switchTrackOn = dark.switchTrackOn,
+            switchRingOff = dark.switchRingOff,
+            switchRingOn = dark.switchRingOn,
+            switchThumb = dark.switchThumb,
+            sliderTrack = dark.sliderTrack,
+            sliderActive = dark.sliderActive,
+            sliderThumb = dark.sliderThumb,
+            checkboxFrame = dark.checkboxFrame,
+            navSelectionPill = dark.navSelectionPill,
+            navNormalText = dark.navNormalText,
+            scrim = dark.scrim,
+        )
+        assertEquals(dark.textDisabled, customDefault.textDisabled)
+    }
+
+    @Test
     fun seedColorGeneratesAccessibleOnPrimaryAndTrackColors() {
         val brightYellow = Color(0xFFFFEE33)
         val lightYellowScheme = orangeColorSchemeFromSeed(brightYellow, darkTheme = false)
-        assertEquals(Color(0xFF0A0A0A), lightYellowScheme.onPrimary)
+        assertTrue(contrastRatio(lightYellowScheme.primary, lightYellowScheme.onPrimary) >= 4.5f)
+        assertTrue(contrastRatio(lightYellowScheme.primary, lightYellowScheme.cardSurface) >= 4.5f)
         assertEquals(lightYellowScheme.primary, lightYellowScheme.sliderActive)
         assertEquals(lightYellowScheme.primary, lightYellowScheme.switchRingOn)
         assertEquals(0.20f, lightYellowScheme.switchTrackOn.alpha, 0.01f)
@@ -49,26 +125,39 @@ class OrangeDynamicColorTest {
     }
 
     @Test
-    fun allSeedPresetsProduceAccessibleContrastAndFocusRing() {
-        val presets = OrangeColorSeedPreset.entries.filter { it.seedColor != null }
-        assertTrue(presets.isNotEmpty())
-        presets.forEach { preset ->
+    fun allSeedsAndPresetsGuaranteeWcagContrastInLightAndDark() {
+        val seeds = buildList {
+            addAll(OrangeColorSeedPreset.entries.filter { it.seedColor != null }.map { it.name to it.seedColor!! })
+            add("Yellow" to Color(0xFFFFEE33))
+            add("Purple" to Color(0xFF6750A4))
+            add("OriginBlueLight" to Color(0xFF0066EE))
+            add("OriginBlueDark" to Color(0xFF1C6FE6))
+        }
+        seeds.forEach { (name, seed) ->
             listOf(false, true).forEach { dark ->
-                val scheme = orangeColorSchemeFromSeed(preset.seedColor!!, darkTheme = dark)
+                val scheme = orangeColorSchemeFromSeed(seed, darkTheme = dark)
                 assertEquals(scheme.primary, scheme.focusRing)
-                val actual = contrastRatio(scheme.primary, scheme.onPrimary)
-                val vsWhite = contrastRatio(scheme.primary, Color.White)
-                val vsDark = contrastRatio(scheme.primary, Color(0xFF0A0A0A))
                 assertTrue(
-                    "Preset ${preset.name} (dark=$dark) chose suboptimal onPrimary: $actual vs max(${maxOf(vsWhite, vsDark)})",
-                    actual >= maxOf(vsWhite, vsDark) - 0.05f && actual >= 3.0f,
+                    "$name (dark=$dark) primary/onPrimary < 4.5: ${contrastRatio(scheme.primary, scheme.onPrimary)}",
+                    contrastRatio(scheme.primary, scheme.onPrimary) >= 4.5f,
+                )
+                assertTrue(
+                    "$name (dark=$dark) primary/cardSurface < 4.5: ${contrastRatio(scheme.primary, scheme.cardSurface)}",
+                    contrastRatio(scheme.primary, scheme.cardSurface) >= 4.5f,
+                )
+                assertTrue(
+                    "$name (dark=$dark) actionLink/cardSurface < 4.5: ${contrastRatio(scheme.actionLink, scheme.cardSurface)}",
+                    contrastRatio(scheme.actionLink, scheme.cardSurface) >= 4.5f,
+                )
+                assertTrue(
+                    "$name (dark=$dark) info/onInfo < 4.5: ${contrastRatio(scheme.info, scheme.onInfo)}",
+                    contrastRatio(scheme.info, scheme.onInfo) >= 4.5f,
+                )
+                assertTrue(
+                    "$name (dark=$dark) info/cardSurface < 4.5: ${contrastRatio(scheme.info, scheme.cardSurface)}",
+                    contrastRatio(scheme.info, scheme.cardSurface) >= 4.5f,
                 )
             }
         }
-
-        val light = lightOrangeColorScheme()
-        val dark = darkOrangeColorScheme()
-        assertTrue(contrastRatio(light.warning, light.onWarning) >= 4.5f)
-        assertTrue(contrastRatio(dark.warning, dark.onWarning) >= 4.5f)
     }
 }

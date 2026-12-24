@@ -210,4 +210,27 @@ class OrangeWindowInfoTest {
             ),
         )
     }
+
+    @Test
+    fun adaptiveSpecIsCachedAndHingeOcclusionDefaultsAndPreserves() {
+        val window = classifyOrangeWindow(widthDp = 841.dp, heightDp = 944.dp)
+        assertTrue(window.adaptiveSpec === window.adaptiveSpec)
+        assertEquals(window.adaptiveSpec.formFactor, window.formFactor)
+        assertFalse(window.hinge.isOccluding)
+
+        val occludingHinge = OrangeHingeInfo(
+            isSeparating = true,
+            isOccluding = true,
+            orientation = OrangeHingeOrientation.VERTICAL,
+            hingeWidthDp = 16.dp,
+        )
+        val book = classifyOrangeWindow(
+            widthDp = 841.dp,
+            heightDp = 944.dp,
+            posture = OrangeFoldPosture.BOOK,
+            hinge = occludingHinge,
+        )
+        assertTrue(book.hinge.isOccluding)
+        assertEquals(16.dp, book.hinge.hingeWidthDp)
+    }
 }

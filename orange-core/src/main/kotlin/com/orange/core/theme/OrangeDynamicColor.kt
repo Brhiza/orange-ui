@@ -39,25 +39,29 @@ fun orangeColorSchemeFromSeed(
     tintSurfaces: Boolean = false,
 ): OrangeColorScheme {
     val base = if (darkTheme) darkOrangeColorScheme() else lightOrangeColorScheme()
-    val primary = normalizePrimaryForMode(seedColor, darkTheme)
-    val onPrimary = accessibleOnColor(primary)
-    val actionLink = shiftHueAndClamp(primary, hueDelta = 10f, darkTheme = darkTheme)
-
+    val roughPrimary = normalizePrimaryForMode(seedColor, base.cardSurface, darkTheme)
     val tintedPageBg = if (tintSurfaces && !darkTheme) {
-        lerp(base.pageBackground, primary, 0.03f)
+        lerp(base.pageBackground, roughPrimary, 0.03f)
     } else {
         base.pageBackground
     }
     val tintedCardSurface = if (tintSurfaces && darkTheme) {
-        lerp(base.cardSurface, primary, 0.04f)
+        lerp(base.cardSurface, roughPrimary, 0.04f)
     } else {
         base.cardSurface
     }
     val tintedBannerSurface = if (tintSurfaces) {
-        lerp(base.bannerSurface, primary, if (darkTheme) 0.06f else 0.04f)
+        lerp(base.bannerSurface, roughPrimary, if (darkTheme) 0.06f else 0.04f)
     } else {
         base.bannerSurface
     }
+
+    val primary = normalizePrimaryForMode(seedColor, tintedCardSurface, darkTheme)
+    val onPrimary = accessibleOnColor(primary)
+    val actionLink = shiftHueAndClamp(primary, hueDelta = 10f, surface = tintedCardSurface, darkTheme = darkTheme)
+    val infoBase = if (darkTheme) Color(0xFF4797FF) else Color(0xFF0066EE)
+    val info = ensureWcagContrast(infoBase, surface = tintedCardSurface, darkTheme = darkTheme, minContrast = 4.5f)
+    val onInfo = accessibleOnColor(info)
 
     return base.copy(
         pageBackground = tintedPageBg,
@@ -66,11 +70,28 @@ fun orangeColorSchemeFromSeed(
         primary = primary,
         onPrimary = onPrimary,
         actionLink = actionLink,
+        info = info,
+        onInfo = onInfo,
         switchTrackOn = primary.copy(alpha = if (darkTheme) 0.30f else 0.20f),
         switchRingOn = primary,
         sliderActive = primary,
         focusRing = primary,
     )
+}
+
+internal fun resolveSystemAccentColorInt(
+    context: Context,
+    darkTheme: Boolean,
+): Int? {
+    if (Build.VERSION.SDK_INT < 31) return null
+    return runCatching {
+        val resId = if (darkTheme) {
+            android.R.color.system_accent1_300
+        } else {
+            android.R.color.system_accent1_600
+        }
+        context.getColor(resId)
+    }.getOrNull()
 }
 
 /**
@@ -80,20 +101,9 @@ fun dynamicOrangeColorScheme(
     context: Context,
     darkTheme: Boolean,
     tintSurfaces: Boolean = false,
-    fallbackSeed: Color = if (darkTheme) Color(0xFF2785FF) else Color(0xFF0F77FF),
+    fallbackSeed: Color = if (darkTheme) Color(0xFF1C6FE6) else Color(0xFF0066EE),
 ): OrangeColorScheme {
-    val resolvedSeed = if (Build.VERSION.SDK_INT >= 31) {
-        runCatching {
-            val resId = if (darkTheme) {
-                android.R.color.system_accent1_300
-            } else {
-                android.R.color.system_accent1_600
-            }
-            Color(context.getColor(resId))
-        }.getOrDefault(fallbackSeed)
-    } else {
-        fallbackSeed
-    }
+    val resolvedSeed = resolveSystemAccentColorInt(context, darkTheme)?.let(::Color) ?: fallbackSeed
     return orangeColorSchemeFromSeed(
         seedColor = resolvedSeed,
         darkTheme = darkTheme,
@@ -101,23 +111,107 @@ fun dynamicOrangeColorScheme(
     )
 }
 
-private fun normalizePrimaryForMode(seedColor: Color, darkTheme: Boolean): Color {
+private fun normalizePrimaryForMode(
+    seedColor: Color,
+    surface: Color,
+    darkTheme: Boolean,
+): Color {
     val hsl = colorToHsl(seedColor)
     val saturation = if (hsl[1] < 0.08f) hsl[1] else max(hsl[1], 0.55f)
-    val lightness = if (darkTheme) {
-        hsl[2].coerceIn(0.52f, 0.68f)
+    val initialLightness = if (darkTheme) {
+        hsl[2].coerceIn(0.50f, 0.72f)
     } else {
-        hsl[2].coerceIn(0.36f, 0.52f)
+        hsl[2].coerceIn(0.32f, 0.50f)
     }
-    return hslToColor(hsl[0], saturation, lightness)
+    return ensureHslWcagContrast(
+        hue = hsl[0],
+        saturation = saturation,
+        initialLightness = initialLightness,
+        surface = surface,
+        darkTheme = darkTheme,
+        minContrast = 4.5f,
+    )
 }
 
-private fun shiftHueAndClamp(primary: Color, hueDelta: Float, darkTheme: Boolean): Color {
+private fun shiftHueAndClamp(
+    primary: Color,
+    hueDelta: Float,
+    surface: Color,
+    darkTheme: Boolean,
+): Color {
     val hsl = colorToHsl(primary)
     val hue = ((hsl[0] + hueDelta) % 360f + 360f) % 360f
     val saturation = if (hsl[1] < 0.08f) hsl[1] else hsl[1].coerceIn(0.45f, 0.85f)
-    val lightness = if (darkTheme) hsl[2].coerceIn(0.58f, 0.72f) else hsl[2].coerceIn(0.42f, 0.56f)
-    return hslToColor(hue, saturation, lightness)
+    val initialLightness = if (darkTheme) hsl[2].coerceIn(0.56f, 0.76f) else hsl[2].coerceIn(0.30f, 0.50f)
+    return ensureHslWcagContrast(
+        hue = hue,
+        saturation = saturation,
+        initialLightness = initialLightness,
+        surface = surface,
+        darkTheme = darkTheme,
+        minContrast = 4.5f,
+    )
+}
+
+private fun ensureWcagContrast(
+    color: Color,
+    surface: Color,
+    darkTheme: Boolean,
+    minContrast: Float,
+): Color {
+    val hsl = colorToHsl(color)
+    return ensureHslWcagContrast(
+        hue = hsl[0],
+        saturation = hsl[1],
+        initialLightness = hsl[2],
+        surface = surface,
+        darkTheme = darkTheme,
+        minContrast = minContrast,
+    )
+}
+
+private fun ensureHslWcagContrast(
+    hue: Float,
+    saturation: Float,
+    initialLightness: Float,
+    surface: Color,
+    darkTheme: Boolean,
+    minContrast: Float,
+): Color {
+    val initial = hslToColor(hue, saturation, initialLightness)
+    if (contrastBetween(initial, surface) >= minContrast &&
+        contrastBetween(initial, accessibleOnColor(initial)) >= minContrast
+    ) {
+        return initial
+    }
+    // 浅底向深色方向二分搜索，深底向亮色方向二分搜索，以相对亮度同时满足对底面与 onColor >= 4.5:1
+    var low = if (darkTheme) initialLightness.coerceIn(0f, 0.96f) else 0f
+    var high = if (darkTheme) 0.96f else initialLightness.coerceIn(0.02f, 1f)
+    var best = initial
+    repeat(18) {
+        val mid = (low + high) * 0.5f
+        val candidate = hslToColor(hue, saturation, mid)
+        val surfaceOk = contrastBetween(candidate, surface) >= minContrast
+        val onOk = contrastBetween(candidate, accessibleOnColor(candidate)) >= minContrast
+        if (surfaceOk && onOk) {
+            best = candidate
+            if (darkTheme) high = mid else low = mid
+        } else {
+            if (darkTheme) low = mid else high = mid
+        }
+    }
+    val onBest = accessibleOnColor(best)
+    return if (contrastBetween(best, surface) >= minContrast && contrastBetween(best, onBest) >= minContrast) {
+        best
+    } else {
+        hslToColor(hue, saturation, if (darkTheme) high else low)
+    }
+}
+
+private fun contrastBetween(a: Color, b: Color): Float {
+    val la = a.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    val lb = b.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    return (max(la, lb) + 0.05f) / (min(la, lb) + 0.05f)
 }
 
 private fun colorToHsl(color: Color): FloatArray {

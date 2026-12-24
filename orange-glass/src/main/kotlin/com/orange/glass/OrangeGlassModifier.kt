@@ -3,16 +3,22 @@ package com.orange.glass
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
 import android.os.Build
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -45,9 +51,18 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.theme.LocalOrangeIsDark
 import com.orange.core.theme.LocalOrangeTexturedTier
 import com.orange.core.theme.OrangeTexturedTier
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+internal fun shouldUseL4FastPath(spec: OrangeGlassSpec): Boolean =
+    spec.level == OrangeGlassLevel.L4 && spec.mask1.opacity >= 0.95f
+
+internal fun computeLowProgressAlphaRamp(intensity: Float): Float {
+    val t = (intensity / 0.15f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
 
 /**
  * 为组件应用 OriginOS 7 液态玻璃材质（基于 `Modifier.Node`，零 `composed` 重组开销）。
@@ -180,56 +195,120 @@ private class OrangeGlassNode(
 
     private var widgetOffsetInWindow: Offset = Offset.Unspecified
     private var pointerOffset: Offset = Offset.Zero
-    private val pointerGlowAnim = Animatable(0f)
+    private var lastInvalidatedPointerOffset: Offset = Offset.Unspecified
+    private var pointerGlowValue by mutableFloatStateOf(0f)
     private var glowJob: Job? = null
     private var captureLayer: GraphicsLayer? = null
+    private var subscribedBackdrop: OrangeGlassBackdropState? = null
+    private val onFirstBackdropRecorded: () -> Unit = {
+        if (isAttached) invalidateDraw()
+    }
     private val effectCache: OrangeGlassEffectCache? =
         if (Build.VERSION.SDK_INT >= 33) OrangeGlassEffectCache() else null
+    private var pointerNode: SuspendingPointerInputModifierNode? = null
 
-    private val pointerNode = delegate(
+    // 复用轮廓、描边与渐变画刷，避免绘制阶段逐帧分配 Path / Stroke / Brush
+    private var cachedOutlineShape: Shape? = null
+    private var cachedOutlineSize: Size = Size.Unspecified
+    private var cachedOutlineDir: LayoutDirection? = null
+    private var cachedOutline: Outline? = null
+    private var cachedStroke1Px: Float = -1f
+    private var cachedStroke1: Stroke? = null
+    private var cachedContourStrokePx: Float = -1f
+    private var cachedContourStroke: Stroke? = null
+    private var cachedGlowCenter: Offset = Offset.Unspecified
+    private var cachedGlowRadius: Float = -1f
+    private var cachedGlowBrush: Brush? = null
+    private var cachedSheenDark: Boolean? = null
+    private var cachedSheenBrush: Brush? = null
+
+    private fun createPointerInputNode(): SuspendingPointerInputModifierNode =
         SuspendingPointerInputModifierNode {
             awaitPointerEventScope {
                 while (true) {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!enabled || !interactiveSpecular) continue
                     pointerOffset = down.position
-                    glowJob?.cancel()
-                    glowJob = coroutineScope.launch {
-                        pointerGlowAnim.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 900f),
-                        )
-                    }
+                    lastInvalidatedPointerOffset = down.position
+                    animateGlowTo(target = 1f, stiffness = 900f, damping = 0.85f)
+                    invalidateDraw()
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Final)
                         val active = event.changes.firstOrNull { it.pressed } ?: event.changes.firstOrNull()
                         if (active != null && active.position != pointerOffset) {
                             pointerOffset = active.position
-                            invalidateDraw()
+                            val last = lastInvalidatedPointerOffset
+                            if (!last.isSpecified ||
+                                abs(active.position.x - last.x) >= 2f ||
+                                abs(active.position.y - last.y) >= 2f
+                            ) {
+                                lastInvalidatedPointerOffset = active.position
+                                invalidateDraw()
+                            }
                         }
                     } while (event.changes.any { it.pressed })
-                    glowJob?.cancel()
-                    glowJob = coroutineScope.launch {
-                        pointerGlowAnim.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 360f),
-                        )
-                    }
+                    lastInvalidatedPointerOffset = Offset.Unspecified
+                    animateGlowTo(target = 0f, stiffness = 360f, damping = 0.9f)
                 }
             }
-        },
-    )
+        }
+
+    private fun animateGlowTo(target: Float, stiffness: Float, damping: Float) {
+        val start = pointerGlowValue
+        glowJob?.cancel()
+        glowJob = coroutineScope.launch {
+            AnimationState(initialValue = start).animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = damping, stiffness = stiffness),
+            ) {
+                pointerGlowValue = value
+            }
+        }
+    }
+
+    private fun syncPointerNode() {
+        val want = isAttached && enabled && interactiveSpecular
+        val current = pointerNode
+        if (want && current == null) {
+            pointerNode = delegate(createPointerInputNode())
+        } else if (!want && current != null) {
+            undelegate(current)
+            pointerNode = null
+            lastInvalidatedPointerOffset = Offset.Unspecified
+        }
+    }
+
+    private fun updateBackdropSubscription(target: OrangeGlassBackdropState?) {
+        val current = subscribedBackdrop
+        if (current === target) return
+        current?.removeFirstRecordListener(onFirstBackdropRecorded)
+        subscribedBackdrop = target
+        target?.addFirstRecordListener(onFirstBackdropRecorded)
+    }
 
     override fun onAttach() {
         if (captureLayer == null) {
             captureLayer = requireGraphicsContext().createGraphicsLayer()
         }
+        syncPointerNode()
     }
 
     override fun onDetach() {
+        updateBackdropSubscription(null)
         glowJob?.cancel()
         glowJob = null
+        pointerGlowValue = 0f
+        lastInvalidatedPointerOffset = Offset.Unspecified
         effectCache?.clear()
+        cachedOutlineShape = null
+        cachedOutlineSize = Size.Unspecified
+        cachedOutlineDir = null
+        cachedOutline = null
+        cachedGlowBrush = null
+        cachedGlowCenter = Offset.Unspecified
+        cachedGlowRadius = -1f
+        cachedSheenBrush = null
+        cachedSheenDark = null
         captureLayer?.let { layer ->
             requireGraphicsContext().releaseGraphicsLayer(layer)
         }
@@ -241,16 +320,14 @@ private class OrangeGlassNode(
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
-        if (interactiveSpecular && enabled) {
-            pointerNode.onPointerEvent(pointerEvent, pass, bounds)
-        }
+        pointerNode?.onPointerEvent(pointerEvent, pass, bounds)
     }
 
     override fun onCancelPointerInput() {
-        pointerNode.onCancelPointerInput()
-        glowJob?.cancel()
-        if (isAttached && pointerGlowAnim.value > 0f) {
-            glowJob = coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
+        pointerNode?.onCancelPointerInput()
+        lastInvalidatedPointerOffset = Offset.Unspecified
+        if (isAttached && pointerGlowValue > 0f) {
+            animateGlowTo(target = 0f, stiffness = 360f, damping = 0.9f)
         }
     }
 
@@ -295,14 +372,78 @@ private class OrangeGlassNode(
         this.quality = quality
         this.interactiveSpecular = interactiveSpecular
         if (changed) {
+            syncPointerNode()
             if (!enabled || !interactiveSpecular) {
-                pointerNode.resetPointerInputHandler()
                 glowJob?.cancel()
-                if (isAttached && pointerGlowAnim.value > 0f) {
-                    glowJob = coroutineScope.launch { pointerGlowAnim.snapTo(0f) }
-                }
+                glowJob = null
+                pointerGlowValue = 0f
             }
             invalidateDraw()
+        }
+    }
+
+    private fun ContentDrawScope.getCachedOutline(): Outline {
+        val existing = cachedOutline
+        if (existing != null &&
+            cachedOutlineShape === shape &&
+            cachedOutlineSize == size &&
+            cachedOutlineDir == layoutDirection
+        ) {
+            return existing
+        }
+        return shape.createOutline(size, layoutDirection, this).also {
+            cachedOutlineShape = shape
+            cachedOutlineSize = size
+            cachedOutlineDir = layoutDirection
+            cachedOutline = it
+        }
+    }
+
+    private fun getCachedStroke(widthPx: Float, isContour: Boolean): Stroke {
+        return if (isContour) {
+            val existing = cachedContourStroke
+            if (existing != null && abs(cachedContourStrokePx - widthPx) <= 0.01f) existing
+            else Stroke(width = widthPx).also {
+                cachedContourStrokePx = widthPx
+                cachedContourStroke = it
+            }
+        } else {
+            val existing = cachedStroke1
+            if (existing != null && abs(cachedStroke1Px - widthPx) <= 0.01f) existing
+            else Stroke(width = widthPx).also {
+                cachedStroke1Px = widthPx
+                cachedStroke1 = it
+            }
+        }
+    }
+
+    private fun getCachedGlowBrush(center: Offset, radius: Float): Brush {
+        val existing = cachedGlowBrush
+        if (existing != null && cachedGlowCenter == center && abs(cachedGlowRadius - radius) <= 1f) {
+            return existing
+        }
+        return Brush.radialGradient(
+            colors = listOf(Color.White, Color.Transparent),
+            center = center,
+            radius = radius.coerceAtLeast(1f),
+        ).also {
+            cachedGlowCenter = center
+            cachedGlowRadius = radius
+            cachedGlowBrush = it
+        }
+    }
+
+    private fun getCachedSheenBrush(isDark: Boolean): Brush {
+        val existing = cachedSheenBrush
+        if (existing != null && cachedSheenDark == isDark) {
+            return existing
+        }
+        val baseAlpha = if (isDark) 0.14f else 0.36f
+        return Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = baseAlpha), Color.Transparent),
+        ).also {
+            cachedSheenDark = isDark
+            cachedSheenBrush = it
         }
     }
 
@@ -332,7 +473,11 @@ private class OrangeGlassNode(
         val isDark = currentValueOf(LocalOrangeIsDark)
         val spec = OrangeGlassSpecs.resolve(level, effectiveTier, isDark)
         val layer = captureLayer
-        val glow = if (interactiveSpecular) pointerGlowAnim.value else 0f
+        val glow = if (interactiveSpecular) pointerGlowValue else 0f
+
+        updateBackdropSubscription(
+            if (activeBackdrop != null && !activeBackdrop.hasRecorded) activeBackdrop else null,
+        )
 
         var drewLive = false
         val hasValidOffsets = widgetOffsetInWindow.isSpecified &&
@@ -345,11 +490,17 @@ private class OrangeGlassNode(
             activeBackdrop.hasRecorded &&
             !activeBackdrop.graphicsLayer.isReleased &&
             activeBackdrop.recordingDepth == 0 &&
+            OrangeGlassRecordingGuard.current() == 0 &&
             effectiveTier != OrangeTexturedTier.OFF &&
             size.width > 2f &&
             size.height > 2f
         ) {
-            val captureScale = activeQuality.captureScale
+            val l4FastPath = shouldUseL4FastPath(spec)
+            val captureScale = if (l4FastPath) {
+                minOf(activeQuality.captureScale, 0.5f)
+            } else {
+                activeQuality.captureScale
+            }
             val dx = widgetOffsetInWindow.x - activeBackdrop.sourceOffsetInWindow.x
             val dy = widgetOffsetInWindow.y - activeBackdrop.sourceOffsetInWindow.y
             val scaledW = (size.width * captureScale).roundToInt()
@@ -406,6 +557,7 @@ private class OrangeGlassNode(
                             pointerGlow = glow,
                             strokeScale = captureScale,
                             refractionScale = refractionScale,
+                            skipRefraction = l4FastPath,
                         )
                     }.getOrNull()
                 } else {
@@ -430,43 +582,49 @@ private class OrangeGlassNode(
                     if (layer.renderEffect !== targetEffect) {
                         layer.renderEffect = targetEffect
                     }
-                    // Shader 内部已将 mask/glow 乘以 alpha，仅非 Shader 路径在 layer 上应用透明度避免 alpha² 衰减
-                    layer.alpha = if (useShaderAlpha) 1f else alpha
+                    // Shader 内部已缩放 mask/lift/glow；低 progress(0..0.15) 时再用平滑透明度淡入防止透明底闪白/闪黑
+                    layer.alpha = if (useShaderAlpha) computeLowProgressAlphaRamp(alpha) else alpha
                     scale(scaleX = 1f / renderScaleX, scaleY = 1f / renderScaleY, pivot = Offset.Zero) {
                         drawLayer(layer)
                     }
                     if (effectiveTier == OrangeTexturedTier.SOFT || Build.VERSION.SDK_INT < 33) {
-                        drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
-                        drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
-                        val outline = shape.createOutline(size, layoutDirection, this)
+                        if (spec.mask1.opacity > 0.001f) {
+                            drawRect(spec.mask1.color.copy(alpha = spec.mask1.opacity * alpha))
+                        }
+                        if (spec.mask2.opacity > 0.001f) {
+                            drawRect(spec.mask2.color.copy(alpha = spec.mask2.opacity * 0.45f * alpha))
+                        }
+                        if (spec.mask3.opacity > 0.001f) {
+                            drawRect(spec.mask3.color.copy(alpha = spec.mask3.opacity * 0.35f * alpha))
+                        }
+                        val outline = getCachedOutline()
                         val strokeAlpha = (spec.innerLightIntensity * (if (isDark) 0.55f else 0.72f) * alpha)
                             .coerceIn(0f, 0.55f)
+                        // 外层已 .clip(shape)，双倍 Stroke 线宽可补偿被裁剪的外半侧，呈现精确 1.dp 内描边
+                        val innerStroke1 = getCachedStroke(1.dp.toPx() * 2f, isContour = false)
                         if (strokeAlpha > 0.01f) {
                             drawOutline(
                                 outline = outline,
                                 color = Color.White.copy(alpha = strokeAlpha),
-                                style = Stroke(width = 1.dp.toPx()),
+                                style = innerStroke1,
                             )
                         }
                         if (glow > 0.01f) {
                             drawOutline(
                                 outline = outline,
-                                brush = Brush.radialGradient(
-                                    listOf(Color.White.copy(alpha = glow * alpha * 0.24f), Color.Transparent),
-                                    center = pointerOffset,
-                                    radius = size.maxDimension * 0.65f,
-                                ),
-                                style = Stroke(width = 1.dp.toPx()),
+                                brush = getCachedGlowBrush(pointerOffset, size.maxDimension * 0.65f),
+                                alpha = glow * alpha * 0.24f,
+                                style = innerStroke1,
                             )
                         }
                     } else if (!(shape == RectangleShape && cornerRadius <= 0.dp)) {
-                        // 为圆角悬浮玻璃补极细轮廓描边，防止浅底 (#F2F2F5) 下胶囊与圆形按钮融底
-                        val outline = shape.createOutline(size, layoutDirection, this)
+                        // 为圆角悬浮玻璃补极细内轮廓描边（双倍线宽抵消 .clip 半裁剪），防止浅底融底
+                        val outline = getCachedOutline()
                         val contourColor = if (isDark) Color(0x22FFFFFF) else Color(0x18000000)
                         drawOutline(
                             outline = outline,
                             color = contourColor.copy(alpha = contourColor.alpha * alpha),
-                            style = Stroke(width = 0.75.dp.toPx()),
+                            style = getCachedStroke(0.75.dp.toPx() * 2f, isContour = true),
                         )
                     }
                     drewLive = true
@@ -491,22 +649,17 @@ private class OrangeGlassNode(
                 drawRect(fallbackBase.copy(alpha = specFallbackAlpha.coerceAtLeast(0.86f) * alpha))
             } else {
                 drawRect(fallbackBase.copy(alpha = specFallbackAlpha * alpha))
-                val outline = shape.createOutline(size, layoutDirection, this)
-                val sheenAlpha = (if (isDark) 0.14f else 0.36f) * alpha
+                val outline = getCachedOutline()
                 drawOutline(
                     outline = outline,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = sheenAlpha),
-                            Color.Transparent,
-                        ),
-                    ),
+                    brush = getCachedSheenBrush(isDark),
+                    alpha = alpha,
                 )
                 val borderColor = if (isDark) Color(0x28FFFFFF) else Color(0x16000000)
                 drawOutline(
                     outline = outline,
                     color = borderColor.copy(alpha = borderColor.alpha * alpha),
-                    style = Stroke(width = 1.dp.toPx()),
+                    style = getCachedStroke(1.dp.toPx() * 2f, isContour = false),
                 )
             }
         }

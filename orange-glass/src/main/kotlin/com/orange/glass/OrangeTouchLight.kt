@@ -1,10 +1,14 @@
 package com.orange.glass
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +35,7 @@ import com.orange.core.theme.LocalOrangeTouchLightEnabled
 import com.orange.core.theme.OrangeTexturedTier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -92,14 +97,50 @@ private class OrangeTouchLightNode(
     DrawModifierNode {
 
     private var touchOffset: Offset = Offset.Zero
-    private val spreadProgress = Animatable(0f)
-    private val alphaAnim = Animatable(0f)
+    private var spreadValue by mutableFloatStateOf(0f)
+    private var alphaValue by mutableFloatStateOf(0f)
     private var animJob: Job? = null
+    private var cachedCenter: Offset = Offset.Unspecified
+    private var cachedRadius: Float = -1f
+    private var cachedTint: Color = Color.Unspecified
+    private var cachedBrush: Brush? = null
 
     private fun isEffectActive(): Boolean =
         (enabled != false) &&
             currentValueOf(LocalOrangeTouchLightEnabled) &&
             currentValueOf(LocalOrangeTexturedTier) != OrangeTexturedTier.OFF
+
+    private fun getCachedRadialBrush(tintBase: Color, center: Offset, radius: Float): Brush {
+        val existing = cachedBrush
+        if (existing != null &&
+            cachedTint == tintBase &&
+            cachedCenter == center &&
+            abs(cachedRadius - radius) <= 1f
+        ) {
+            return existing
+        }
+        return Brush.radialGradient(
+            colors = listOf(
+                tintBase,
+                tintBase.copy(alpha = tintBase.alpha * 0.45f),
+                Color.Transparent,
+            ),
+            center = center,
+            radius = radius,
+        ).also {
+            cachedTint = tintBase
+            cachedCenter = center
+            cachedRadius = radius
+            cachedBrush = it
+        }
+    }
+
+    private fun resetVisualState() {
+        animJob?.cancel()
+        animJob = null
+        alphaValue = 0f
+        spreadValue = 0f
+    }
 
     private val pointerNode = delegate(
         SuspendingPointerInputModifierNode {
@@ -113,22 +154,29 @@ private class OrangeTouchLightNode(
                     touchOffset = down.position
                     val isDark = currentValueOf(LocalOrangeIsDark)
                     val peakAlpha = if (isDark) scene.style.darkPeakAlpha else scene.style.lightPeakAlpha
+                    val startSpread = scene.style.coreRatio.coerceAtLeast(0.08f)
+                    val endSpread = scene.style.coreEndRatio.coerceAtLeast(0.85f)
                     animJob?.cancel()
+                    spreadValue = startSpread
+                    alphaValue = peakAlpha
                     animJob = coroutineScope.launch {
-                        spreadProgress.snapTo(scene.style.coreRatio.coerceAtLeast(0.08f))
-                        alphaAnim.snapTo(peakAlpha)
-                        spreadProgress.animateTo(
-                            targetValue = scene.style.coreEndRatio.coerceAtLeast(0.85f),
+                        AnimationState(initialValue = startSpread).animateTo(
+                            targetValue = endSpread,
                             animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
-                        )
+                        ) {
+                            spreadValue = value
+                        }
                     }
                     waitForUpOrCancellation()
+                    val fadeStart = alphaValue
                     animJob?.cancel()
                     animJob = coroutineScope.launch {
-                        alphaAnim.animateTo(
+                        AnimationState(initialValue = fadeStart).animateTo(
                             targetValue = 0f,
                             animationSpec = spring(dampingRatio = 0.9f, stiffness = 360f),
-                        )
+                        ) {
+                            alphaValue = value
+                        }
                     }
                 }
             }
@@ -141,16 +189,18 @@ private class OrangeTouchLightNode(
         enabled = newEnabled
         if (changed) {
             if (isAttached && !isEffectActive()) {
-                animJob?.cancel()
-                animJob = coroutineScope.launch { alphaAnim.snapTo(0f) }
+                resetVisualState()
             }
             invalidateDraw()
         }
     }
 
     override fun onDetach() {
-        animJob?.cancel()
-        animJob = null
+        resetVisualState()
+        cachedBrush = null
+        cachedCenter = Offset.Unspecified
+        cachedRadius = -1f
+        cachedTint = Color.Unspecified
     }
 
     override fun onPointerEvent(
@@ -163,13 +213,16 @@ private class OrangeTouchLightNode(
 
     override fun onCancelPointerInput() {
         pointerNode.onCancelPointerInput()
-        animJob?.cancel()
-        if (isAttached && alphaAnim.value > 0f) {
+        if (isAttached && alphaValue > 0f) {
+            val fadeStart = alphaValue
+            animJob?.cancel()
             animJob = coroutineScope.launch {
-                alphaAnim.animateTo(
+                AnimationState(initialValue = fadeStart).animateTo(
                     targetValue = 0f,
                     animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-                )
+                ) {
+                    alphaValue = value
+                }
             }
         }
     }
@@ -177,23 +230,16 @@ private class OrangeTouchLightNode(
     override fun ContentDrawScope.draw() {
         drawContent()
         if (!isEffectActive()) return
-        val alpha = alphaAnim.value
+        val alpha = alphaValue
         if (alpha > 0.005f) {
             val isDark = currentValueOf(LocalOrangeIsDark)
             val tintBase = if (isDark) Color.White else currentValueOf(LocalOrangeColors).textPrimary
             val effectiveAlpha = if (isDark) alpha else (alpha * 0.28f)
             val maxRadius = hypot(size.width, size.height).coerceAtLeast(32f)
-            val radius = (maxRadius * spreadProgress.value).coerceAtLeast(16f)
+            val radius = (maxRadius * spreadValue).coerceAtLeast(16f)
             drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        tintBase.copy(alpha = effectiveAlpha),
-                        tintBase.copy(alpha = effectiveAlpha * 0.45f),
-                        Color.Transparent,
-                    ),
-                    center = touchOffset,
-                    radius = radius,
-                ),
+                brush = getCachedRadialBrush(tintBase, touchOffset, radius),
+                alpha = effectiveAlpha.coerceIn(0f, 1f),
             )
         }
     }
