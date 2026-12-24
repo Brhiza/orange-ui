@@ -37,6 +37,13 @@ enum class OrangeFormFactor {
     TABLET,
 }
 
+enum class OrangeContentWidthPolicy {
+    Form,
+    Reading,
+    Content,
+    FullBleed,
+}
+
 /** 用于半折叠 `TABLETOP` 下半屏等场景，抑制下半屏顶栏重复预留系统状态栏高度。 */
 val LocalOrangeSuppressStatusBarsPadding = staticCompositionLocalOf { false }
 
@@ -61,7 +68,15 @@ data class OrangeAdaptiveSpec(
     val recommendedColumns: Int,
     val useCompactTopBar: Boolean,
     val useCompactNavRail: Boolean,
-)
+    val readingMaxWidth: Dp = 680.dp,
+) {
+    fun maxWidthFor(policy: OrangeContentWidthPolicy): Dp = when (policy) {
+        OrangeContentWidthPolicy.Form -> formMaxWidth
+        OrangeContentWidthPolicy.Reading -> readingMaxWidth
+        OrangeContentWidthPolicy.Content -> contentMaxWidth
+        OrangeContentWidthPolicy.FullBleed -> Dp.Unspecified
+    }
+}
 
 fun classifyOrangeHeight(heightDp: Dp): OrangeHeightClass = when {
     heightDp < 480.dp -> OrangeHeightClass.COMPACT
@@ -100,6 +115,7 @@ fun resolveOrangeAdaptiveSpec(
             recommendedColumns = 1,
             useCompactTopBar = compactHeight,
             useCompactNavRail = compactHeight,
+            readingMaxWidth = Dp.Unspecified,
         )
         OrangeFormFactor.PHONE_LANDSCAPE -> OrangeAdaptiveSpec(
             formFactor = formFactor,
@@ -117,6 +133,7 @@ fun resolveOrangeAdaptiveSpec(
             recommendedColumns = 2,
             useCompactTopBar = true,
             useCompactNavRail = true,
+            readingMaxWidth = 640.dp,
         )
         OrangeFormFactor.FOLDABLE -> OrangeAdaptiveSpec(
             formFactor = formFactor,
@@ -134,6 +151,7 @@ fun resolveOrangeAdaptiveSpec(
             recommendedColumns = 2,
             useCompactTopBar = compactHeight,
             useCompactNavRail = compactHeight,
+            readingMaxWidth = 680.dp,
         )
         OrangeFormFactor.TABLET -> OrangeAdaptiveSpec(
             formFactor = formFactor,
@@ -151,6 +169,7 @@ fun resolveOrangeAdaptiveSpec(
             recommendedColumns = 3,
             useCompactTopBar = compactHeight,
             useCompactNavRail = compactHeight,
+            readingMaxWidth = 720.dp,
         )
     }
 }
@@ -189,6 +208,57 @@ data class OrangeHingeInfo(
     val boundsTopDp: Dp = 0.dp,
     val isOccluding: Boolean = false,
 )
+
+@Immutable
+data class OrangeSafePaneRegion(
+    val startOffsetDp: Dp,
+    val widthDp: Dp,
+    val isConstrained: Boolean,
+)
+
+fun resolveOrangeVerticalHingeSafeRegion(
+    containerWidthDp: Dp,
+    containerLeftDp: Dp,
+    hinge: OrangeHingeInfo,
+    preferEndSide: Boolean = true,
+    minRegionWidthDp: Dp = 280.dp,
+): OrangeSafePaneRegion {
+    val safeContainer = containerWidthDp.coerceAtLeast(0.dp)
+    val isActiveVerticalHinge = hinge.isSeparating &&
+        hinge.orientation == OrangeHingeOrientation.VERTICAL &&
+        (hinge.isOccluding || hinge.hingeWidthDp > 0.dp)
+    if (!isActiveVerticalHinge) {
+        return OrangeSafePaneRegion(
+            startOffsetDp = 0.dp,
+            widthDp = safeContainer,
+            isConstrained = false,
+        )
+    }
+    val hingeStartLocal = (hinge.boundsLeftDp - containerLeftDp).coerceIn(0.dp, safeContainer)
+    val hingeEndLocal = (hinge.boundsLeftDp + hinge.hingeWidthDp.coerceAtLeast(0.dp) - containerLeftDp)
+        .coerceIn(hingeStartLocal, safeContainer)
+    val startRegion = OrangeSafePaneRegion(
+        startOffsetDp = 0.dp,
+        widthDp = hingeStartLocal,
+        isConstrained = true,
+    )
+    val endRegion = OrangeSafePaneRegion(
+        startOffsetDp = hingeEndLocal,
+        widthDp = safeContainer - hingeEndLocal,
+        isConstrained = true,
+    )
+    val preferred = if (preferEndSide) endRegion else startRegion
+    val fallback = if (preferEndSide) startRegion else endRegion
+    return when {
+        preferred.widthDp >= minRegionWidthDp -> preferred
+        fallback.widthDp >= minRegionWidthDp -> fallback
+        else -> OrangeSafePaneRegion(
+            startOffsetDp = 0.dp,
+            widthDp = safeContainer,
+            isConstrained = false,
+        )
+    }
+}
 
 /**
  * 自适应窗口信息（直板手机 `< 600dp`、折叠屏内屏 `600–899dp`、宽屏平板/桌面 `>= 900dp`）。
@@ -246,6 +316,36 @@ data class OrangeWindowInfo(
 
     val useTwoPaneLayout: Boolean
         get() = useHorizontalTwoPane || useTabletopTwoPane
+
+    /** 是否为近似正方形的大屏/折叠屏展开窗口。 */
+    val isSquareLike: Boolean
+        get() = widthDp >= 600.dp &&
+            heightDp >= 600.dp &&
+            (widthDp.value / heightDp.value.coerceAtLeast(1f)) in 0.78f..1.28f
+
+    /** 是否存在会分隔/遮挡内容的有效铰链区域。 */
+    val hasOccludingHinge: Boolean
+        get() = hinge.isSeparating && (
+            hinge.isOccluding ||
+                (hinge.orientation == OrangeHingeOrientation.VERTICAL && hinge.hingeWidthDp > 0.dp) ||
+                (hinge.orientation == OrangeHingeOrientation.HORIZONTAL && hinge.hingeHeightDp > 0.dp)
+            )
+
+    /** 是否优先采用侧边面板（而非底部弹层）。 */
+    val preferSideSheet: Boolean
+        get() = widthDp >= 600.dp && heightClass != OrangeHeightClass.COMPACT
+
+    fun canFitTwoPane(
+        minMasterWidth: Dp = 280.dp,
+        minDetailWidth: Dp = 360.dp,
+        gap: Dp = 1.dp,
+    ): Boolean = widthDp >= (minMasterWidth + minDetailWidth + gap)
+
+    fun canFitSupportingPane(
+        minMainWidth: Dp = 420.dp,
+        supportingWidth: Dp = 300.dp,
+        gap: Dp = 1.dp,
+    ): Boolean = widthDp >= (minMainWidth + supportingWidth + gap)
 }
 
 fun classifyOrangePosture(
