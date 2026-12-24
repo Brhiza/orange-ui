@@ -33,7 +33,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -41,6 +44,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -192,6 +196,7 @@ private class DeferredScaffoldPaddingValues(
  * - 折叠屏展开（`600–899dp`）：支持 Duo 右侧竖向胶囊，或原版左侧全高 `80.dp` 窄侧栏；
  * - 直板手机 / 外屏（`< 600dp`）：支持 Duo 底部悬浮玻璃胶囊 + 热区，或原版通栏贴底导航栏。
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun OrangeAdaptiveScaffold(
     navItems: List<OrangeNavItem>,
@@ -269,12 +274,24 @@ fun OrangeAdaptiveScaffold(
         LocalOrangeOverlayHost provides overlayHostState,
         LocalOrangeNavScrollBehavior provides navScrollBehavior,
     ) {
+        val hasActiveOverlays = overlayHostState.hasActiveOverlays
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(colors.pageBackground),
         ) {
-            when (navKind) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .focusProperties {
+                        if (hasActiveOverlays) {
+                            canFocus = false
+                            enter = { FocusRequester.Cancel }
+                        }
+                    }
+                    .then(if (hasActiveOverlays) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
+                when (navKind) {
                 OrangeResolvedNavKind.PermanentSidebar -> {
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
                         Row(modifier = Modifier.fillMaxSize().background(colors.pageBackground)) {
@@ -570,6 +587,7 @@ fun OrangeAdaptiveScaffold(
                     }
                 }
             }
+            }
             CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
                 OrangeOverlayHost(state = overlayHostState)
             }
@@ -695,6 +713,7 @@ private fun BoxScope.BottomSystemBarScrim(
 
 /** Retains the original positional call and JVM signature. */
 @Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun OrangeAdaptiveScaffold(
     navItems: List<OrangeNavItem>,
