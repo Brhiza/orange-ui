@@ -18,7 +18,7 @@
 
 - **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与纯黑 OLED 深色（`#000000`）双态色板。
 - **双风格导航可选（`OrangeNavStyle`）**：默认提供 Duo 悬浮液态玻璃胶囊 + 右下角热区钮；也可一行切回 **OS7 原版贴边风格**（直板机通栏贴底栏 `OrangeClassicBottomBar` / 折叠屏左侧全高窄侧栏 `OrangeClassicNavigationRail`）。
-- **折叠屏大屏与 Duo 交互（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；接入 `Jetpack WindowManager` 感知 `FLAT / BOOK / TABLETOP` 实体铰链避让与 `4:6` 主从双栏。
+- **折叠屏大屏与反一刀切适配（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；内置**内容驱动**布局套件——`OrangeContentWidthPolicy`（含 `readingMaxWidth` 640–720dp）、`OrangeAdaptiveColumns(minItemWidth = ...)`、`OrangeSupportingPaneLayout`、`OrangeTabletopLayout`、`OrangeAdaptiveSheet`，以及可聚焦/可调宽 `OrangeTwoPaneLayout`（`OrangeTwoPaneState`、`OrangeTwoPaneStrategy`、`OrangeTabletopMode` 默认 `Ignore`），并支持 `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` 实体遮挡铰链避让。
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
 - **动态品牌色系统**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设），并支持 Android 12+ 壁纸动态取色。
@@ -32,9 +32,9 @@
 |---|---|---|---|---|
 | **主导航形态** | 底部 `54dp` 悬浮玻璃胶囊 | 右侧纯图标紧凑胶囊（不误触发常驻侧栏） | 右侧中下 Duo 竖向玻璃胶囊 | 左侧 `224dp` 常驻宽侧边栏（带标题与徽标） |
 | **快捷动作区** | 底栏右侧 `54dp` 圆形热区钮 | 紧凑侧栏下方 `54dp` 圆形热区钮 | 侧栏下方 `54dp` 圆形热区钮 | 内容区右下角 `54dp` 悬浮热区钮（自动预留 `84dp`/`76dp` 避让槽；侧栏底部另设 `sidebarFooter`） |
-| **顶栏与分栏** | 单列聚焦，大标题可折叠 | 自动切换紧凑单行顶栏（禁用大标题） | `4:6` 主从双栏 + `BOOK`/`TABLETOP` 铰链避让（下半屏无重复状态栏留白） | 左栏封顶 `360dp` + 右侧详情铺满，表单限宽居中 |
-| **仪表盘列数** | `1` 列纵向卡片 | `2` 列自适应网格 | `2` 列自适应网格 | `3` 列自适应网格（玻璃卡双列限宽防长条） |
-| **输入与浮层** | `400dp` 限宽弹窗 / `320dp` 侧栏 | 矮屏动态限高、可滚动 `OrangeSideSheet` | `OrangeAdaptiveSpec` 统一限宽（弹窗 `440dp` / 侧栏 `360dp`） | 弹窗 `480dp` / 侧栏与抽屉 `400dp`，全端横向挖孔避让，支持键鼠悬停、`Focus` 框与 `Esc` 关浮层 |
+| **顶栏与分栏** | 单列聚焦，大标题可折叠 | 自动切换紧凑单行顶栏（禁用大标题） | 内容满足最小宽度才分栏，辅助面板按需转 `SideSheet`；`tabletopMode` 默认 `Ignore`（真实悬停用 `OrangeTabletopLayout`） | 左栏封顶 `360dp` + 右侧详情铺满，表单/阅读按策略限宽居中，支持主画布+工具面板并排 |
+| **网格与列数** | `1` 列（或按 `minItemWidth` 动态算列） | `2` 列自适应网格 | 按 `minItemWidth` 动态算列（不硬写死 2/3 列） | `3` 列自适应网格（玻璃卡双列限宽防长条） |
+| **输入与浮层** | `400dp` 限宽弹窗 / 底部 `OrangeAdaptiveSheet` | 矮屏动态限高、可滚动面板 | `OrangeAdaptiveSpec` 统一限宽（弹窗 `440dp` / 侧栏 `360dp`），临时浮层默认侧边弹出并支持实体遮挡铰链避让 | 弹窗 `480dp` / 侧栏与抽屉 `400dp`，全端横向挖孔避让，支持键鼠悬停、`Focus` 框与 `Esc` 关浮层 |
 
 ---
 
@@ -188,7 +188,7 @@ OrangeTheme(
 
 - [快速接入指南（环境、Manifest、Edge-to-Edge 与演示工程）](docs/getting-started.md)
 - [主题色系统与液态玻璃材质深潜（Seed 取色、L0–L5 预设、性能调优）](docs/theming-and-glass.md)
-- [折叠屏适配与 iPhone Duo 导航规范（断点、铰链分屏、滚动收纳、拖拽扫选）](docs/foldable-and-duo.md)
+- [折叠屏反一刀切选型矩阵与 iPhone Duo 导航规范（WidthPolicy、SupportingPane、Tabletop、AdaptiveSheet 与铰链避让）](docs/foldable-and-duo.md)
 - [85+ 全量组件速查手册](docs/components.md)
 - [版本变更记录（CHANGELOG）](CHANGELOG.md) · [贡献指南（CONTRIBUTING）](CONTRIBUTING.md)
 

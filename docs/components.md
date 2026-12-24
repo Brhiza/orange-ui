@@ -14,9 +14,11 @@
 | `OrangeFloatingBottomBar` | `orange-navigation` | `54dp` 悬浮玻璃底栏，支持横向拖拽扫选、收纳态与右侧热区钮槽位 |
 | `OrangeNavigationRail` | `orange-navigation` | `84dp` / `58dp`（纯图标）Duo 竖向胶囊，支持拖拽扫选与长按文字提示 |
 | `OrangeHotCornerButton` | `orange-navigation` | `54dp` 右下角独立拇指热区动作圆钮（支持普通玻璃态与主色强调态） |
-| `OrangeTwoPaneLayout` | `orange-navigation` | `4:6` 主从双栏，自动感知硬件铰链 `BOOK` / `TABLETOP` 姿态（下半屏自动抑制重复状态栏留白） |
-| `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器（默认 `640dp`） |
-| `OrangeAdaptiveColumns` | `orange-navigation` | 自动按断点分配 1 / 2 / 3 列的轻量卡片网格 |
+| `OrangeTwoPaneLayout` | `orange-navigation` | 内容驱动主从双栏（满足 `minMasterWidth + minDetailWidth + gap` 才拆分），支持 `OrangeTwoPaneState` 全屏聚焦详情、`resizable` 拖拽调宽、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore` |
+| `OrangeSupportingPaneLayout` | `orange-navigation` | 主画布 + 按需辅助面板布局（宽屏并排停靠 / 展开中等宽转 `OrangeSideSheet` / 外屏与矮屏转 `OrangeBottomSheet`） |
+| `OrangeTabletopLayout` | `orange-navigation` | 悬停分屏布局（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，否则保持平铺态） |
+| `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器，支持 `policy = OrangeContentWidthPolicy`（`Form` / `Reading` / `Content` / `FullBleed`） |
+| `OrangeAdaptiveColumns` | `orange-navigation` | 自适应卡片网格，支持 `minItemWidth` 内容驱动算列数（兼顾按断点 1 / 2 / 3 列配置） |
 | `OrangeModalDrawer` | `orange-navigation` | 同窗实时玻璃模态侧滑抽屉，支持手势关闭 |
 | `OrangeNavHost` | `orange-navigation` | 轻量栈式路由容器，带视差弹簧与 Android 14+ 预测性返回手势 |
 | `OrangePermanentSidebar` | `orange-navigation` | 平板横屏（`>= 900dp`）左侧 `224dp` 常驻宽侧边栏，支持头部标题与徽标 |
@@ -99,11 +101,12 @@
 
 | 组件 | 核心用途与特性 |
 |---|---|
-| `OrangeDialog` | `L4` 液态玻璃弹窗（G2 `30dp` 圆角、大屏限宽 `420dp`、`.imePadding()` 软键盘避让） |
+| `OrangeDialog` | `L4` 液态玻璃弹窗（G2 `30dp` 圆角、大屏限宽、`.imePadding()` 避让与竖向遮挡铰链避让） |
 | `OrangeBottomSheet` | 顶部 G2 `28dp` 圆角底部面板，支持手势下拉阻尼关闭、甩动速度关闭与阈值震动 |
 | `OrangeSideSheet` | 折叠屏/平板侧边弹出面板（接入 `OrangeAdaptiveSpec` 多端宽度、`scrollable` 矮屏滚动、`Start / End` 拖拽关闭、RTL 与挖孔屏避让） |
-| `OrangeActionSheet` | 底部操作表，支持标题描述、选中对勾、红字危险操作与独立「取消」胶囊 |
-| `OrangePopupMenu` / `OrangePopover` / `OrangeContextMenuBox` | 自动防溢出翻转与动态 `TransformOrigin` 玻璃菜单、通用浮层卡片与长按/右键上下文菜单容器 |
+| `OrangeAdaptiveSheet` | 自适应临时浮层（外屏/矮屏走 `OrangeBottomSheet`，折叠屏/平板默认走 `OrangeSideSheet`，支持 `preferBottomSheetOnFoldable = true`） |
+| `OrangeActionSheet` | 底部操作表，支持标题描述、选中对勾、红字危险操作、独立「取消」胶囊与竖向遮挡铰链避让 |
+| `OrangePopupMenu` / `OrangePopover` / `OrangeContextMenuBox` | 自动防溢出翻转、动态 `TransformOrigin` 与竖向遮挡铰链半屏夹紧玻璃菜单、通用浮层卡片与长按/右键上下文菜单容器 |
 | `OrangeTooltipBox` | 包裹任意锚点的长按解释气泡（1.8 秒自动消隐） |
 | `OrangeImageViewer` | 全屏同窗预览浮层（零图片库依赖），支持双指缩放、双击放大、平移夹紧、下拉关闭及自动白色状态栏图标 |
 | `OrangeFloatingToolbar` | `54dp` 最小高度悬浮玻璃多动作工具栏（窄屏自动横向滚动） |
@@ -166,7 +169,9 @@
 | `OrangeTheme` | `orange-core` | 根主题容器，提供双态/种子/动态色板、字阶、质感、触感与 `windowInfo` |
 | `OrangeNoSystemOverscroll` | `orange-core` | 禁用系统默认过界波纹，配合 `orangeOverScroll()` 实现统一物理回弹 |
 | `OrangeImmersiveSystemBarsEffect` | `orange-core` | 沉浸式状态栏/导航栏图标对比度与显隐副作用 |
-| `rememberOrangeWindowInfo` | `orange-core` | 监听窗口断点、横屏矮屏与 `WindowManager` 硬件铰链姿态 |
+| `rememberOrangeWindowInfo` | `orange-core` | 监听窗口断点、横屏矮屏、`isSquareLike` / `hasOccludingHinge` / `preferSideSheet` 与 `WindowManager` 硬件铰链姿态 |
+| `OrangeContentWidthPolicy` / `OrangeAdaptiveSpec.readingMaxWidth` | `orange-core` | 单栏宽度语义策略（`Form / Reading / Content / FullBleed`）与阅读限宽（`640 / 680 / 720dp`），配合 `maxWidthFor(policy)` 读取 |
+| `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` | `orange-core` | 竖向实体遮挡铰链安全半屏区域数据模型与计算原语（无遮挡铰链时无约束直返） |
 | `rememberOrangeHaptics` | `orange-core` | 获取受 `LocalOrangeHapticsEnabled` 控制的触感反馈句柄 |
 | `rememberOrangeTopAppBarScrollBehavior` | `orange-core` | 顶栏大标题折叠与滚动重叠状态控制器 |
 | `OrangeGlassSourceBox` | `orange-glass` | 实时 AGSL 玻璃背景采集源容器 |
@@ -176,5 +181,7 @@
 | `rememberOrangeSnackbarHostState` | `orange-ui` | 创建玻璃底部提示条宿主状态 |
 | `rememberOrangeSwipeActionState` | `orange-ui` | 控制 `OrangeSwipeActionRow` 展开/收起状态 |
 | `rememberOrangeDrawerState` | `orange-navigation` | 控制 `OrangeModalDrawer` 开关与动画状态 |
+| `OrangeTwoPaneState` / `rememberOrangeTwoPaneState` | `orange-navigation` | 主从双栏状态控制器（详情全屏展开聚焦、拖拽分栏比例调节与复位） |
+| `OrangeTwoPaneStrategy` / `OrangeTabletopMode` | `orange-navigation` | 双栏策略枚举（`Auto / ForceSinglePane`）与悬停显式启用枚举（默认 `Ignore`） |
 | `rememberOrangeNavScrollBehavior` | `orange-navigation` | 导航胶囊滚动自动收纳/展开控制器 |
 | `rememberOrangeNavStack` | `orange-navigation` | 创建轻量栈式路由状态（配合 `OrangeNavHost`） |

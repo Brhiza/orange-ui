@@ -2,6 +2,18 @@
 
 All notable changes to **Orange UI（橘子）** are documented in this file.
 
+## [Unreleased]
+
+### 折叠屏反一刀切自适应架构与浮层实体铰链避让
+- **内容驱动核心原语（`orange-core`）**：新增 `OrangeContentWidthPolicy`（`Form / Reading / Content / FullBleed`）、`OrangeAdaptiveSpec.readingMaxWidth`（横屏 `640dp` / 折叠屏 `680dp` / 平板 `720dp`）与 `maxWidthFor(policy)`；新增 `OrangeWindowInfo.isSquareLike`、`hasOccludingHinge`、`preferSideSheet`、`canFitTwoPane(...)`、`canFitSupportingPane(...)`；新增 `OrangeSafePaneRegion` 与 `resolveOrangeVerticalHingeSafeRegion(...)`。
+- **导航与分屏套件升级（`orange-navigation`）**：
+  - `OrangeTwoPaneLayout` 新增 `OrangeTwoPaneState`（`rememberOrangeTwoPaneState()` 支持详情全屏聚焦与拖拽分栏比例复位）、`OrangeTwoPaneStrategy`（`Auto / ForceSinglePane`）、`OrangeTabletopMode`（默认 `Ignore` 避免微折误翻上下屏）、内容驱动阈值 `minMasterWidth / minDetailWidth` 与可选 `resizable = true` 拖拽调宽，配合 `movableContentOf` 保活状态。
+  - 新增 `OrangeSupportingPaneLayout`（默认满屏主画布，宽屏足够时并排停靠，展开中等宽自动转 `OrangeSideSheet`，外屏/矮屏转 `OrangeBottomSheet`）。
+  - 新增 `OrangeTabletopLayout`（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，否则维持平铺态）。
+  - `OrangeCenteredContent` 新增 `policy: OrangeContentWidthPolicy?`；`OrangeAdaptiveColumns` 新增 `minItemWidth`、`minColumns`、`maxColumns` 内容驱动算列。
+- **自适应浮层与实体铰链避让（`orange-ui`）**：新增 `OrangeAdaptiveSheet`（外屏/矮屏底部弹出，折叠屏/平板默认侧边弹出，支持 `preferBottomSheetOnFoldable = true`）；`OrangeDialog`、`OrangeActionSheet` 与 `OrangePopupMenu` 在 `hasOccludingHinge` 竖向实体铰链设备上自动约束至安全半屏内（无缝平铺屏零影响）。
+- **文档与展示台**：更新 `docs/foldable-and-duo.md`（补充 6 类页面反一刀切选型矩阵与实体铰链避让说明）、`docs/components.md`、`README.md` 及官网组件目录。
+
 ## [0.5.0-alpha03] - 2026-12-21
 
 ### 液态玻璃四角独立圆角与组件增强
