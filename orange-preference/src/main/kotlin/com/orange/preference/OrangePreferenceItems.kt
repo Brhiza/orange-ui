@@ -288,6 +288,20 @@ fun OrangeNavigationPreference(
     )
 }
 
+private sealed interface OrangePreferenceSelectionBehavior {
+    data class Toggle(
+        val value: Boolean,
+        val role: Role,
+        val onValueChange: (Boolean) -> Unit,
+    ) : OrangePreferenceSelectionBehavior
+
+    data class Select(
+        val selected: Boolean,
+        val role: Role,
+        val onClick: () -> Unit,
+    ) : OrangePreferenceSelectionBehavior
+}
+
 @Composable
 private fun OrangePreferenceSelectionRow(
     title: String,
@@ -295,7 +309,7 @@ private fun OrangePreferenceSelectionRow(
     enabled: Boolean,
     bgLabel: String,
     interactionSource: MutableInteractionSource,
-    selectionModifier: Modifier,
+    selectionBehavior: OrangePreferenceSelectionBehavior,
     leading: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     trailingControl: @Composable () -> Unit,
@@ -307,6 +321,24 @@ private fun OrangePreferenceSelectionRow(
         animationSpec = OrangeMotion.snappySpring(),
         label = bgLabel,
     )
+    val interactionMod = when (selectionBehavior) {
+        is OrangePreferenceSelectionBehavior.Toggle -> Modifier.toggleable(
+            value = selectionBehavior.value,
+            enabled = enabled,
+            role = selectionBehavior.role,
+            interactionSource = interactionSource,
+            indication = null,
+            onValueChange = selectionBehavior.onValueChange,
+        )
+        is OrangePreferenceSelectionBehavior.Select -> Modifier.selectable(
+            selected = selectionBehavior.selected,
+            enabled = enabled,
+            role = selectionBehavior.role,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = selectionBehavior.onClick,
+        )
+    }
 
     Row(
         modifier = modifier
@@ -314,7 +346,7 @@ private fun OrangePreferenceSelectionRow(
             .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
             .drawBehind { drawRect(bgState.value) }
             .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
-            .then(selectionModifier)
+            .then(interactionMod)
             .padding(
                 horizontal = OrangeSpacing.CardPaddingHorizontal,
                 vertical = OrangeSpacing.CardPaddingVertical,
@@ -360,12 +392,9 @@ fun OrangeSwitchPreference(
         enabled = enabled,
         bgLabel = "pref_switch_bg",
         interactionSource = interactionSource,
-        selectionModifier = Modifier.toggleable(
+        selectionBehavior = OrangePreferenceSelectionBehavior.Toggle(
             value = checked,
-            enabled = enabled,
             role = Role.Switch,
-            interactionSource = interactionSource,
-            indication = null,
             onValueChange = { next ->
                 haptics.perform(OrangeHapticType.Confirm)
                 onCheckedChange(next)
@@ -401,12 +430,9 @@ fun OrangeCheckboxPreference(
         enabled = enabled,
         bgLabel = "pref_cb_bg",
         interactionSource = interactionSource,
-        selectionModifier = Modifier.toggleable(
+        selectionBehavior = OrangePreferenceSelectionBehavior.Toggle(
             value = checked,
-            enabled = enabled,
             role = Role.Checkbox,
-            interactionSource = interactionSource,
-            indication = null,
             onValueChange = { next ->
                 haptics.perform(OrangeHapticType.Tick)
                 onCheckedChange(next)
@@ -441,12 +467,9 @@ fun OrangeRadioPreference(
         enabled = enabled,
         bgLabel = "pref_radio_bg",
         interactionSource = interactionSource,
-        selectionModifier = Modifier.selectable(
+        selectionBehavior = OrangePreferenceSelectionBehavior.Select(
             selected = selected,
-            enabled = enabled,
             role = Role.RadioButton,
-            interactionSource = interactionSource,
-            indication = null,
             onClick = {
                 haptics.perform(OrangeHapticType.Tick)
                 onClick()
