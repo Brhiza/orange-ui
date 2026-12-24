@@ -2,6 +2,7 @@ package com.orange.catalog
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -192,5 +193,33 @@ class OrangeCatalogUiTest {
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
         rule.onNodeWithText("质感档位详解").assertIsDisplayed()
+    }
+
+    @Test
+    fun foldablePatternsAndAdaptiveSheetWork() {
+        // GlassLabScreen：「参数面板」/「隐藏面板」切换辅助面板
+        rule.onNodeWithText("参数面板").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("光学参数").assertIsDisplayed()
+        rule.onNodeWithText("隐藏面板").assertExists()
+
+        val hasInlineClose = rule.onAllNodesWithContentDescription("关闭面板").fetchSemanticsNodes().isNotEmpty()
+        if (hasInlineClose) {
+            rule.onNodeWithText("隐藏面板").performClick()
+        } else {
+            rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("参数面板").assertIsDisplayed()
+        rule.onNodeWithText("光学参数").assertDoesNotExist()
+
+        // ComponentsScreen ->「浮层」：「自适应面板」展开与关闭
+        rule.onNodeWithText("组件").performClick()
+        rule.onNodeWithText("浮层").performClick()
+        rule.onNodeWithText("自适应面板").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("关闭自适应面板").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("关闭自适应面板").assertDoesNotExist()
     }
 }

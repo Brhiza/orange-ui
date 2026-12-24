@@ -33,6 +33,7 @@ import com.orange.catalog.ui.GlassLabScreen
 import com.orange.catalog.ui.SettingsDemoScreen
 import com.orange.core.motion.OrangeNoSystemOverscroll
 import com.orange.core.theme.OrangeColorSeedPreset
+import com.orange.core.theme.OrangeStrings
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.core.theme.readSystemTexturedTier
@@ -63,11 +64,13 @@ class MainActivity : ComponentActivity() {
             var seedPresetIndex by rememberSaveable { mutableIntStateOf(0) }
             var glassQualityIndex by rememberSaveable { mutableIntStateOf(0) }
             var autoMinimizeNav by rememberSaveable { mutableStateOf(true) }
+            var languageIndex by rememberSaveable { mutableIntStateOf(0) }
 
             val seedPresets = OrangeColorSeedPreset.entries
             val seedPreset = seedPresets[seedPresetIndex.coerceIn(0, seedPresets.lastIndex)]
             val qualityPresets = OrangeGlassQuality.entries
             val glassQuality = qualityPresets[glassQualityIndex.coerceIn(0, qualityPresets.lastIndex)]
+            val strings = if (languageIndex == 1) OrangeStrings.English else OrangeStrings.Chinese
 
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
@@ -93,6 +96,7 @@ class MainActivity : ComponentActivity() {
                 hapticsEnabled = hapticsEnabled,
                 seedColor = seedPreset.seedColor,
                 dynamicColor = seedPreset == OrangeColorSeedPreset.Dynamic,
+                strings = strings,
             ) {
                 CompositionLocalProvider(LocalOrangeGlassQuality provides glassQuality) {
                     OrangeNoSystemOverscroll {
@@ -111,6 +115,8 @@ class MainActivity : ComponentActivity() {
                             onGlassQualityChange = { glassQualityIndex = it },
                             autoMinimizeNav = autoMinimizeNav,
                             onAutoMinimizeNavChange = { autoMinimizeNav = it },
+                            languageIndex = languageIndex,
+                            onLanguageIndexChange = { languageIndex = it },
                         )
                     }
                 }
@@ -135,6 +141,8 @@ private fun OrangeCatalogRoot(
     onGlassQualityChange: (Int) -> Unit,
     autoMinimizeNav: Boolean,
     onAutoMinimizeNavChange: (Boolean) -> Unit,
+    languageIndex: Int,
+    onLanguageIndexChange: (Int) -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var navStyleIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -303,6 +311,8 @@ private fun OrangeCatalogRoot(
                 onCompactRailChange = { compactRail = it },
                 autoMinimizeNav = autoMinimizeNav,
                 onAutoMinimizeNavChange = onAutoMinimizeNavChange,
+                languageIndex = languageIndex,
+                onLanguageIndexChange = onLanguageIndexChange,
             )
         }
     }

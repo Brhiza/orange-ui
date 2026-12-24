@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Exposed rear glass squircle rim -->
+    <path
+        android:pathData="M32.5,57C30.8,54.8 30,52.1 30,49C30,35 35,30 49,30C52.1,30 54.8,30.8 57,32.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.0" />
+    <!-- Front glass squircle frame -->
+    <path
+        android:pathData="M59,40C73,40 78,45 78,59C78,73 73,78 59,78C45,78 40,73 40,59C40,45 45,40 59,40Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2" />
+    <!-- Inner emblem core -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M59,50C65.6,50 68,52.4 68,59C68,65.6 65.6,68 59,68C52.4,68 50,65.6 50,59C50,52.4 52.4,50 59,50Z" />
+</vector>

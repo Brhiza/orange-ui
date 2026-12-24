@@ -1,0 +1,79 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rear translucent glass squircle (G2 superellipse inside 66/108 safe zone) -->
+    <path
+        android:pathData="M49,30C63,30 68,35 68,49C68,63 63,68 49,68C35,68 30,63 30,49C30,35 35,30 49,30Z"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="1.2">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="68"
+                android:endY="68"
+                android:startX="30"
+                android:startY="30"
+                android:type="linear">
+                <item
+                    android:color="#66FFFFFF"
+                    android:offset="0" />
+                <item
+                    android:color="#2EFFFFFF"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft warm shadow beneath front frosted glass layer -->
+    <path
+        android:fillColor="#24802000"
+        android:pathData="M59,42C73,42 78,47 78,61C78,75 73,80 59,80C45,80 40,75 40,61C40,47 45,42 59,42Z" />
+
+    <!-- Front frosted glass squircle -->
+    <path
+        android:pathData="M59,40C73,40 78,45 78,59C78,73 73,78 59,78C45,78 40,73 40,59C40,45 45,40 59,40Z"
+        android:strokeColor="#E6FFFFFF"
+        android:strokeWidth="1.4">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="78"
+                android:endY="78"
+                android:startX="40"
+                android:startY="40"
+                android:type="linear">
+                <item
+                    android:color="#F7FFFFFF"
+                    android:offset="0" />
+                <item
+                    android:color="#CCFFF1E8"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner orange glass emblem core -->
+    <path android:pathData="M59,50C65.6,50 68,52.4 68,59C68,65.6 65.6,68 59,68C52.4,68 50,65.6 50,59C50,52.4 52.4,50 59,50Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="68"
+                android:endY="68"
+                android:startX="50"
+                android:startY="50"
+                android:type="linear">
+                <item
+                    android:color="#FFFF8538"
+                    android:offset="0" />
+                <item
+                    android:color="#FFE8540F"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Specular crescent highlight on inner emblem -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M55,52.6C56.8,52.1 59.1,52.2 60.5,53.1C58.6,53.7 55.9,55.2 54.4,57.4C53.6,55.7 53.7,53.6 55,52.6Z" />
+</vector>
