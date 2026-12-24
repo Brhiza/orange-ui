@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -93,10 +94,14 @@ fun OrangeBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = visible
+    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
+
     if (overlayHost == null) {
-        if (!visible) return
+        if (!shouldRender) return
         Dialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = { if (transitionState.targetState) onDismissRequest() },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 dismissOnClickOutside = dismissOnClickOutside,
@@ -104,103 +109,143 @@ fun OrangeBottomSheet(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(OrangeTheme.colors.scrim)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { if (dismissOnClickOutside) onDismissRequest() },
-                    ),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                OrangeBottomSheetBody(
-                    modifier = modifier,
-                    visible = visible,
-                    onDismissRequest = onDismissRequest,
-                    title = title,
-                    maxWidth = maxWidth,
-                    contentPadding = contentPadding,
-                    showDragHandle = showDragHandle,
-                    useLiveBackdrop = false,
-                    useGlass = useGlass,
-                    containerColor = containerColor,
-                    dragEnabled = dragEnabled,
-                    headerTrailing = headerTrailing,
-                    content = content,
-                )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(160)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(OrangeTheme.colors.scrim)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (dismissOnClickOutside && transitionState.targetState) {
+                                        onDismissRequest()
+                                    }
+                                },
+                            ),
+                    )
+                }
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = OrangeMotion.snappySpring(),
+                    ) + fadeIn(tween(180)),
+                    exit = slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = tween(200),
+                    ) + fadeOut(tween(160)),
+                ) {
+                    OrangeBottomSheetBody(
+                        modifier = modifier,
+                        visible = visible,
+                        onDismissRequest = onDismissRequest,
+                        title = title,
+                        maxWidth = maxWidth,
+                        contentPadding = contentPadding,
+                        showDragHandle = showDragHandle,
+                        useLiveBackdrop = false,
+                        useGlass = useGlass,
+                        containerColor = containerColor,
+                        dragEnabled = dragEnabled,
+                        headerTrailing = headerTrailing,
+                        content = content,
+                    )
+                }
             }
         }
         return
     }
 
     val overlayId = remember { Any() }
-    val transitionState = remember { MutableTransitionState(false) }
-    transitionState.targetState = visible
-    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
+    val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val latestDismissOnBackPress by rememberUpdatedState(dismissOnBackPress)
+    val latestDismissOnClickOutside by rememberUpdatedState(dismissOnClickOutside)
+    val latestModifier by rememberUpdatedState(modifier)
+    val latestVisible by rememberUpdatedState(visible)
+    val latestTitle by rememberUpdatedState(title)
+    val latestMaxWidth by rememberUpdatedState(maxWidth)
+    val latestContentPadding by rememberUpdatedState(contentPadding)
+    val latestShowDragHandle by rememberUpdatedState(showDragHandle)
+    val latestUseGlass by rememberUpdatedState(useGlass)
+    val latestContainerColor by rememberUpdatedState(containerColor)
+    val latestDragEnabled by rememberUpdatedState(dragEnabled)
+    val latestHeaderTrailing by rememberUpdatedState(headerTrailing)
+    val latestContent by rememberUpdatedState(content)
+    val backDismiss = remember {
+        {
+            if (latestDismissOnBackPress) latestOnDismissRequest()
+        }
+    }
 
-    val overlayContent: @Composable () -> Unit = {
-        val colors = OrangeTheme.colors
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            AnimatedVisibility(
-                visibleState = transitionState,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(160)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colors.scrim)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (dismissOnClickOutside && transitionState.targetState) {
-                                    onDismissRequest()
-                                }
-                            },
-                        ),
-                )
-            }
-            AnimatedVisibility(
-                visibleState = transitionState,
-                enter = slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = OrangeMotion.snappySpring(),
-                ) + fadeIn(tween(180)),
-                exit = slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = tween(200),
-                ) + fadeOut(tween(160)),
-            ) {
-                OrangeBottomSheetBody(
-                    modifier = modifier,
-                    visible = visible,
-                    onDismissRequest = onDismissRequest,
-                    title = title,
-                    maxWidth = maxWidth,
-                    contentPadding = contentPadding,
-                    showDragHandle = showDragHandle,
-                    useLiveBackdrop = true,
-                    useGlass = useGlass,
-                    containerColor = containerColor,
-                    dragEnabled = dragEnabled,
-                    headerTrailing = headerTrailing,
-                    content = content,
-                )
+    val overlayContent = remember<@Composable () -> Unit> {
+        {
+            val colors = OrangeTheme.colors
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(160)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.scrim)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (latestDismissOnClickOutside && transitionState.targetState) {
+                                        latestOnDismissRequest()
+                                    }
+                                },
+                            ),
+                    )
+                }
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = OrangeMotion.snappySpring(),
+                    ) + fadeIn(tween(180)),
+                    exit = slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = tween(200),
+                    ) + fadeOut(tween(160)),
+                ) {
+                    OrangeBottomSheetBody(
+                        modifier = latestModifier,
+                        visible = latestVisible,
+                        onDismissRequest = latestOnDismissRequest,
+                        title = latestTitle,
+                        maxWidth = latestMaxWidth,
+                        contentPadding = latestContentPadding,
+                        showDragHandle = latestShowDragHandle,
+                        useLiveBackdrop = true,
+                        useGlass = latestUseGlass,
+                        containerColor = latestContainerColor,
+                        dragEnabled = latestDragEnabled,
+                        headerTrailing = latestHeaderTrailing,
+                        content = latestContent,
+                    )
+                }
             }
         }
     }
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
+            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
+            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
@@ -276,7 +321,7 @@ private fun OrangeBottomSheetBody(
                 latestDismiss()
             } else if (latestVisible && !dismissingByDrag) {
                 dragState.drag {
-                    animate(dragOffsetY, 0f, animationSpec = OrangeMotion.defaultSpring()) { value, _ ->
+                    animate(dragOffsetY, 0f, initialVelocity = velocity, animationSpec = OrangeMotion.defaultSpring()) { value, _ ->
                         if (latestVisible && !dismissingByDrag) dragBy(value.coerceAtLeast(0f) - dragOffsetY)
                     }
                 }
@@ -308,12 +353,29 @@ private fun OrangeBottomSheetBody(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .semantics { contentDescription = "向下滑动关闭面板" }
-                            .size(OrangeSpacing.SheetHandleWidth, OrangeSpacing.SheetHandleHeight)
-                            .clip(CircleShape)
-                            .background(colors.divider),
-                    )
-                    Spacer(Modifier.height(14.dp))
+                            .semantics {
+                                contentDescription = "向下滑动关闭面板"
+                                onClick(label = "关闭面板") {
+                                    if (latestVisible) {
+                                        dismissingByDrag = true
+                                        latestDismiss()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                            }
+                            .padding(vertical = 8.dp, horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(OrangeSpacing.SheetHandleWidth, OrangeSpacing.SheetHandleHeight)
+                                .clip(CircleShape)
+                                .background(colors.divider),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
                 if (!title.isNullOrEmpty() || headerTrailing != null) {
                     Row(

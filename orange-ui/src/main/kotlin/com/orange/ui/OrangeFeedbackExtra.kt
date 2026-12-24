@@ -28,12 +28,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +56,24 @@ enum class OrangeResultTone {
     Warning,
     Destructive,
     Info,
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val l1 = maxOf(a.luminance(), b.luminance())
+    val l2 = minOf(a.luminance(), b.luminance())
+    return (l1 + 0.05f) / (l2 + 0.05f)
+}
+
+internal fun resolveReadableTextColor(background: Color, preferred: Color, fallback: Color): Color {
+    if (contrastRatio(preferred, background) >= 4.5f) return preferred
+    val whiteContrast = contrastRatio(Color.White, background)
+    val darkContrast = contrastRatio(Color(0xFF1A1200), background)
+    val fallbackContrast = contrastRatio(fallback, background)
+    return when {
+        fallbackContrast >= whiteContrast && fallbackContrast >= darkContrast -> fallback
+        darkContrast >= whiteContrast -> Color(0xFF1A1200)
+        else -> Color.White
+    }
 }
 
 /**
@@ -87,7 +108,14 @@ fun OrangeNoticeBar(
             if (darkContrast >= whiteContrast) dark else Color.White
         }
     }
-    val dismissTextColor = if (accent.luminance() > 0.4f) colors.textPrimary else accent
+    val dismissTextColor = remember(accent, colors.pageBackground, colors.textPrimary) {
+        val compositedBg = lerp(colors.pageBackground, accent, 0.12f)
+        resolveReadableTextColor(
+            background = compositedBg,
+            preferred = accent,
+            fallback = colors.textPrimary,
+        )
+    }
 
     Row(
         modifier = modifier
@@ -156,14 +184,17 @@ fun OrangeNoticeBar(
         if (onDismiss != null) {
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 32.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(dismissShape)
                     .orangeHoverFocus(
                         cornerRadius = 8.dp,
                         hoverColor = accent.copy(alpha = 0.18f),
                         focusRingColor = accent,
                     )
-                    .semantics { contentDescription = dismissContentDescription }
+                    .clearAndSetSemantics {
+                        contentDescription = dismissContentDescription
+                        role = Role.Button
+                    }
                     .clickable(
                         role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },

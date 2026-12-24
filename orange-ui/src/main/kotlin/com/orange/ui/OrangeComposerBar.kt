@@ -85,13 +85,13 @@ fun OrangeComposerBar(
                 backdropState = backdropState,
                 interactiveSpecular = true,
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (leadingAction != null) {
             Box(
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
@@ -103,7 +103,7 @@ fun OrangeComposerBar(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 38.dp)
+                .defaultMinSize(minHeight = 48.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -140,11 +140,7 @@ fun OrangeComposerBar(
 
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .orangeLiquidPress(enabled = canSend, spec = OrangeLiquidSpec.Fab)
-                .clip(CircleShape)
-                .background(if (canSend) colors.primary else colors.buttonGrayFill)
-                .graphicsLayer { alpha = if (canSend) 1f else 0.55f }
+                .size(48.dp)
                 .semantics {
                     role = Role.Button
                     contentDescription = if (isGenerating) "停止生成" else "发送"
@@ -165,29 +161,39 @@ fun OrangeComposerBar(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            val iconColor = if (canSend) colors.onPrimary else colors.textTertiary
-            Canvas(modifier = Modifier.size(16.dp)) {
-                if (isGenerating) {
-                    val side = size.minDimension * 0.54f
-                    val left = (size.width - side) * 0.5f
-                    drawRoundRect(
-                        color = iconColor,
-                        topLeft = Offset(left, left),
-                        size = Size(side, side),
-                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-                    )
-                } else {
-                    arrowPath.reset()
-                    arrowPath.moveTo(size.width * 0.5f, size.height * 0.18f)
-                    arrowPath.lineTo(size.width * 0.5f, size.height * 0.84f)
-                    arrowPath.moveTo(size.width * 0.22f, size.height * 0.44f)
-                    arrowPath.lineTo(size.width * 0.5f, size.height * 0.16f)
-                    arrowPath.lineTo(size.width * 0.78f, size.height * 0.44f)
-                    drawPath(
-                        path = arrowPath,
-                        color = iconColor,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .orangeLiquidPress(enabled = canSend, spec = OrangeLiquidSpec.Fab)
+                    .clip(CircleShape)
+                    .background(if (canSend) colors.primary else colors.buttonGrayFill)
+                    .graphicsLayer { alpha = if (canSend) 1f else 0.55f },
+                contentAlignment = Alignment.Center,
+            ) {
+                val iconColor = if (canSend) colors.onPrimary else colors.textTertiary
+                Canvas(modifier = Modifier.size(16.dp)) {
+                    if (isGenerating) {
+                        val side = size.minDimension * 0.54f
+                        val left = (size.width - side) * 0.5f
+                        drawRoundRect(
+                            color = iconColor,
+                            topLeft = Offset(left, left),
+                            size = Size(side, side),
+                            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                        )
+                    } else {
+                        arrowPath.reset()
+                        arrowPath.moveTo(size.width * 0.5f, size.height * 0.18f)
+                        arrowPath.lineTo(size.width * 0.5f, size.height * 0.84f)
+                        arrowPath.moveTo(size.width * 0.22f, size.height * 0.44f)
+                        arrowPath.lineTo(size.width * 0.5f, size.height * 0.16f)
+                        arrowPath.lineTo(size.width * 0.78f, size.height * 0.44f)
+                        drawPath(
+                            path = arrowPath,
+                            color = iconColor,
+                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
+                    }
                 }
             }
         }

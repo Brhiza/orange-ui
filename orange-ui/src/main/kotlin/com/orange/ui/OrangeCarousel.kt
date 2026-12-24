@@ -1,5 +1,6 @@
 package com.orange.ui
 
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.shape.G2RoundedCornerShape
@@ -36,14 +38,21 @@ fun OrangeCarousel(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     showIndicator: Boolean = true,
     autoPlayIntervalMs: Long = 0L,
+    autoPlayPaused: Boolean = false,
     content: @Composable (page: Int) -> Unit,
 ) {
     if (pageCount <= 0) return
     val itemShape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val context = LocalContext.current
+    val animationsEnabled = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+    }
 
-    if (autoPlayIntervalMs > 0L && pageCount > 1) {
-        LaunchedEffect(pagerState, pageCount, autoPlayIntervalMs, pagerState.isScrollInProgress) {
-            if (!pagerState.isScrollInProgress) {
+    if (autoPlayIntervalMs > 0L && pageCount > 1 && !autoPlayPaused && animationsEnabled) {
+        LaunchedEffect(pagerState, pageCount, autoPlayIntervalMs, pagerState.isScrollInProgress, autoPlayPaused, animationsEnabled) {
+            if (!pagerState.isScrollInProgress && !autoPlayPaused && animationsEnabled) {
                 delay(autoPlayIntervalMs.coerceAtLeast(1000L))
                 val next = (pagerState.currentPage + 1) % pageCount
                 pagerState.animateScrollToPage(next)

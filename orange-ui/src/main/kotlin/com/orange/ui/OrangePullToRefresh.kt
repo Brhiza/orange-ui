@@ -7,10 +7,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -25,9 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
@@ -36,6 +36,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
@@ -48,6 +52,7 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -85,6 +90,7 @@ fun OrangePullToRefreshBox(
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     val releaseAnim = remember { Animatable(0f) }
     var animJob by remember { mutableStateOf<Job?>(null) }
+    var refreshCheckJob by remember { mutableStateOf<Job?>(null) }
     var triggeredHaptic by remember { mutableStateOf(false) }
 
     fun animateOffsetTo(target: Float) {
@@ -98,6 +104,8 @@ fun OrangePullToRefreshBox(
     }
 
     LaunchedEffect(isRefreshing) {
+        refreshCheckJob?.cancel()
+        refreshCheckJob = null
         if (isRefreshing) {
             animateOffsetTo(restOffsetPx)
         } else {
@@ -149,12 +157,15 @@ fun OrangePullToRefreshBox(
                 if (!enabled || dragOffsetPx <= 0.5f || latestRefreshing) return Velocity.Zero
                 if (dragOffsetPx >= thresholdPx) {
                     latestOnRefresh()
-                    withFrameNanos { }
-                    if (latestRefreshing) {
-                        animateOffsetTo(restOffsetPx)
-                    } else {
-                        triggeredHaptic = false
-                        animateOffsetTo(0f)
+                    animateOffsetTo(restOffsetPx)
+                    refreshCheckJob?.cancel()
+                    // Allow async callers time to flip isRefreshing=true before auto-settling back.
+                    refreshCheckJob = scope.launch {
+                        delay(300L)
+                        if (!latestRefreshing) {
+                            triggeredHaptic = false
+                            animateOffsetTo(0f)
+                        }
                     }
                 } else {
                     triggeredHaptic = false
@@ -202,9 +213,15 @@ private fun PullToRefreshIndicatorPill(
     progress: Float,
 ) {
     val colors = OrangeTheme.colors
+    val trackColor = colors.sliderTrack
+    val primaryColor = colors.primary
     Box(
         modifier = Modifier
             .size(38.dp)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = if (isRefreshing) "正在刷新" else "下拉刷新"
+            }
             .orangeGlass(
                 level = OrangeGlassLevel.L2,
                 shape = CircleShape,
@@ -223,23 +240,37 @@ private fun PullToRefreshIndicatorPill(
                 ),
                 label = "pull_refresh_angle",
             )
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val strokeWidth = 2.4.dp.toPx()
-                val inset = strokeWidth * 0.5f
-                val arcSize = Size((size.width - strokeWidth).coerceAtLeast(0f), (size.height - strokeWidth).coerceAtLeast(0f))
-                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                drawArc(color = colors.sliderTrack, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
-                drawArc(color = colors.primary, startAngle = spinAngle - 90f, sweepAngle = 240f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
-            }
+            Spacer(
+                modifier = Modifier
+                    .size(20.dp)
+                    .drawWithCache {
+                        val strokeWidth = 2.4.dp.toPx()
+                        val inset = strokeWidth * 0.5f
+                        val arcSize = Size((size.width - strokeWidth).coerceAtLeast(0f), (size.height - strokeWidth).coerceAtLeast(0f))
+                        val topLeft = Offset(inset, inset)
+                        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        onDrawBehind {
+                            drawArc(color = trackColor, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+                            drawArc(color = primaryColor, startAngle = spinAngle - 90f, sweepAngle = 240f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+                        }
+                    },
+            )
         } else {
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val strokeWidth = 2.4.dp.toPx()
-                val inset = strokeWidth * 0.5f
-                val arcSize = Size((size.width - strokeWidth).coerceAtLeast(0f), (size.height - strokeWidth).coerceAtLeast(0f))
-                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                drawArc(color = colors.sliderTrack, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
-                drawArc(color = colors.primary, startAngle = -90f, sweepAngle = 300f * progress, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
-            }
+            Spacer(
+                modifier = Modifier
+                    .size(20.dp)
+                    .drawWithCache {
+                        val strokeWidth = 2.4.dp.toPx()
+                        val inset = strokeWidth * 0.5f
+                        val arcSize = Size((size.width - strokeWidth).coerceAtLeast(0f), (size.height - strokeWidth).coerceAtLeast(0f))
+                        val topLeft = Offset(inset, inset)
+                        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        onDrawBehind {
+                            drawArc(color = trackColor, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+                            drawArc(color = primaryColor, startAngle = -90f, sweepAngle = 300f * progress, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+                        }
+                    },
+            )
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,9 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,7 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -129,15 +133,18 @@ fun OrangeSideSheet(
         visible = visible,
         onDismissRequest = { if (dismissOnBackPress) latestOnDismiss() },
     ) { transitionState, useLiveBackdrop ->
-        val dragOffset = remember { Animatable(0f) }
+        var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+        var settleJob by remember { mutableStateOf<Job?>(null) }
 
         LaunchedEffect(visible) {
             if (visible) {
-                dragOffset.snapTo(0f)
+                settleJob?.cancel()
+                settleJob = null
+                dragOffsetPx = 0f
             }
         }
 
-        val surfaceMod = if (useGlass) {
+        val surfaceMod = if (useGlass && containerColor == null) {
             Modifier.orangeGlass(
                 level = OrangeGlassLevel.L4,
                 shape = panelShape,
@@ -199,18 +206,23 @@ fun OrangeSideSheet(
                     modifier = modifier
                         .fillMaxHeight()
                         .width(panelWidth)
-                        .offset { IntOffset(dragOffset.value.roundToInt(), 0) }
+                        .offset { IntOffset(dragOffsetPx.roundToInt(), 0) }
                         .then(
                             if (dragEnabled) {
                                 Modifier.draggable(
                                     orientation = Orientation.Horizontal,
+                                    onDragStarted = {
+                                        settleJob?.cancel()
+                                        settleJob = null
+                                    },
                                     state = rememberDraggableState { delta ->
-                                        val next = dragOffset.value + delta
-                                        val clamped = if (isVisualLeft) next.coerceAtMost(0f) else next.coerceAtLeast(0f)
-                                        scope.launch { dragOffset.snapTo(clamped) }
+                                        settleJob?.cancel()
+                                        settleJob = null
+                                        val next = dragOffsetPx + delta
+                                        dragOffsetPx = if (isVisualLeft) next.coerceAtMost(0f) else next.coerceAtLeast(0f)
                                     },
                                     onDragStopped = { velocity ->
-                                        val movedOut = if (isVisualLeft) -dragOffset.value else dragOffset.value
+                                        val movedOut = if (isVisualLeft) -dragOffsetPx else dragOffsetPx
                                         val flungOut = if (isVisualLeft) velocity < -dismissVelocityPx else velocity > dismissVelocityPx
                                         if ((movedOut > dismissDistancePx || (flungOut && abs(velocity) > dismissVelocityPx)) &&
                                             transitionState.targetState
@@ -218,8 +230,17 @@ fun OrangeSideSheet(
                                             haptics.perform(OrangeHapticType.Click)
                                             latestOnDismiss()
                                         } else {
-                                            scope.launch {
-                                                dragOffset.animateTo(0f, OrangeMotion.snappySpring())
+                                            settleJob?.cancel()
+                                            val start = dragOffsetPx
+                                            settleJob = scope.launch {
+                                                animate(
+                                                    initialValue = start,
+                                                    targetValue = 0f,
+                                                    initialVelocity = velocity,
+                                                    animationSpec = OrangeMotion.snappySpring(),
+                                                ) { value, _ ->
+                                                    dragOffsetPx = value
+                                                }
                                             }
                                         }
                                     },
@@ -270,7 +291,7 @@ fun OrangeSideSheet(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
                                         .clickable(
                                             role = Role.Button,

@@ -1,7 +1,6 @@
 package com.orange.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -105,10 +106,20 @@ fun OrangeDonutChart(
     }
     val percentages = remember(rawValues) { buildDonutPercentages(rawValues) }
 
+    val summaryDescription = remember(centerLabel, centerValue, slices, percentages) {
+        buildString {
+            append("$centerLabel $centerValue")
+            slices.forEachIndexed { idx, slice ->
+                append("，${slice.label} ${percentages.getOrElse(idx) { 0 }}%")
+            }
+        }
+    }
+    val trackColor = colors.sliderTrack
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "$centerLabel $centerValue" },
+            .clearAndSetSemantics { contentDescription = summaryDescription },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -116,45 +127,51 @@ fun OrangeDonutChart(
             modifier = Modifier.size(ringSize),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(ringSize)) {
-                val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
-                val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
-                val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
-                val arcSize = Size(arcDiameter, arcDiameter)
-                drawArc(
-                    color = colors.sliderTrack,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
-                var startAngle = -90f
-                val nonZeroCount = sweeps.count { it > 0f }
-                val singleCapDeg = Math.toDegrees((strokePx / arcDiameter).toDouble()).toFloat()
-                slices.forEachIndexed { index, slice ->
-                    val sweep = sweeps.getOrElse(index) { 0f }
-                    if (sweep > 0f) {
-                        val useRoundCap = nonZeroCount <= 1 || sweep > singleCapDeg * 2f + 1.5f
-                        val drawStart = if (useRoundCap && nonZeroCount > 1) startAngle + singleCapDeg else startAngle
-                        val drawSweep = if (useRoundCap && nonZeroCount > 1) (sweep - singleCapDeg * 2f).coerceAtLeast(0.5f) else sweep
-                        drawArc(
-                            color = slice.color,
-                            startAngle = drawStart,
-                            sweepAngle = drawSweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(
-                                width = strokePx,
-                                cap = if (useRoundCap) StrokeCap.Round else StrokeCap.Butt,
-                            ),
-                        )
-                        startAngle += sweep + effectiveGap
-                    }
-                }
-            }
+            Spacer(
+                modifier = Modifier
+                    .size(ringSize)
+                    .drawWithCache {
+                        val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
+                        val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
+                        val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
+                        val arcSize = Size(arcDiameter, arcDiameter)
+                        val roundStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        val buttStroke = Stroke(width = strokePx, cap = StrokeCap.Butt)
+                        val singleCapDeg = Math.toDegrees((strokePx / arcDiameter).toDouble()).toFloat()
+                        val nonZeroCount = sweeps.count { it > 0f }
+
+                        onDrawBehind {
+                            drawArc(
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = roundStroke,
+                            )
+                            var startAngle = -90f
+                            slices.forEachIndexed { index, slice ->
+                                val sweep = sweeps.getOrElse(index) { 0f }
+                                if (sweep > 0f) {
+                                    val useRoundCap = nonZeroCount <= 1 || sweep > singleCapDeg * 2f + 1.5f
+                                    val drawStart = if (useRoundCap && nonZeroCount > 1) startAngle + singleCapDeg else startAngle
+                                    val drawSweep = if (useRoundCap && nonZeroCount > 1) (sweep - singleCapDeg * 2f).coerceAtLeast(0.5f) else sweep
+                                    drawArc(
+                                        color = slice.color,
+                                        startAngle = drawStart,
+                                        sweepAngle = drawSweep,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = if (useRoundCap) roundStroke else buttStroke,
+                                    )
+                                    startAngle += sweep + effectiveGap
+                                }
+                            }
+                        }
+                    },
+            )
             Column(
                 modifier = Modifier.padding(horizontal = strokeWidth + 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -236,38 +253,47 @@ fun OrangeGauge(
     val safeProgress = animatedProgress.coerceFiniteIn(0f, 1f)
     val activeColor = accentColor ?: colors.primary
 
+    val trackColor = colors.sliderTrack
+
     Box(
         modifier = modifier
             .size(gaugeSize)
-            .semantics { contentDescription = "$label $valueText" },
+            .clearAndSetSemantics { contentDescription = "$label $valueText" },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(gaugeSize)) {
-            val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
-            val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
-            val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
-            val arcSize = Size(arcDiameter, arcDiameter)
-            drawArc(
-                color = colors.sliderTrack,
-                startAngle = 150f,
-                sweepAngle = 240f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-            )
-            if (safeProgress > 0f) {
-                drawArc(
-                    color = activeColor,
-                    startAngle = 150f,
-                    sweepAngle = 240f * safeProgress,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
-            }
-        }
+        Spacer(
+            modifier = Modifier
+                .size(gaugeSize)
+                .drawWithCache {
+                    val strokePx = strokeWidth.toPx().coerceAtLeast(1f)
+                    val arcDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(1f)
+                    val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
+                    val arcSize = Size(arcDiameter, arcDiameter)
+                    val roundStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    onDrawBehind {
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 150f,
+                            sweepAngle = 240f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = roundStroke,
+                        )
+                        if (safeProgress > 0f) {
+                            drawArc(
+                                color = activeColor,
+                                startAngle = 150f,
+                                sweepAngle = 240f * safeProgress,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = roundStroke,
+                            )
+                        }
+                    }
+                },
+        )
         Column(
             modifier = Modifier.padding(top = 8.dp, start = strokeWidth + 4.dp, end = strokeWidth + 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

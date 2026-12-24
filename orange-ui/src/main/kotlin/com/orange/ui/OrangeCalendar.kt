@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -192,7 +194,7 @@ fun OrangeCalendar(
 
         Spacer(Modifier.height(6.dp))
 
-        val rows = cells.chunked(7)
+        val rows = remember(cells) { cells.chunked(7) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             rows.forEach { week ->
                 Row(
@@ -226,6 +228,10 @@ fun OrangeCalendar(
                             val dayDescription = buildString {
                                 append("${cell.year}年${cell.month}月${cell.day}日")
                                 if (isToday) append("，今天")
+                                if (isSingleSelected) append("，已选中")
+                                if (normStart == cell && normEnd != null) append("，开始日期")
+                                if (normEnd == cell && normStart != null) append("，结束日期")
+                                if (inRange) append("，在区间内")
                                 if (isMarked) append("，有日程")
                                 if (!isEnabled) append("，不可选")
                             }
@@ -307,11 +313,13 @@ private fun CalendarArrowButton(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val visualPointingRight = if (isRtl) !pointingRight else pointingRight
     val path = remember { Path() }
     val btnShape = remember { G2RoundedCornerShape(12.dp) }
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(48.dp)
             .orangeLiquidPress()
             .clip(btnShape)
             .background(colors.buttonGrayFill)
@@ -336,7 +344,7 @@ private fun CalendarArrowButton(
     ) {
         Canvas(modifier = Modifier.size(16.dp)) {
             path.reset()
-            if (pointingRight) {
+            if (visualPointingRight) {
                 path.moveTo(size.width * 0.34f, size.height * 0.18f)
                 path.lineTo(size.width * 0.68f, size.height * 0.50f)
                 path.lineTo(size.width * 0.34f, size.height * 0.82f)

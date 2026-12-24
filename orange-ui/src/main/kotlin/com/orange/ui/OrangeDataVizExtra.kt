@@ -1,7 +1,6 @@
 package com.orange.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +26,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,8 +95,14 @@ fun OrangeHeatmapGrid(
     val chipShape = remember { G2RoundedCornerShape(3.dp) }
     val isDenseGrid = safeCols > 14
 
+    val heatmapDescription = remember(levels.size, legendLowLabel, legendHighLabel) {
+        "活跃热力图，共 ${levels.size} 格，$legendLowLabel 至 $legendHighLabel"
+    }
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = heatmapDescription },
         verticalArrangement = Arrangement.spacedBy(cellSpacing),
     ) {
         Column(
@@ -287,8 +296,17 @@ fun OrangeMetricRing(
     )
     val centerPad = ((strokeDp + ringGapDp) * capped.size + 4.dp).coerceAtMost(ringSize * 0.34f)
 
+    val summaryDescription = remember(centerLabel, centerValue, capped) {
+        buildString {
+            append("$centerLabel $centerValue")
+            capped.forEach { append("，${it.label} ${it.valueLabel}") }
+        }
+    }
+
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = summaryDescription },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -296,37 +314,47 @@ fun OrangeMetricRing(
             modifier = Modifier.size(ringSize),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(ringSize)) {
-                val strokePx = strokeDp.toPx()
-                val ringGap = ringGapDp.toPx()
-                val baseDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(strokePx)
-                capped.forEachIndexed { idx, metric ->
-                    val diameter = (baseDiameter - idx * (strokePx + ringGap) * 2f).coerceAtLeast(strokePx)
-                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                    val arcSize = Size(diameter, diameter)
-                    drawArc(
-                        color = metric.color.copy(alpha = 0.16f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    )
-                    val prog = animatedProgresses.getOrElse(idx) { 0f }
-                    if (prog > 0f) {
-                        drawArc(
-                            color = metric.color,
-                            startAngle = -90f,
-                            sweepAngle = 360f * prog,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-            }
+            Spacer(
+                modifier = Modifier
+                    .size(ringSize)
+                    .drawWithCache {
+                        val strokePx = strokeDp.toPx()
+                        val ringGap = ringGapDp.toPx()
+                        val baseDiameter = (min(size.width, size.height) - strokePx).coerceAtLeast(strokePx)
+                        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        val geometries = capped.mapIndexed { idx, _ ->
+                            val diameter = (baseDiameter - idx * (strokePx + ringGap) * 2f).coerceAtLeast(strokePx)
+                            val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                            topLeft to Size(diameter, diameter)
+                        }
+                        onDrawBehind {
+                            capped.forEachIndexed { idx, metric ->
+                                val (topLeft, arcSize) = geometries[idx]
+                                drawArc(
+                                    color = metric.color.copy(alpha = 0.16f),
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = stroke,
+                                )
+                                val prog = animatedProgresses.getOrElse(idx) { 0f }
+                                if (prog > 0f) {
+                                    drawArc(
+                                        color = metric.color,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * prog,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = stroke,
+                                    )
+                                }
+                            }
+                        }
+                    },
+            )
             Column(
                 modifier = Modifier.padding(horizontal = centerPad),
                 horizontalAlignment = Alignment.CenterHorizontally,

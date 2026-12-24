@@ -93,42 +93,80 @@ fun OrangeHudPill(
         Modifier
     }
 
-    OrangeAdaptiveLabelRow(
-        modifier = modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-            .then(if (isInteractive) Modifier.orangeLiquidPress() else Modifier)
-            .then(surfaceMod)
-            .then(clickMod)
-            .then(
-                if (announceChanges) {
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                } else {
-                    Modifier
-                },
-            )
-            .defaultMinSize(minHeight = height)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        horizontalSpacing = 5.dp,
-    ) {
-        CompositionLocalProvider(LocalOrangeContentColor provides fgColor) {
-            if (leadingContent != null) {
-                Box(contentAlignment = Alignment.Center) {
-                    leadingContent()
+    val pillModifier = Modifier
+        .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+        .then(if (isInteractive) Modifier.orangeLiquidPress() else Modifier)
+        .then(surfaceMod)
+        .then(
+            if (announceChanges) {
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            } else {
+                Modifier
+            },
+        )
+        .defaultMinSize(minHeight = height)
+        .padding(horizontal = 9.dp, vertical = 4.dp)
+
+    if (onClick != null) {
+        Box(
+            modifier = modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .then(clickMod),
+            contentAlignment = Alignment.Center,
+        ) {
+            OrangeAdaptiveLabelRow(
+                modifier = pillModifier,
+                horizontalSpacing = 5.dp,
+            ) {
+                CompositionLocalProvider(LocalOrangeContentColor provides fgColor) {
+                    if (leadingContent != null) {
+                        Box(contentAlignment = Alignment.Center) {
+                            leadingContent()
+                        }
+                    }
+                    OrangeText(
+                        text = text,
+                        modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                        overflow = TextOverflow.Ellipsis,
+                        color = fgColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    if (trailingContent != null) {
+                        Box(contentAlignment = Alignment.Center) {
+                            trailingContent()
+                        }
+                    }
                 }
             }
-            OrangeText(
-                text = text,
-                modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
-                overflow = TextOverflow.Ellipsis,
-                color = fgColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-            )
-            if (trailingContent != null) {
-                Box(contentAlignment = Alignment.Center) {
-                    trailingContent()
+        }
+    } else {
+        OrangeAdaptiveLabelRow(
+            modifier = modifier.then(pillModifier),
+            horizontalSpacing = 5.dp,
+        ) {
+            CompositionLocalProvider(LocalOrangeContentColor provides fgColor) {
+                if (leadingContent != null) {
+                    Box(contentAlignment = Alignment.Center) {
+                        leadingContent()
+                    }
+                }
+                OrangeText(
+                    text = text,
+                    modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                    overflow = TextOverflow.Ellipsis,
+                    color = fgColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (trailingContent != null) {
+                    Box(contentAlignment = Alignment.Center) {
+                        trailingContent()
+                    }
                 }
             }
         }
@@ -202,7 +240,7 @@ fun OrangeLoadingPill(
             if (onCancel != null) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 36.dp, minHeight = 28.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable(
                             enabled = enabled,
@@ -286,6 +324,7 @@ fun <T> OrangeHudSegmentedPill(
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
+                    .defaultMinSize(minWidth = 48.dp)
                     .orangeLiquidPress()
                     .clip(CircleShape)
                     .background(if (selected) selBg else Color.Transparent)

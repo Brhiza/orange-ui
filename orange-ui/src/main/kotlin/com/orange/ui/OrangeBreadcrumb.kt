@@ -69,7 +69,7 @@ fun OrangeBreadcrumb(
             }
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(pillShape)
                     .then(
                         if (clickable) {

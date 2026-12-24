@@ -35,8 +35,9 @@ import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 
 /**
  * 通用轻玻璃提示气泡容器：
@@ -97,14 +98,24 @@ fun OrangeTooltipBox(
             val longPressMs = viewConfiguration.longPressTimeoutMillis
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                val up = withTimeoutOrNull(longPressMs) {
-                    waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                var timedOut = false
+                try {
+                    withTimeout(longPressMs) {
+                        waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                    }
+                } catch (_: TimeoutCancellationException) {
+                    timedOut = true
                 }
-                if (up == null) {
+                if (timedOut) {
                     haptics.perform(OrangeHapticType.LongPress)
                     longPressShown = true
                     triggerToken += 1
-                    waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                    // Consume remaining events on Initial pass until release so child onClick does not fire.
+                    while (true) {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                        if (event.changes.none { it.pressed }) break
+                    }
                 }
             }
         }

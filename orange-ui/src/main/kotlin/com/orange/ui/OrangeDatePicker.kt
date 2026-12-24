@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -12,8 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
-private fun clampDateTuple(
+internal fun clampDateTuple(
     year: Int,
     month: Int,
     day: Int,
@@ -79,8 +81,8 @@ fun OrangeDatePicker(
 
     val years = remember(safeMinYear, safeMaxYear) { (safeMinYear..safeMaxYear).toList() }
     val yearLabels = remember(years) { years.map { "${it}年" } }
-    val monthLabels = remember { (1..12).map { "%02d月".format(it) } }
-    val dayLabels = remember(maxDay) { (1..maxDay).map { "%02d日".format(it) } }
+    val monthLabels = remember { (1..12).map { String.format(Locale.ROOT, "%02d月", it) } }
+    val dayLabels = remember(maxDay) { (1..maxDay).map { String.format(Locale.ROOT, "%02d日", it) } }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -137,17 +139,34 @@ fun OrangeDatePickerDialog(
     yearRange: IntRange = 1970..2050,
     minDate: Triple<Int, Int, Int>? = null,
     maxDate: Triple<Int, Int, Int>? = null,
+    modifier: Modifier = Modifier,
+    dismissOnClickOutside: Boolean = true,
+    dismissOnBackPress: Boolean = true,
 ) {
-    var draftYear by remember(visible, year) { mutableIntStateOf(year) }
-    var draftMonth by remember(visible, month) { mutableIntStateOf(month) }
-    var draftDay by remember(visible, day) { mutableIntStateOf(day) }
+    val latestYear by rememberUpdatedState(year)
+    val latestMonth by rememberUpdatedState(month)
+    val latestDay by rememberUpdatedState(day)
+    var draftYear by remember { mutableIntStateOf(year) }
+    var draftMonth by remember { mutableIntStateOf(month) }
+    var draftDay by remember { mutableIntStateOf(day) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            draftYear = latestYear
+            draftMonth = latestMonth
+            draftDay = latestDay
+        }
+    }
 
     OrangeDialog(
         visible = visible,
         onDismissRequest = onDismissRequest,
+        modifier = modifier,
         title = title,
         confirmText = confirmText,
         dismissText = dismissText,
+        dismissOnClickOutside = dismissOnClickOutside,
+        dismissOnBackPress = dismissOnBackPress,
         onConfirm = {
             val (cy, cm, cd) = clampDateTuple(draftYear, draftMonth, draftDay, yearRange, minDate, maxDate)
             onConfirm(cy, cm, cd)

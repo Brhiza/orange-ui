@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,15 +73,7 @@ fun OrangeAudioPlayerBar(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
-                .clip(btnShape)
-                .background(colors.primary)
-                .orangeHoverFocus(
-                    cornerRadius = 20.dp,
-                    hoverColor = colors.onPrimary.copy(alpha = 0.14f),
-                    focusRingColor = colors.focusRing,
-                )
+                .size(48.dp)
                 .semantics { contentDescription = if (isPlaying) "暂停" else "播放" }
                 .clickable(
                     role = Role.Button,
@@ -92,18 +85,32 @@ fun OrangeAudioPlayerBar(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(14.dp)) {
-                if (isPlaying) {
-                    val barW = size.width * 0.24f
-                    drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.18f, 0f), size = Size(barW, size.height))
-                    drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.58f, 0f), size = Size(barW, size.height))
-                } else {
-                    playPath.reset()
-                    playPath.moveTo(size.width * 0.22f, size.height * 0.12f)
-                    playPath.lineTo(size.width * 0.88f, size.height * 0.5f)
-                    playPath.lineTo(size.width * 0.22f, size.height * 0.88f)
-                    playPath.close()
-                    drawPath(path = playPath, color = colors.onPrimary)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .orangeLiquidPress(spec = OrangeLiquidSpec.Button)
+                    .clip(btnShape)
+                    .background(colors.primary)
+                    .orangeHoverFocus(
+                        cornerRadius = 20.dp,
+                        hoverColor = colors.onPrimary.copy(alpha = 0.14f),
+                        focusRingColor = colors.focusRing,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                    if (isPlaying) {
+                        val barW = size.width * 0.24f
+                        drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.18f, 0f), size = Size(barW, size.height))
+                        drawRect(color = colors.onPrimary, topLeft = Offset(size.width * 0.58f, 0f), size = Size(barW, size.height))
+                    } else {
+                        playPath.reset()
+                        playPath.moveTo(size.width * 0.22f, size.height * 0.12f)
+                        playPath.lineTo(size.width * 0.88f, size.height * 0.5f)
+                        playPath.lineTo(size.width * 0.22f, size.height * 0.88f)
+                        playPath.close()
+                        drawPath(path = playPath, color = colors.onPrimary)
+                    }
                 }
             }
         }
@@ -146,13 +153,7 @@ fun OrangeAudioPlayerBar(
         if (onCycleSpeed != null) {
             Box(
                 modifier = Modifier
-                    .clip(speedShape)
-                    .background(colors.buttonGrayFill)
-                    .orangeHoverFocus(
-                        cornerRadius = 10.dp,
-                        hoverColor = colors.hoverOverlay,
-                        focusRingColor = colors.focusRing,
-                    )
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clickable(
                         role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
@@ -160,20 +161,32 @@ fun OrangeAudioPlayerBar(
                     ) {
                         haptics.perform(OrangeHapticType.Tick)
                         onCycleSpeed()
-                    }
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                BasicText(
-                    text = playbackSpeed,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    style = typography.listSummary.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.buttonGrayText,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(speedShape)
+                        .background(colors.buttonGrayFill)
+                        .orangeHoverFocus(
+                            cornerRadius = 10.dp,
+                            hoverColor = colors.hoverOverlay,
+                            focusRingColor = colors.focusRing,
+                        )
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                ) {
+                    BasicText(
+                        text = playbackSpeed,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = typography.listSummary.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.buttonGrayText,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -252,13 +265,7 @@ fun OrangeFileTile(
         if (actionLabel != null && onActionClick != null) {
             Box(
                 modifier = Modifier
-                    .clip(actionShape)
-                    .background(colors.buttonGrayFill)
-                    .orangeHoverFocus(
-                        cornerRadius = 10.dp,
-                        hoverColor = colors.hoverOverlay,
-                        focusRingColor = colors.focusRing,
-                    )
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clickable(
                         role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
@@ -266,20 +273,32 @@ fun OrangeFileTile(
                     ) {
                         haptics.perform(OrangeHapticType.Click)
                         onActionClick()
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                BasicText(
-                    text = actionLabel,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    style = typography.listSummary.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.buttonGrayText,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(actionShape)
+                        .background(colors.buttonGrayFill)
+                        .orangeHoverFocus(
+                            cornerRadius = 10.dp,
+                            hoverColor = colors.hoverOverlay,
+                            focusRingColor = colors.focusRing,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    BasicText(
+                        text = actionLabel,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = typography.listSummary.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.buttonGrayText,
+                        ),
+                    )
+                }
             }
         }
     }

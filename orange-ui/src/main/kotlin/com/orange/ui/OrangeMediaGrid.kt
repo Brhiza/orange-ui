@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +60,13 @@ fun OrangeMediaGrid(
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val tileShape = remember { G2RoundedCornerShape(14.dp) }
-    val safeCols = columns.coerceIn(1, 4)
+    val windowInfo = OrangeTheme.windowInfo
+    val maxColumns = when {
+        windowInfo.widthDp >= 900.dp -> 8
+        windowInfo.widthDp >= 600.dp -> 6
+        else -> 4
+    }
+    val safeCols = columns.coerceIn(1, maxColumns)
     val rows = remember(items, safeCols) { items.chunked(safeCols) }
     val overflow = (totalCount - items.size).coerceAtLeast(0)
 
@@ -79,6 +87,11 @@ fun OrangeMediaGrid(
                     } else {
                         val isLastOverflow = flatIndex == items.lastIndex && overflow > 0
                         val bg = item.tintColor ?: colors.primary.copy(alpha = 0.12f)
+                        val tileDescription = buildString {
+                            append(item.label)
+                            if (item.badge.isNotEmpty()) append("，${item.badge}")
+                            if (isLastOverflow) append("，还有 $overflow 项")
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -91,6 +104,7 @@ fun OrangeMediaGrid(
                                     focusRingColor = colors.focusRing,
                                     enabled = onItemClick != null,
                                 )
+                                .semantics { contentDescription = tileDescription }
                                 .then(
                                     if (onItemClick != null) {
                                         Modifier.clickable(

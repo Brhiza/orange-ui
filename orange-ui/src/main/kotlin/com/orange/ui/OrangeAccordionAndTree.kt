@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,12 +32,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -116,83 +119,85 @@ fun OrangeAccordion(
             .background(colors.cardSurface),
     ) {
         sections.forEachIndexed { index, section ->
-            val expanded = expandedIds.contains(section.id)
-            val rotation by animateFloatAsState(
-                targetValue = if (expanded) 180f else 0f,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "accordion_chevron",
-            )
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .orangeHoverFocus(
-                            cornerRadius = 12.dp,
-                            hoverColor = colors.hoverOverlay,
-                            focusRingColor = colors.focusRing,
-                            enabled = enabled,
-                        )
-                        .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
-                        .clickable(
-                            enabled = enabled,
-                            role = Role.Button,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            haptics.perform(OrangeHapticType.Tick)
-                            onToggleSection(section.id)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        BasicText(
-                            text = section.title,
-                            style = typography.listTitle.copy(
-                                fontSize = 14.sp,
-                                color = if (enabled) colors.textPrimary else colors.textDisabled,
-                            ),
-                        )
-                        if (section.summary.isNotEmpty()) {
-                            BasicText(
-                                text = section.summary,
-                                style = typography.listSummary.copy(
-                                    fontSize = 12.sp,
-                                    color = if (enabled) colors.textSecondary else colors.textDisabled,
-                                ),
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OrangeTriangleChevron(
-                        color = if (enabled) colors.primary else colors.textDisabled,
-                        rotationDegrees = rotation,
-                        path = chevronPath,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically(animationSpec = OrangeMotion.defaultSpring()),
-                    exit = shrinkVertically(animationSpec = OrangeMotion.snappySpring()),
-                ) {
-                    BasicText(
-                        text = section.body,
+            key(section.id) {
+                val expanded = expandedIds.contains(section.id)
+                val rotation by animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = OrangeMotion.snappySpring(),
+                    label = "accordion_chevron",
+                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                        style = typography.listSummary.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = colors.textSecondary,
-                        ),
-                    )
-                }
+                            .defaultMinSize(minHeight = 48.dp)
+                            .orangeHoverFocus(
+                                cornerRadius = 12.dp,
+                                hoverColor = colors.hoverOverlay,
+                                focusRingColor = colors.focusRing,
+                                enabled = enabled,
+                            )
+                            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                            .clickable(
+                                enabled = enabled,
+                                role = Role.Button,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                haptics.perform(OrangeHapticType.Tick)
+                                onToggleSection(section.id)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            BasicText(
+                                text = section.title,
+                                style = typography.listTitle.copy(
+                                    fontSize = 14.sp,
+                                    color = if (enabled) colors.textPrimary else colors.textDisabled,
+                                ),
+                            )
+                            if (section.summary.isNotEmpty()) {
+                                BasicText(
+                                    text = section.summary,
+                                    style = typography.listSummary.copy(
+                                        fontSize = 12.sp,
+                                        color = if (enabled) colors.textSecondary else colors.textDisabled,
+                                    ),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OrangeTriangleChevron(
+                            color = if (enabled) colors.primary else colors.textDisabled,
+                            rotationDegrees = rotation,
+                            path = chevronPath,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
 
-                if (index < sections.lastIndex) {
-                    OrangeDivider(startIndent = 14.dp)
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandVertically(animationSpec = OrangeMotion.defaultSpring()),
+                        exit = shrinkVertically(animationSpec = OrangeMotion.snappySpring()),
+                    ) {
+                        BasicText(
+                            text = section.body,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                            style = typography.listSummary.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                color = colors.textSecondary,
+                            ),
+                        )
+                    }
+
+                    if (index < sections.lastIndex) {
+                        OrangeDivider(startIndent = 14.dp)
+                    }
                 }
             }
         }
@@ -221,6 +226,7 @@ fun OrangeTreeView(
     val rowShape = remember { G2RoundedCornerShape(12.dp) }
     val chevronPath = remember { Path() }
     val flattened = remember(nodes, expandedIds) { flattenVisibleTree(nodes, expandedIds) }
+    val collapsedChevronAngle = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
 
     Column(
         modifier = modifier
@@ -230,98 +236,100 @@ fun OrangeTreeView(
             .padding(vertical = 4.dp),
     ) {
         flattened.forEach { row ->
-            val isSelected = row.node.id == selectedId
-            val clampedDepth = row.depth.coerceAtMost(6)
-            val chevronRotation by animateFloatAsState(
-                targetValue = if (row.isExpanded) 0f else -90f,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "tree_chevron",
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 40.dp)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                    .clip(rowShape)
-                    .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
-                    .orangeHoverFocus(
-                        cornerRadius = 12.dp,
-                        hoverColor = colors.hoverOverlay,
-                        focusRingColor = colors.focusRing,
-                        enabled = enabled,
-                    )
-                    .semantics {
-                        if (isSelected) selected = true
+            key(row.node.id) {
+                val isSelected = row.node.id == selectedId
+                val clampedDepth = row.depth.coerceAtMost(6)
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (row.isExpanded) 0f else collapsedChevronAngle,
+                    animationSpec = OrangeMotion.snappySpring(),
+                    label = "tree_chevron",
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(rowShape)
+                        .background(if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+                        .orangeHoverFocus(
+                            cornerRadius = 12.dp,
+                            hoverColor = colors.hoverOverlay,
+                            focusRingColor = colors.focusRing,
+                            enabled = enabled,
+                        )
+                        .semantics {
+                            if (isSelected) selected = true
+                            if (row.hasChildren) {
+                                stateDescription = if (row.isExpanded) "已展开" else "已收起"
+                            }
+                        }
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            haptics.perform(OrangeHapticType.Tick)
+                            if (expandOnRowClick && row.hasChildren) onToggleExpand(row.node.id)
+                            onSelectNode(row.node.id)
+                        }
+                        .padding(start = (clampedDepth * 16).dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(rowShape)
+                            .then(
+                                if (row.hasChildren && enabled) {
+                                    Modifier.clickable(
+                                        role = Role.Button,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClickLabel = if (row.isExpanded) "收起" else "展开",
+                                    ) {
+                                        haptics.perform(OrangeHapticType.Tick)
+                                        onToggleExpand(row.node.id)
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         if (row.hasChildren) {
-                            stateDescription = if (row.isExpanded) "已展开" else "已收起"
+                            OrangeTriangleChevron(
+                                color = if (enabled) colors.primary else colors.textDisabled,
+                                rotationDegrees = chevronRotation,
+                                path = chevronPath,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        } else {
+                            Canvas(modifier = Modifier.size(6.dp)) {
+                                drawCircle(color = if (enabled) colors.textSecondary else colors.textDisabled)
+                            }
                         }
                     }
-                    .clickable(
-                        enabled = enabled,
-                        role = Role.Button,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        haptics.perform(OrangeHapticType.Tick)
-                        if (expandOnRowClick && row.hasChildren) onToggleExpand(row.node.id)
-                        onSelectNode(row.node.id)
-                    }
-                    .padding(start = (8 + clampedDepth * 16).dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(rowShape)
-                        .then(
-                            if (row.hasChildren && enabled) {
-                                Modifier.clickable(
-                                    role = Role.Button,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClickLabel = if (row.isExpanded) "收起" else "展开",
-                                ) {
-                                    haptics.perform(OrangeHapticType.Tick)
-                                    onToggleExpand(row.node.id)
-                                }
-                            } else {
-                                Modifier
+                    Spacer(modifier = Modifier.width(2.dp))
+                    BasicText(
+                        text = row.node.label,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = typography.listTitle.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = when {
+                                !enabled -> colors.textDisabled
+                                isSelected -> colors.primary
+                                else -> colors.textPrimary
                             },
                         ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (row.hasChildren) {
-                        OrangeTriangleChevron(
-                            color = if (enabled) colors.primary else colors.textDisabled,
-                            rotationDegrees = chevronRotation,
-                            path = chevronPath,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    } else {
-                        Canvas(modifier = Modifier.size(6.dp)) {
-                            drawCircle(color = if (enabled) colors.textSecondary else colors.textDisabled)
-                        }
+                    )
+                    if (row.node.badge.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OrangeTag(text = row.node.badge, tone = OrangeTagTone.Neutral)
                     }
-                }
-                Spacer(modifier = Modifier.width(2.dp))
-                BasicText(
-                    text = row.node.label,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = typography.listTitle.copy(
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = when {
-                            !enabled -> colors.textDisabled
-                            isSelected -> colors.primary
-                            else -> colors.textPrimary
-                        },
-                    ),
-                )
-                if (row.node.badge.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    OrangeTag(text = row.node.badge, tone = OrangeTagTone.Neutral)
                 }
             }
         }

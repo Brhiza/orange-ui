@@ -1,14 +1,13 @@
 package com.orange.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -92,7 +92,7 @@ fun OrangeCircularGauge(
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .semantics {
                     contentDescription = label
@@ -117,34 +117,47 @@ fun OrangeCircularGauge(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val inset = 2.dp.toPx()
-                val diameter = (size.minDimension - inset * 2f).coerceAtLeast(0f)
-                if (diameter <= 0f) return@Canvas
-                drawCircle(color = fillColor, radius = diameter * 0.5f)
-                drawCircle(
-                    color = trackColor,
-                    radius = diameter * 0.5f,
-                    style = Stroke(width = 1.6.dp.toPx()),
-                )
-                if (isModified && abs(sweepDeg) > 1f) {
-                    drawArc(
-                        color = accent,
-                        startAngle = -90f,
-                        sweepAngle = sweepDeg,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = Size(diameter, diameter),
-                        style = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                } else if (isModified) {
-                    drawCircle(
-                        color = accent,
-                        radius = 2.dp.toPx(),
-                        center = Offset(size.width * 0.5f, inset),
-                    )
-                }
-            }
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val inset = 2.dp.toPx()
+                        val diameter = (size.minDimension - inset * 2f).coerceAtLeast(0f)
+                        val trackStroke = Stroke(width = 1.6.dp.toPx())
+                        val activeStroke = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round)
+                        val arcTopLeft = Offset(inset, inset)
+                        val arcSize = Size(diameter, diameter)
+                        val dotRadius = 2.dp.toPx()
+                        val dotCenter = Offset(size.width * 0.5f, inset)
+
+                        onDrawBehind {
+                            if (diameter <= 0f) return@onDrawBehind
+                            drawCircle(color = fillColor, radius = diameter * 0.5f)
+                            drawCircle(
+                                color = trackColor,
+                                radius = diameter * 0.5f,
+                                style = trackStroke,
+                            )
+                            if (isModified && abs(sweepDeg) > 1f) {
+                                drawArc(
+                                    color = accent,
+                                    startAngle = -90f,
+                                    sweepAngle = sweepDeg,
+                                    useCenter = false,
+                                    topLeft = arcTopLeft,
+                                    size = arcSize,
+                                    style = activeStroke,
+                                )
+                            } else if (isModified) {
+                                drawCircle(
+                                    color = accent,
+                                    radius = dotRadius,
+                                    center = dotCenter,
+                                )
+                            }
+                        }
+                    },
+            )
 
             if (isModified) {
                 OrangeText(

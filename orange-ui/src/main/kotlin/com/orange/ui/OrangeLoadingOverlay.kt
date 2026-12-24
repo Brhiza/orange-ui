@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -29,11 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.LocalOrangeContentColor
@@ -132,11 +129,10 @@ fun OrangeLoadingOverlay(
                             OrangeCircularProgressIndicator(size = 34.dp, strokeWidth = 3.2.dp)
                             if (message.isNotEmpty()) {
                                 Spacer(Modifier.height(14.dp))
-                                BasicText(
+                                OrangeText(
                                     text = message,
-                                    style = TextStyle(
-                                        color = colors.textPrimary,
-                                        fontSize = 14.sp,
+                                    color = colors.textPrimary,
+                                    style = OrangeTheme.typography.body.copy(
                                         fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center,
                                     ),

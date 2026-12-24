@@ -38,6 +38,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -140,10 +145,13 @@ internal fun calculateAnchoredMenuPlacement(
     preferEndAlignment: Boolean = false,
     topInsetPx: Int = 0,
     bottomInsetPx: Int = 0,
+    leftInsetPx: Int = 0,
+    rightInsetPx: Int = 0,
 ): OrangeAnchoredMenuPlacement {
-    val maxX = max(marginPx, windowWidth - menuWidth - marginPx)
+    val minX = marginPx + leftInsetPx
+    val maxX = max(minX, windowWidth - marginPx - rightInsetPx - menuWidth)
     val rawX = if (preferEndAlignment) anchorRight - menuWidth else anchorLeft
-    val x = rawX.coerceIn(marginPx, maxX)
+    val x = rawX.coerceIn(minX, maxX)
 
     val belowY = anchorBottom + gapPx
     val aboveY = anchorTop - gapPx - menuHeight
@@ -269,79 +277,117 @@ fun OrangePopover(
     val transitionState = remember { MutableTransitionState(false) }
     transitionState.targetState = expanded
     val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
+    val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+    val latestModifier by rememberUpdatedState(modifier)
+    val latestAnchorBounds by rememberUpdatedState(anchorBoundsInWindow)
+    val latestPreferEndAlignment by rememberUpdatedState(preferEndAlignment)
+    val latestMinWidth by rememberUpdatedState(minWidth)
+    val latestMaxWidth by rememberUpdatedState(maxWidth)
+    val latestHeightCap by rememberUpdatedState(heightCap)
+    val latestUseGlass by rememberUpdatedState(useGlass)
+    val latestContainerColor by rememberUpdatedState(containerColor)
+    val latestBorder by rememberUpdatedState(border)
+    val latestScrollable by rememberUpdatedState(scrollable)
+    val latestContent by rememberUpdatedState(content)
+    val dismissCallback = remember { { latestOnDismiss() } }
 
-    val overlayContent: @Composable () -> Unit = {
-        val density = LocalDensity.current
-        val marginPx = with(density) { 12.dp.roundToPx() }
-        val gapPx = with(density) { 6.dp.roundToPx() }
-        var hostOrigin by remember { mutableStateOf(Offset.Zero) }
-        var menuSize by remember { mutableStateOf(IntSize.Zero) }
-        val scrollMod = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    val overlayContent = remember<@Composable () -> Unit> {
+        {
+            val density = LocalDensity.current
+            val layoutDirection = LocalLayoutDirection.current
+            val rootViewHeight = LocalView.current.rootView?.height ?: 0
+            val marginPx = with(density) { 12.dp.roundToPx() }
+            val gapPx = with(density) { 6.dp.roundToPx() }
+            var hostOrigin by remember { mutableStateOf(Offset.Zero) }
+            var menuSize by remember { mutableStateOf(IntSize.Zero) }
+            val scrollMod = if (latestScrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            val localBorder = latestBorder
+            val localBorderMod = if (localBorder != null) Modifier.border(localBorder, shape) else Modifier
+            val anchorBounds = latestAnchorBounds ?: Rect.Zero
 
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { hostOrigin = it.positionInWindow() }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { if (transitionState.targetState) onDismissRequest() },
-                ),
-        ) {
-            val topInsetPx = (safeInsets.getTop(density) - hostOrigin.y.toInt()).coerceAtLeast(0)
-            val bottomInsetPx = safeInsets.getBottom(density)
-            val safeHeight = (constraints.maxHeight - 2 * marginPx - topInsetPx - bottomInsetPx).coerceAtLeast(0)
-            val heightLimit = with(density) { heightCap.coerceAtMost(safeHeight.toDp()) }
-            val placement = calculateAnchoredMenuPlacement(
-                anchorLeft = (anchorBoundsInWindow.left - hostOrigin.x).toInt(),
-                anchorTop = (anchorBoundsInWindow.top - hostOrigin.y).toInt(),
-                anchorRight = (anchorBoundsInWindow.right - hostOrigin.x).toInt(),
-                anchorBottom = (anchorBoundsInWindow.bottom - hostOrigin.y).toInt(),
-                menuWidth = menuSize.width,
-                menuHeight = menuSize.height.coerceAtMost(safeHeight),
-                windowWidth = constraints.maxWidth,
-                windowHeight = constraints.maxHeight,
-                marginPx = marginPx,
-                gapPx = gapPx,
-                preferEndAlignment = preferEndAlignment,
-                topInsetPx = topInsetPx,
-                bottomInsetPx = bottomInsetPx,
-            )
-            val positioned = menuSize != IntSize.Zero
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .absoluteOffset { placement.offset }
-                    .alpha(if (positioned) 1f else 0f),
+                    .fillMaxSize()
+                    .onGloballyPositioned { hostOrigin = it.positionInWindow() }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { if (transitionState.targetState) latestOnDismiss() },
+                    ),
             ) {
-                AnimatedVisibility(
-                    visibleState = transitionState,
-                    enter = fadeIn(tween(150)) + scaleIn(
-                        initialScale = 0.84f,
-                        transformOrigin = placement.transformOrigin,
-                        animationSpec = OrangeMotion.snappySpring(),
-                    ),
-                    exit = fadeOut(tween(130)) + scaleOut(
-                        targetScale = 0.90f,
-                        transformOrigin = placement.transformOrigin,
-                        animationSpec = tween(130),
-                    ),
+                val topInsetPx = (safeInsets.getTop(density) - hostOrigin.y.toInt()).coerceAtLeast(0)
+                val hostBottomPx = hostOrigin.y.toInt() + constraints.maxHeight
+                val bottomClipPx = if (rootViewHeight > 0) (rootViewHeight - hostBottomPx).coerceAtLeast(0) else 0
+                val bottomInsetPx = (safeInsets.getBottom(density) - bottomClipPx).coerceAtLeast(0)
+                val leftInsetPx = (safeInsets.getLeft(density, layoutDirection) - hostOrigin.x.toInt()).coerceAtLeast(0)
+                val rightInsetPx = safeInsets.getRight(density, layoutDirection).coerceAtLeast(0)
+                val safeHeight = (constraints.maxHeight - 2 * marginPx - topInsetPx - bottomInsetPx).coerceAtLeast(0)
+                val heightLimit = with(density) { latestHeightCap.coerceAtMost(safeHeight.toDp()) }
+                val placement = calculateAnchoredMenuPlacement(
+                    anchorLeft = (anchorBounds.left - hostOrigin.x).toInt(),
+                    anchorTop = (anchorBounds.top - hostOrigin.y).toInt(),
+                    anchorRight = (anchorBounds.right - hostOrigin.x).toInt(),
+                    anchorBottom = (anchorBounds.bottom - hostOrigin.y).toInt(),
+                    menuWidth = menuSize.width,
+                    menuHeight = menuSize.height.coerceAtMost(safeHeight),
+                    windowWidth = constraints.maxWidth,
+                    windowHeight = constraints.maxHeight,
+                    marginPx = marginPx,
+                    gapPx = gapPx,
+                    preferEndAlignment = latestPreferEndAlignment,
+                    topInsetPx = topInsetPx,
+                    bottomInsetPx = bottomInsetPx,
+                    leftInsetPx = leftInsetPx,
+                    rightInsetPx = rightInsetPx,
+                )
+                val positioned = menuSize != IntSize.Zero
+                Box(
+                    modifier = Modifier
+                        .absoluteOffset { placement.offset }
+                        .alpha(if (positioned) 1f else 0f),
                 ) {
-                    Column(
-                        modifier = modifier
-                            .onSizeChanged { menuSize = it }
-                            .widthIn(min = minWidth, max = maxWidth)
-                            .heightIn(max = heightLimit)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
+                    AnimatedVisibility(
+                        visibleState = transitionState,
+                        enter = fadeIn(tween(150)) + scaleIn(
+                            initialScale = 0.84f,
+                            transformOrigin = placement.transformOrigin,
+                            animationSpec = OrangeMotion.snappySpring(),
+                        ),
+                        exit = fadeOut(tween(130)) + scaleOut(
+                            targetScale = 0.90f,
+                            transformOrigin = placement.transformOrigin,
+                            animationSpec = tween(130),
+                        ),
+                    ) {
+                        val surfaceMod = if (latestUseGlass && latestContainerColor == null) {
+                            Modifier.orangeGlass(
+                                level = OrangeGlassLevel.L4,
+                                shape = shape,
+                                cornerRadius = OrangeSpacing.PopupMenuCornerRadius,
+                                useLiveBackdrop = true,
                             )
-                            .then(buildSurfaceModifier(liveBackdrop = true))
-                            .then(borderMod)
-                            .then(scrollMod)
-                            .padding(vertical = 6.dp),
-                        content = content,
-                    )
+                        } else {
+                            Modifier
+                                .clip(shape)
+                                .background(latestContainerColor ?: OrangeTheme.colors.floatingSurface, shape)
+                        }
+                        Column(
+                            modifier = latestModifier
+                                .onSizeChanged { menuSize = it }
+                                .widthIn(min = latestMinWidth, max = latestMaxWidth)
+                                .heightIn(max = heightLimit)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {},
+                                )
+                                .then(surfaceMod)
+                                .then(localBorderMod)
+                                .then(scrollMod)
+                                .padding(vertical = 6.dp),
+                            content = latestContent,
+                        )
+                    }
                 }
             }
         }
@@ -349,12 +395,12 @@ fun OrangePopover(
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
@@ -431,6 +477,7 @@ fun OrangePopupMenu(
                         enabled = if (item.enabled) null else false,
                     )
                     .semantics {
+                        role = Role.Button
                         if (item.selected) selected = true
                     }
                     .clickable(
@@ -438,9 +485,10 @@ fun OrangePopupMenu(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
+                            if (!expanded) return@clickable
                             haptics.perform(OrangeHapticType.Click)
-                            item.onClick()
                             onDismissRequest()
+                            item.onClick()
                         },
                     )
                     .padding(horizontal = 16.dp, vertical = 10.dp),

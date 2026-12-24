@@ -2,6 +2,7 @@ package com.orange.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,9 +35,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,13 +48,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -61,7 +68,10 @@ import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 enum class OrangeSnackbarDuration(val durationMs: Long) {
     Short(2400L),
@@ -89,12 +99,19 @@ data class OrangeSnackbarData(
  */
 @Stable
 class OrangeSnackbarHostState {
+    companion object {
+        const val MAX_QUEUE_SIZE = 16
+    }
+
     private var nextId by mutableLongStateOf(0L)
     private val queue = ArrayDeque<Pair<OrangeSnackbarData, CompletableDeferred<OrangeSnackbarResult>?>>()
     private var activeDeferred: CompletableDeferred<OrangeSnackbarResult>? = null
 
     var currentData by mutableStateOf<OrangeSnackbarData?>(null)
         private set
+
+    internal val pendingCount: Int
+        get() = queue.size
 
     fun show(
         message: String,
@@ -103,21 +120,14 @@ class OrangeSnackbarHostState {
         accentColor: Color? = null,
         onAction: (() -> Unit)? = null,
     ) {
-        nextId += 1L
-        val data = OrangeSnackbarData(
-            id = nextId,
+        enqueue(
             message = message,
             actionLabel = actionLabel,
-            onAction = onAction,
             duration = duration,
             accentColor = accentColor,
+            onAction = onAction,
+            deferred = null,
         )
-        if (currentData == null) {
-            currentData = data
-            activeDeferred = null
-        } else {
-            queue.addLast(data to null)
-        }
     }
 
     suspend fun showSnackbar(
@@ -127,6 +137,33 @@ class OrangeSnackbarHostState {
         accentColor: Color? = null,
         onAction: (() -> Unit)? = null,
     ): OrangeSnackbarResult {
+        val deferred = CompletableDeferred<OrangeSnackbarResult>()
+        val data = enqueue(
+            message = message,
+            actionLabel = actionLabel,
+            duration = duration,
+            accentColor = accentColor,
+            onAction = onAction,
+            deferred = deferred,
+        )
+        return try {
+            deferred.await()
+        } finally {
+            if (!deferred.isCompleted) {
+                deferred.cancel()
+                cancelEntry(data.id)
+            }
+        }
+    }
+
+    private fun enqueue(
+        message: String,
+        actionLabel: String?,
+        duration: OrangeSnackbarDuration,
+        accentColor: Color?,
+        onAction: (() -> Unit)?,
+        deferred: CompletableDeferred<OrangeSnackbarResult>?,
+    ): OrangeSnackbarData {
         nextId += 1L
         val data = OrangeSnackbarData(
             id = nextId,
@@ -136,30 +173,50 @@ class OrangeSnackbarHostState {
             duration = duration,
             accentColor = accentColor,
         )
-        val deferred = CompletableDeferred<OrangeSnackbarResult>()
         if (currentData == null) {
             currentData = data
             activeDeferred = deferred
         } else {
+            while (queue.size >= MAX_QUEUE_SIZE) {
+                val dropped = queue.removeFirstOrNull()
+                dropped?.second?.complete(OrangeSnackbarResult.Dismissed)
+            }
             queue.addLast(data to deferred)
         }
-        return deferred.await()
+        return data
+    }
+
+    private fun cancelEntry(id: Long) {
+        if (currentData?.id == id) {
+            activeDeferred = null
+            advanceQueue()
+            return
+        }
+        val iterator = queue.iterator()
+        while (iterator.hasNext()) {
+            if (iterator.next().first.id == id) {
+                iterator.remove()
+                break
+            }
+        }
     }
 
     internal fun performAction() {
-        val data = currentData
+        val data = currentData ?: return
+        val callback = data.onAction
         val deferred = activeDeferred
-        data?.onAction?.invoke()
         activeDeferred = null
-        deferred?.complete(OrangeSnackbarResult.ActionPerformed)
+        // Advance queue before invoking user callback to stay safe under re-entrant show()/dismiss().
         advanceQueue()
+        deferred?.complete(OrangeSnackbarResult.ActionPerformed)
+        callback?.invoke()
     }
 
     fun dismiss() {
         val deferred = activeDeferred
         activeDeferred = null
-        deferred?.complete(OrangeSnackbarResult.Dismissed)
         advanceQueue()
+        deferred?.complete(OrangeSnackbarResult.Dismissed)
     }
 
     private fun advanceQueue() {
@@ -235,33 +292,75 @@ private fun OrangeSnackbarPill(
     val shape = remember { G2RoundedCornerShape(18.dp) }
     val dismissThresholdPx = with(LocalDensity.current) { 28.dp.toPx() }
     val latestDismiss by rememberUpdatedState(onDismiss)
+    val scope = rememberCoroutineScope()
+    var dragOffsetY by remember(data.id) { mutableFloatStateOf(0f) }
+    var dismissedByDrag by remember(data.id) { mutableStateOf(false) }
+    var settleJob by remember(data.id) { mutableStateOf<Job?>(null) }
 
     Row(
         modifier = Modifier
             .widthIn(max = OrangeTheme.windowInfo.adaptiveSpec.snackbarMaxWidth)
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .offset { IntOffset(0, dragOffsetY.roundToInt().coerceAtLeast(0)) }
             .orangeGlass(
                 level = OrangeGlassLevel.L4,
                 shape = shape,
                 cornerRadius = 18.dp,
                 backdropState = backdropState,
             )
-            .semantics { liveRegion = LiveRegionMode.Polite }
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                customActions = listOf(
+                    CustomAccessibilityAction(label = "关闭") {
+                        latestDismiss()
+                        true
+                    },
+                )
+            }
             .pointerInput(data.id) {
-                var draggedY = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { draggedY = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        if (dragAmount > 0f) draggedY += dragAmount
-                        if (draggedY > dismissThresholdPx) {
-                            draggedY = 0f
+                    onDragStart = {
+                        settleJob?.cancel()
+                        settleJob = null
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        if (dismissedByDrag) return@detectVerticalDragGestures
+                        val next = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                        dragOffsetY = next
+                        if (next > dismissThresholdPx) {
+                            dismissedByDrag = true
+                            settleJob?.cancel()
+                            settleJob = null
                             latestDismiss()
+                        }
+                    },
+                    onDragEnd = {
+                        if (!dismissedByDrag && dragOffsetY <= dismissThresholdPx && dragOffsetY > 0f) {
+                            val start = dragOffsetY
+                            settleJob?.cancel()
+                            settleJob = scope.launch {
+                                animate(start, 0f, animationSpec = OrangeMotion.snappySpring()) { value, _ ->
+                                    dragOffsetY = value
+                                }
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        if (dragOffsetY > 0f) {
+                            val start = dragOffsetY
+                            settleJob?.cancel()
+                            settleJob = scope.launch {
+                                animate(start, 0f, animationSpec = OrangeMotion.snappySpring()) { value, _ ->
+                                    dragOffsetY = value
+                                }
+                            }
                         }
                     },
                 )
             }
-            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -285,7 +384,7 @@ private fun OrangeSnackbarPill(
             Spacer(Modifier.width(2.dp))
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(G2RoundedCornerShape(10.dp))
                     .semantics { role = Role.Button }
                     .clickable(

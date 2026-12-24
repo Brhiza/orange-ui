@@ -2,6 +2,7 @@ package com.orange.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,17 +16,20 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
@@ -65,8 +69,12 @@ class OrangeOverlayHostState {
     ) {
         val existing = entries.firstOrNull { it.id == id }
         if (existing != null) {
-            existing.onDismissRequestState = onDismissRequest
-            existing.contentState = content
+            if (existing.onDismissRequestState !== onDismissRequest) {
+                existing.onDismissRequestState = onDismissRequest
+            }
+            if (existing.contentState !== content) {
+                existing.contentState = content
+            }
         } else {
             entries.add(OrangeOverlayEntry(id, onDismissRequest, transitionState, content))
         }
@@ -82,15 +90,14 @@ val LocalOrangeOverlayHost = staticCompositionLocalOf<OrangeOverlayHostState?> {
 @Composable
 fun rememberOrangeOverlayHostState(): OrangeOverlayHostState = remember { OrangeOverlayHostState() }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun OrangeOverlayHost(
     state: OrangeOverlayHostState,
     modifier: Modifier = Modifier,
 ) {
     val active = state.entries.toList()
-    val focusRequester = remember { FocusRequester() }
     val topEntryId = active.lastOrNull()?.id
-    var hasFocusInside by remember { mutableStateOf(false) }
 
     if (active.isNotEmpty()) {
         BackHandler {
@@ -98,38 +105,41 @@ fun OrangeOverlayHost(
         }
     }
 
-    LaunchedEffect(topEntryId) {
-        if (topEntryId != null && !hasFocusInside) {
-            runCatching { focusRequester.requestFocus() }
-        }
-    }
-
-    val keyDismissModifier = if (active.isNotEmpty()) {
-        Modifier
-            .onFocusChanged { hasFocusInside = it.hasFocus }
-            .focusRequester(focusRequester)
-            .semantics { isTraversalGroup = true }
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
-                    active.lastOrNull()?.requestDismiss()
-                    true
-                } else {
-                    false
-                }
-            }
-            .focusable()
-    } else {
-        Modifier
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .then(keyDismissModifier),
-    ) {
-        active.forEach { entry ->
+    Box(modifier = modifier.fillMaxSize()) {
+        active.forEachIndexed { index, entry ->
+            val isTop = index == active.lastIndex
             key(entry.id) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                val entryFocusRequester = remember { FocusRequester() }
+                LaunchedEffect(isTop, topEntryId) {
+                    if (isTop) {
+                        runCatching { entryFocusRequester.requestFocus() }
+                    }
+                }
+                val entryModifier = if (isTop) {
+                    Modifier
+                        .fillMaxSize()
+                        .focusRequester(entryFocusRequester)
+                        .focusProperties {
+                            exit = { FocusRequester.Cancel }
+                        }
+                        .focusGroup()
+                        .semantics { isTraversalGroup = true }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyUp && event.key == Key.Escape) {
+                                entry.requestDismiss()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        .focusable()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .focusProperties { canFocus = false }
+                        .clearAndSetSemantics {}
+                }
+                Box(modifier = entryModifier) {
                     entry.contentState()
                 }
             }
@@ -170,18 +180,23 @@ fun OrangeOverlayPortal(
     }
 
     val overlayId = remember { Any() }
-    val overlayContent: @Composable () -> Unit = {
-        content(transitionState, true)
+    val latestContent by rememberUpdatedState(content)
+    val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+    val dismissCallback = remember { { latestOnDismiss() } }
+    val overlayContent = remember<@Composable () -> Unit> {
+        {
+            latestContent(transitionState, true)
+        }
     }
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, onDismissRequest, transitionState, overlayContent)
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)

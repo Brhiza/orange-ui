@@ -91,6 +91,7 @@ fun OrangeActionSheet(
     cancelText: String? = "取消",
     useGlass: Boolean = true,
     dismissOnClickOutside: Boolean = true,
+    dismissOnBackPress: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
     val windowInfo = OrangeTheme.windowInfo
@@ -98,7 +99,10 @@ fun OrangeActionSheet(
     val cardShape = remember { G2RoundedCornerShape(22.dp) }
     val checkPath = remember { Path() }
 
-    OrangeOverlayPortal(visible = visible, onDismissRequest = onDismissRequest) { transitionState, useLiveBackdrop ->
+    OrangeOverlayPortal(
+        visible = visible,
+        onDismissRequest = { if (dismissOnBackPress) onDismissRequest() },
+    ) { transitionState, useLiveBackdrop ->
         val surfaceMod = if (useGlass) {
             Modifier.orangeGlass(
                 level = OrangeGlassLevel.L4,
@@ -226,6 +230,7 @@ fun OrangeActionSheet(
                                             indication = null,
                                             enabled = item.enabled,
                                             onClick = {
+                                                if (!transitionState.targetState) return@clickable
                                                 haptics.perform(OrangeHapticType.Click)
                                                 onDismissRequest()
                                                 item.onClick()
@@ -301,6 +306,7 @@ fun OrangeActionSheet(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     onClick = {
+                                        if (!transitionState.targetState) return@clickable
                                         haptics.perform(OrangeHapticType.Click)
                                         onDismissRequest()
                                     },

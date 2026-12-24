@@ -21,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,18 +59,22 @@ fun OrangeSkeleton(
     Box(
         modifier = modifier
             .clip(shape)
-            .drawBehind {
-                val p = phase.value
+            .drawWithCache {
                 val w = size.width.coerceAtLeast(1f)
                 val band = w * 0.48f
-                val startX = p * w - band
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(base, highlight, base),
-                        start = Offset(startX, 0f),
-                        end = Offset(startX + band, size.height),
-                    ),
+                val shimmerBrush = Brush.linearGradient(
+                    colors = listOf(base, highlight, base),
+                    start = Offset.Zero,
+                    end = Offset(band, size.height),
                 )
+                val bandSize = Size(band, size.height)
+                onDrawBehind {
+                    drawRect(color = base)
+                    val startX = phase.value * w - band
+                    withTransform({ translate(left = startX) }) {
+                        drawRect(brush = shimmerBrush, size = bandSize)
+                    }
+                }
             },
     )
 }

@@ -1,6 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -32,6 +34,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -73,6 +81,8 @@ fun OrangeIndexBar(
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     var dragging by remember { mutableStateOf(false) }
     var activePopupIdx by remember { mutableIntStateOf(-1) }
+    var lastBubbleLetter by remember { mutableStateOf("") }
+    val popupTransition = remember { MutableTransitionState(false) }
     val pillShape = remember { G2RoundedCornerShape(14.dp) }
 
     DisposableEffect(Unit) {
@@ -86,31 +96,37 @@ fun OrangeIndexBar(
         val idx = resolveIndexBarSlot(y, barSize.height.toFloat(), letters.size)
         if (idx >= 0 && idx != activePopupIdx) {
             activePopupIdx = idx
+            lastBubbleLetter = letters[idx]
             haptics.perform(OrangeHapticType.SegmentTick)
             latestOnSelect(idx, letters[idx])
         }
     }
 
+    val bubbleVisible = dragging && activePopupIdx in letters.indices
+    popupTransition.targetState = bubbleVisible
+    val showPopup = popupTransition.currentState || popupTransition.targetState || !popupTransition.isIdle
+
     BoxWithConstraints(modifier = modifier) {
+        val isCompactHeight = constraints.hasBoundedHeight && (maxHeight - 16.dp) < (letters.size * 14).dp
+        val slotGap = if (isCompactHeight) 0.dp else 2.dp
         val slotSize = if (constraints.hasBoundedHeight && letters.isNotEmpty()) {
-            ((maxHeight - 16.dp) / letters.size - 2.dp).coerceIn(10.dp, 18.dp)
+            ((maxHeight - 12.dp) / letters.size - slotGap).coerceIn(8.dp, 18.dp)
         } else {
             18.dp
         }
-        val fontSize = (slotSize.value * 0.56f).coerceIn(7f, 10f).sp
+        val fontSize = (slotSize.value * 0.58f).coerceIn(7f, 10f).sp
 
-        if (dragging && activePopupIdx in letters.indices) {
+        if (showPopup && lastBubbleLetter.isNotEmpty()) {
             val bubbleOffsetPx = with(density) { (-58).dp.roundToPx() }
             Popup(
                 alignment = Alignment.CenterStart,
                 offset = IntOffset(bubbleOffsetPx, 0),
             ) {
                 AnimatedVisibility(
-                    visible = dragging && activePopupIdx in letters.indices,
+                    visibleState = popupTransition,
                     enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.8f),
                     exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.8f),
                 ) {
-                    val bubbleText = letters.getOrNull(activePopupIdx).orEmpty()
                     Box(
                         modifier = Modifier
                             .size(46.dp)
@@ -123,7 +139,7 @@ fun OrangeIndexBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
-                            text = bubbleText,
+                            text = lastBubbleLetter,
                             style = TextStyle(
                                 color = colors.primary,
                                 fontSize = 18.sp,
@@ -139,13 +155,16 @@ fun OrangeIndexBar(
             modifier = Modifier
                 .clip(pillShape)
                 .background(if (dragging) colors.inputSurface else Color.Transparent)
-                .padding(vertical = 6.dp, horizontal = 4.dp)
+                .selectableGroup()
+                .semantics { contentDescription = "字母快速索引条" }
+                .padding(vertical = 6.dp, horizontal = 6.dp)
                 .onSizeChanged { barSize = it }
                 .pointerInput(letters) {
                     detectTapGestures(
                         onTap = { pos ->
                             val idx = resolveIndexBarSlot(pos.y, barSize.height.toFloat(), letters.size)
                             if (idx >= 0) {
+                                lastBubbleLetter = letters[idx]
                                 haptics.perform(OrangeHapticType.Tick)
                                 latestOnSelect(idx, letters[idx])
                             }
@@ -173,7 +192,7 @@ fun OrangeIndexBar(
                     )
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(slotGap),
         ) {
             letters.forEachIndexed { idx, letter ->
                 val isSelected = idx == selectedIndex
@@ -181,7 +200,18 @@ fun OrangeIndexBar(
                     modifier = Modifier
                         .size(slotSize)
                         .clip(CircleShape)
-                        .background(if (isSelected) colors.primary else Color.Transparent),
+                        .background(if (isSelected) colors.primary else Color.Transparent)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "跳转到 $letter"
+                            selected = isSelected
+                            onClick(label = "跳转到 $letter") {
+                                lastBubbleLetter = letter
+                                haptics.perform(OrangeHapticType.Tick)
+                                latestOnSelect(idx, letter)
+                                true
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(

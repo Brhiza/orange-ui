@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -225,7 +227,7 @@ fun OrangeCodeBlock(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.textPrimary.copy(alpha = 0.06f))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
@@ -239,13 +241,11 @@ fun OrangeCodeBlock(
             )
             Box(
                 modifier = Modifier
-                    .clip(copyShape)
-                    .background(if (copied) colors.success.copy(alpha = 0.16f) else colors.cardSurface)
-                    .orangeHoverFocus(
-                        cornerRadius = 9.dp,
-                        hoverColor = colors.hoverOverlay,
-                        focusRingColor = colors.focusRing,
-                    )
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = if (copied) "已复制" else "复制代码"
+                    }
                     .clickable(
                         role = Role.Button,
                         interactionSource = remember { MutableInteractionSource() },
@@ -255,17 +255,29 @@ fun OrangeCodeBlock(
                         clipboard.setText(AnnotatedString(code))
                         copied = true
                         onCopy?.invoke()
-                    }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                BasicText(
-                    text = if (copied) "已复制" else "复制",
-                    style = typography.listSummary.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (copied) colors.success else colors.primary,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(copyShape)
+                        .background(if (copied) colors.success.copy(alpha = 0.16f) else colors.cardSurface)
+                        .orangeHoverFocus(
+                            cornerRadius = 9.dp,
+                            hoverColor = colors.hoverOverlay,
+                            focusRingColor = colors.focusRing,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    BasicText(
+                        text = if (copied) "已复制" else "复制",
+                        style = typography.listSummary.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (copied) colors.success else colors.primary,
+                        ),
+                    )
+                }
             }
         }
 

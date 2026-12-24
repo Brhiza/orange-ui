@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,16 +107,31 @@ fun OrangeDataTable(
                             Alignment.End -> Alignment.CenterEnd
                             else -> Alignment.CenterStart
                         }
+                        val sortStateLabel = when {
+                            !col.sortable -> null
+                            isSorted && sortDirection == OrangeTableSortDirection.Ascending -> "升序"
+                            isSorted && sortDirection == OrangeTableSortDirection.Descending -> "降序"
+                            else -> "可排序"
+                        }
                         val clickMod = if (col.sortable && onColumnClick != null) {
-                            Modifier.clickable(
-                                role = Role.Button,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    haptics.perform(OrangeHapticType.Tick)
-                                    onColumnClick(colIdx)
-                                },
-                            )
+                            Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clearAndSetSemantics {
+                                    role = Role.Button
+                                    contentDescription = col.title
+                                    if (sortStateLabel != null) stateDescription = sortStateLabel
+                                }
+                                .clickable(
+                                    role = Role.Button,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Tick)
+                                        onColumnClick(colIdx)
+                                    },
+                                )
+                        } else if (sortStateLabel != null) {
+                            Modifier.semantics { stateDescription = sortStateLabel }
                         } else {
                             Modifier
                         }
@@ -163,6 +184,7 @@ fun OrangeDataTable(
                         if (rowIdx > 0) OrangeDivider(modifier = Modifier.fillMaxWidth())
                         val rowClick = if (onRowClick != null) {
                             Modifier
+                                .defaultMinSize(minHeight = 48.dp)
                                 .orangeHoverFocus(
                                     cornerRadius = 0.dp,
                                     hoverColor = colors.hoverOverlay,

@@ -37,7 +37,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,10 +87,14 @@ fun OrangeDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
+    val transitionState = remember { MutableTransitionState(false) }
+    transitionState.targetState = visible
+    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
+
     if (overlayHost == null) {
-        if (!visible) return
+        if (!shouldRender) return
         Dialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = { if (transitionState.targetState) onDismissRequest() },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 dismissOnClickOutside = dismissOnClickOutside,
@@ -96,70 +102,6 @@ fun OrangeDialog(
                 decorFitsSystemWindows = false,
             ),
         ) {
-            Box(
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                    .imePadding(),
-            ) {
-                OrangeDialogCard(
-                    modifier = modifier,
-                    title = title,
-                    confirmText = confirmText,
-                    onConfirm = onConfirm,
-                    dismissText = dismissText,
-                    onDismiss = onDismiss,
-                    destructiveConfirm = destructiveConfirm,
-                    confirmEnabled = confirmEnabled,
-                    neutralText = neutralText,
-                    onNeutral = onNeutral,
-                    maxWidth = maxWidth,
-                    useLiveBackdrop = false,
-                    useGlass = useGlass,
-                    containerColor = containerColor,
-                    scrollable = scrollable,
-                    contentPadding = contentPadding,
-                    content = content,
-                )
-            }
-        }
-        return
-    }
-
-    val overlayId = remember { Any() }
-    val transitionState = remember { MutableTransitionState(false) }
-    transitionState.targetState = visible
-    val shouldRender = transitionState.currentState || transitionState.targetState || !transitionState.isIdle
-
-    val overlayContent: @Composable () -> Unit = {
-        val colors = OrangeTheme.colors
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedVisibility(
-                visibleState = transitionState,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(150)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(colors.scrim)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (dismissOnClickOutside && transitionState.targetState) {
-                                    onDismissRequest()
-                                }
-                            },
-                        ),
-                )
-            }
             AnimatedVisibility(
                 visibleState = transitionState,
                 enter = fadeIn(tween(200)) + scaleIn(
@@ -176,11 +118,7 @@ fun OrangeDialog(
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
+                        .imePadding(),
                 ) {
                     OrangeDialogCard(
                         modifier = modifier,
@@ -194,7 +132,7 @@ fun OrangeDialog(
                         neutralText = neutralText,
                         onNeutral = onNeutral,
                         maxWidth = maxWidth,
-                        useLiveBackdrop = true,
+                        useLiveBackdrop = false,
                         useGlass = useGlass,
                         containerColor = containerColor,
                         scrollable = scrollable,
@@ -204,16 +142,119 @@ fun OrangeDialog(
                 }
             }
         }
+        return
+    }
+
+    val overlayId = remember { Any() }
+    val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val latestDismissOnBackPress by rememberUpdatedState(dismissOnBackPress)
+    val latestDismissOnClickOutside by rememberUpdatedState(dismissOnClickOutside)
+    val latestModifier by rememberUpdatedState(modifier)
+    val latestTitle by rememberUpdatedState(title)
+    val latestConfirmText by rememberUpdatedState(confirmText)
+    val latestOnConfirm by rememberUpdatedState(onConfirm)
+    val latestDismissText by rememberUpdatedState(dismissText)
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val latestDestructiveConfirm by rememberUpdatedState(destructiveConfirm)
+    val latestConfirmEnabled by rememberUpdatedState(confirmEnabled)
+    val latestNeutralText by rememberUpdatedState(neutralText)
+    val latestOnNeutral by rememberUpdatedState(onNeutral)
+    val latestMaxWidth by rememberUpdatedState(maxWidth)
+    val latestUseGlass by rememberUpdatedState(useGlass)
+    val latestContainerColor by rememberUpdatedState(containerColor)
+    val latestScrollable by rememberUpdatedState(scrollable)
+    val latestContentPadding by rememberUpdatedState(contentPadding)
+    val latestContent by rememberUpdatedState(content)
+    val backDismiss = remember {
+        {
+            if (latestDismissOnBackPress) latestOnDismissRequest()
+        }
+    }
+
+    val overlayContent = remember<@Composable () -> Unit> {
+        {
+            val colors = OrangeTheme.colors
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(150)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.scrim)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (latestDismissOnClickOutside && transitionState.targetState) {
+                                        latestOnDismissRequest()
+                                    }
+                                },
+                            ),
+                    )
+                }
+                AnimatedVisibility(
+                    visibleState = transitionState,
+                    enter = fadeIn(tween(200)) + scaleIn(
+                        initialScale = 0.90f,
+                        animationSpec = OrangeMotion.snappySpring(),
+                    ),
+                    exit = fadeOut(tween(140)) + scaleOut(
+                        targetScale = 0.94f,
+                        animationSpec = tween(140),
+                    ),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                    ) {
+                        OrangeDialogCard(
+                            modifier = latestModifier,
+                            title = latestTitle,
+                            confirmText = latestConfirmText,
+                            onConfirm = latestOnConfirm,
+                            dismissText = latestDismissText,
+                            onDismiss = latestOnDismiss,
+                            destructiveConfirm = latestDestructiveConfirm,
+                            confirmEnabled = latestConfirmEnabled,
+                            neutralText = latestNeutralText,
+                            onNeutral = latestOnNeutral,
+                            maxWidth = latestMaxWidth,
+                            useLiveBackdrop = true,
+                            useGlass = latestUseGlass,
+                            containerColor = latestContainerColor,
+                            scrollable = latestScrollable,
+                            contentPadding = latestContentPadding,
+                            content = latestContent,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     if (shouldRender) {
         SideEffect {
-            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
+            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
         if (shouldRender) {
-            overlayHost.upsert(overlayId, if (dismissOnBackPress) onDismissRequest else ({}), transitionState, overlayContent)
+            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
         }
         onDispose {
             overlayHost.remove(overlayId)
