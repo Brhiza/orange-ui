@@ -23,6 +23,23 @@ subprojects {
         }
     }
 
+    val composeLintWorkaroundIds = setOf(
+        // Compose UI 1.7.8 (BOM 2025.02.00) + AGP 8.13 UAST crash in ModifierDeclarationDetector.kt:179
+        "ModifierFactoryExtensionFunction",
+        "ModifierFactoryReturnType",
+        "ModifierFactoryUnreferencedReceiver",
+    )
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            lint { disable += composeLintWorkaroundIds }
+        }
+    }
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            lint { disable += composeLintWorkaroundIds }
+        }
+    }
+
     plugins.withId("maven-publish") {
         extensions.configure<org.gradle.api.publish.PublishingExtension> {
             publications.withType(org.gradle.api.publish.maven.MavenPublication::class.java).configureEach {

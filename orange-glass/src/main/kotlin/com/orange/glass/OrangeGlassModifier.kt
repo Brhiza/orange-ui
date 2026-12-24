@@ -299,7 +299,9 @@ private class OrangeGlassNode(
         glowJob = null
         pointerGlowValue = 0f
         lastInvalidatedPointerOffset = Offset.Unspecified
-        effectCache?.clear()
+        if (Build.VERSION.SDK_INT >= 33) {
+            effectCache?.clear()
+        }
         cachedOutlineShape = null
         cachedOutlineSize = Size.Unspecified
         cachedOutlineDir = null
