@@ -124,13 +124,24 @@ OrangeTwoPaneLayout(
     detailPane = {
         DetailScreen(
             onBack = { showDetail = false },
-            onToggleExpand = twoPaneState::toggleDetailExpanded,
+            headerActions = {
+                OrangePaneFocusToggleButton(state = twoPaneState)
+            },
         )
     },
 )
 ```
 
 内部通过 `movableContentOf` 与 `SaveableStateProvider` 协同保活，单栏 ↔ 双栏 ↔ 详情专注全屏切换时不丢失滚动与表单状态。
+
+- **`OrangePaneFocusToggleButton(state, modifier, showWhenCompact = false)`**：开箱即用的切换按钮，读取 `OrangeTheme.strings.focusDetail`（「专注全屏」）/ `restoreSplit`（「恢复双栏」）；默认仅在可双栏或已聚焦详情态时显示。
+- **缩窄自动复位**：从双栏宽度缩窄回 `COMPACT` 时自动清理 `isDetailExpanded`，避免再次展开时卡在单栏全屏态。
+- **硬件键盘快捷键**：在可拆分或已聚焦态下支持 `Alt+\` 或 `Ctrl+\` 快速切换详情全屏聚焦。
+
+### 大屏数据表与设置页细节
+
+- **`OrangeDataTable` 等比扩列**：在折叠屏/平板等宽屏容器内，若可用宽度超出 `minTableWidth`（含水平内边距 `16.dp`），自动按比例等比扩展每列宽度以填满卡片消除右侧空隙；窄屏则严格保留各列 `col.width` 并启用横向滚动。
+- **独立设置页限宽与回收**：`OrangePreferenceCategory`、`OrangePreferenceLazyCardItem` 与 `LazyListScope.orangePreferenceCategory` 均支持 `constrainWidthOnLargeScreen = true`，自动居中并收束至 `OrangeContentWidthPolicy.Form`（`560dp`），避免开关行在展开屏横拉过长。
 
 ### 悬停分屏（`OrangeTabletopLayout`）
 

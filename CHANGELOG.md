@@ -4,6 +4,12 @@ All notable changes to **Orange UI（橘子）** are documented in this file.
 
 ## [Unreleased]
 
+### 国际化、稳定集合、惰性分组设置与折叠屏细节升级
+- **多语言与稳定性原语（`orange-core`）**：新增 `@Immutable OrangeStrings`（52 项通用/浮层/输入/日历/分页/导航无障碍文案，内置 `Chinese` 与 `English` 预设）、`LocalOrangeStrings` 与 `OrangeTheme(strings = ...)` / `OrangeTheme.strings`；新增 `@Immutable OrangeImmutableList`、`orangeImmutableListOf` 与 `toOrangeImmutableList`；`compose_compiler_config.conf` 新增 `androidx.compose.runtime.saveable.Saver` 稳定性规则。
+- **惰性分组设置与输入/单选增强（`orange-preference`）**：新增 `OrangePreferenceCardPosition`、`resolvePreferenceCardPosition`、`OrangePreferenceLazyCardItem` 与 `LazyListScope.orangePreferenceCategory`（支持 `LazyColumn` 回收复用与 G2 分组圆角）；`OrangePreferenceCategory` 新增 `constrainWidthOnLargeScreen = false`（开启后收束至 `OrangeContentWidthPolicy.Form`）；`OrangeTextInputPreference` 新增 `singleLine`、`isPassword`、`confirmEnabled` 与 `imeAction`；`OrangeSingleChoiceDialogPreference` 升级为限高 `360.dp` 的 `LazyColumn` 并新增 `useAdaptiveSheet`。
+- **双栏聚焦助手与多语言接入（`orange-navigation` / `orange-ui`）**：新增 `OrangePaneFocusToggleButton`，`OrangeTwoPaneLayout` 支持缩窄自动复位 `isDetailExpanded` 与 `Alt+\` / `Ctrl+\` 快捷键切换聚焦；`OrangeDataTable` 新增宽屏等比自动扩列消除右侧留白（窄屏保留 `col.width` 横向滚动）；全库共享默认 UI/无障碍文案接入 `OrangeTheme.strings`（保留 `OrangeDialog` / `OrangeActionSheet` 的 `null` 隐藏按钮契约）。
+- **官网展示台与文档同步**：`DeviceSimulator` 升级 `Glass` 页签「参数面板 / 隐藏面板」（`OrangeSupportingPaneLayout` 桌面右侧嵌板 / 手机底部面板）、`Settings` 页签「专注全屏 / 恢复双栏」（`OrangePaneFocusToggleButton`）+ 可拖拽/滑块分栏比例调节，以及 `Controls / Overlays`「自适应面板」（`OrangeAdaptiveSheet` 手机底部 / 折叠与平板右侧）；同步更新 `docs/components.md`、`docs/theming-and-glass.md`、`docs/foldable-and-duo.md` 与 `README.md`。
+
 ### 折叠屏反一刀切自适应架构与浮层实体铰链避让
 - **内容驱动核心原语（`orange-core`）**：新增 `OrangeContentWidthPolicy`（`Form / Reading / Content / FullBleed`）、`OrangeAdaptiveSpec.readingMaxWidth`（横屏 `640dp` / 折叠屏 `680dp` / 平板 `720dp`）与 `maxWidthFor(policy)`；新增 `OrangeWindowInfo.isSquareLike`、`hasOccludingHinge`、`preferSideSheet`、`canFitTwoPane(...)`、`canFitSupportingPane(...)`；新增 `OrangeSafePaneRegion` 与 `resolveOrangeVerticalHingeSafeRegion(...)`。
 - **导航与分屏套件升级（`orange-navigation`）**：

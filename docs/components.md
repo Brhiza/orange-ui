@@ -14,7 +14,8 @@
 | `OrangeFloatingBottomBar` | `orange-navigation` | `54dp` 悬浮玻璃底栏，支持横向拖拽扫选、收纳态与右侧热区钮槽位 |
 | `OrangeNavigationRail` | `orange-navigation` | `84dp` / `58dp`（纯图标）Duo 竖向胶囊，支持拖拽扫选与长按文字提示 |
 | `OrangeHotCornerButton` | `orange-navigation` | `54dp` 右下角独立拇指热区动作圆钮（支持普通玻璃态与主色强调态） |
-| `OrangeTwoPaneLayout` | `orange-navigation` | 内容驱动主从双栏（满足 `minMasterWidth + minDetailWidth + gap` 才拆分），支持 `OrangeTwoPaneState` 全屏聚焦详情、`resizable` 拖拽调宽、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore` |
+| `OrangeTwoPaneLayout` | `orange-navigation` | 内容驱动主从双栏（满足 `minMasterWidth + minDetailWidth + gap` 才拆分），支持 `OrangeTwoPaneState` 全屏聚焦详情、`resizable` 拖拽调宽、`Alt+\` / `Ctrl+\` 快捷键聚焦切换、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore` |
+| `OrangePaneFocusToggleButton` | `orange-navigation` | 开箱即用的详情聚焦切换钮（读取 `OrangeTheme.strings.focusDetail` / `restoreSplit`），在双栏可拆分或已聚焦时显示，支持 `showWhenCompact = false` |
 | `OrangeSupportingPaneLayout` | `orange-navigation` | 主画布 + 按需辅助面板布局（宽屏并排停靠 / 展开中等宽转 `OrangeSideSheet` / 外屏与矮屏转 `OrangeBottomSheet`） |
 | `OrangeTabletopLayout` | `orange-navigation` | 悬停分屏布局（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，否则保持平铺态） |
 | `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器，支持 `policy = OrangeContentWidthPolicy`（`Form` / `Reading` / `Content` / `FullBleed`） |
@@ -40,7 +41,7 @@
 | `OrangeExpandableCard` | 标题栏点击展开/收起内容的折叠卡片（带旋转指示箭头与弹簧显隐） |
 | `OrangeAtomTile` | 交互状态原子磁贴卡片，支持大字数值、微色激活底纹、开关槽位与趋势微图 |
 | `OrangeSparkline` | 轻量零依赖平滑趋势折线与渐变面积微图 |
-| `OrangeDataTable` | 可横向滚动数据表格，支持列头排序指示与行点击事件 |
+| `OrangeDataTable` | 可横向滚动数据表格，支持列头排序指示、行点击与大屏等比自动扩列（可用宽度超出 `minTableWidth` 时按比例撑满卡片消除右侧留白，窄屏保留 `col.width` 横滑） |
 | `OrangeTimeline` | 纵向流程时间线（已完成、进行中、待处理、告警四态节点） |
 | `OrangeIndexBar` | 侧边 A–Z 字母快速定位条，支持拖拽滑动并左侧浮出气泡提示 |
 | `OrangeStatCard` | 仪表盘指标卡，支持大字数值、单位、涨跌/状态 `OrangeTag` 与内嵌进度条 |
@@ -123,11 +124,13 @@
 
 ## 六、设置页组件（`orange-preference`）
 
-- `OrangePreferenceCategory`：自动包裹 `OrangeCard` 与组标题/底部注解。
+- `OrangePreferenceCategory`：自动包裹 `OrangeCard` 与组标题/底部注解；支持 `constrainWidthOnLargeScreen = false`（开启后在折叠屏/平板居中限宽至 `OrangeContentWidthPolicy.Form`）。
+- `OrangePreferenceCardPosition` / `resolvePreferenceCardPosition(index, count)` / `OrangePreferenceLazyCardItem`：面向 `LazyColumn` 的分组圆角卡片项（`Single` 四角圆、`First` 顶圆、`Middle` 方角、`Last` 底圆），可选缩进底分割线与 `constrainWidthOnLargeScreen`。
+- `LazyListScope.orangePreferenceCategory(title, footer, count, key, constrainWidthOnLargeScreen, itemContent)`：`LazyColumn` 原生分组 DSL，兼具列表项完整回收复用与 OriginOS 7 G2 分组卡片外观。
 - `OrangePreferenceDivider`：设置行之间的系统级细分割线（默认对齐卡片水平内边距）。
 - `OrangePreferenceRow`：通用设置行骨架（统一触达高度、图标与文字槽位）。
 - `OrangeTextPreference` / `OrangeNavigationPreference` / `OrangeActionPreference`：信息展示、跳转详情与可执行动作行。
-- `OrangeTextInputPreference` / `OrangeStepperPreference` / `OrangeSingleChoiceDialogPreference`：弹窗输入、行内步进与单选弹窗设置项。
+- `OrangeTextInputPreference` / `OrangeStepperPreference` / `OrangeSingleChoiceDialogPreference`：弹窗输入（支持 `singleLine`、`isPassword`、`confirmEnabled` 校验回调与 `imeAction = ImeAction.Done` 回车提交）、行内步进与单选弹窗（限高 `360.dp` 的 `LazyColumn` 长列表 + 可选 `useAdaptiveSheet = true` 切换 `OrangeAdaptiveSheet`）。
 - `OrangeSwitchPreference` / `OrangeCheckboxPreference` / `OrangeRadioPreference`：全行可点单层语义联动开关、复选与单选。
 - `OrangeSliderPreference`：内嵌实时数值显示与双击归零的滑块设置项。
 - `OrangeDropdownPreference`：全行可点且支持 `List<String>` 与 `List<OrangeDropdownOption>` 的下拉设置项。
@@ -166,7 +169,9 @@
 
 | 导出符号 | 所在模块 | 说明 |
 |---|---|---|
-| `OrangeTheme` | `orange-core` | 根主题容器，提供双态/种子/动态色板、字阶、质感、触感与 `windowInfo` |
+| `OrangeTheme` | `orange-core` | 根主题容器，提供双态/种子/动态色板、字阶、质感、触感、`windowInfo` 与 `strings`（`OrangeStrings`） |
+| `OrangeStrings` / `LocalOrangeStrings` | `orange-core` | 52 项共享文案与无障碍描述模型（内置 `Chinese` / `English` 预设），经 `OrangeTheme(strings = ...)` 注入并由 `OrangeTheme.strings` 读取 |
+| `OrangeImmutableList` / `orangeImmutableListOf` / `toOrangeImmutableList` | `orange-core` | 面向 Compose 稳定性的 `@Immutable` 只读列表包装器（防御性复制、复用空/已包装实例、结构化相等） |
 | `OrangeNoSystemOverscroll` | `orange-core` | 禁用系统默认过界波纹，配合 `orangeOverScroll()` 实现统一物理回弹 |
 | `OrangeImmersiveSystemBarsEffect` | `orange-core` | 沉浸式状态栏/导航栏图标对比度与显隐副作用 |
 | `rememberOrangeWindowInfo` | `orange-core` | 监听窗口断点、横屏矮屏、`isSquareLike` / `hasOccludingHinge` / `preferSideSheet` 与 `WindowManager` 硬件铰链姿态 |

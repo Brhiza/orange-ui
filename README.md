@@ -18,10 +18,10 @@
 
 - **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与纯黑 OLED 深色（`#000000`）双态色板。
 - **双风格导航可选（`OrangeNavStyle`）**：默认提供 Duo 悬浮液态玻璃胶囊 + 右下角热区钮；也可一行切回 **OS7 原版贴边风格**（直板机通栏贴底栏 `OrangeClassicBottomBar` / 折叠屏左侧全高窄侧栏 `OrangeClassicNavigationRail`）。
-- **折叠屏大屏与反一刀切适配（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；内置**内容驱动**布局套件——`OrangeContentWidthPolicy`（含 `readingMaxWidth` 640–720dp）、`OrangeAdaptiveColumns(minItemWidth = ...)`、`OrangeSupportingPaneLayout`、`OrangeTabletopLayout`、`OrangeAdaptiveSheet`，以及可聚焦/可调宽 `OrangeTwoPaneLayout`（`OrangeTwoPaneState`、`OrangeTwoPaneStrategy`、`OrangeTabletopMode` 默认 `Ignore`），并支持 `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` 实体遮挡铰链避让。
+- **折叠屏大屏与反一刀切适配（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；内置**内容驱动**布局套件——`OrangeContentWidthPolicy`（含 `readingMaxWidth` 640–720dp）、`OrangeAdaptiveColumns(minItemWidth = ...)`、`OrangeSupportingPaneLayout`、`OrangeTabletopLayout`、`OrangeAdaptiveSheet`，以及可聚焦/可调宽 `OrangeTwoPaneLayout`（含 `OrangePaneFocusToggleButton`、`Alt+\` / `Ctrl+\` 快捷键、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore`）、大屏等比扩列 `OrangeDataTable` 与 `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` 实体遮挡铰链避让。
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
 - **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
-- **动态品牌色系统**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设），并支持 Android 12+ 壁纸动态取色。
+- **动态品牌色与多语言（`OrangeStrings`）**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设）与 Android 12+ 壁纸动态取色；内置 `OrangeStrings` / `LocalOrangeStrings`（`Chinese` / `English` 预设）与 `@Immutable` 列表包装 `OrangeImmutableList`。
 - **85+ 全场景组件**：涵盖胶囊柱图/圆环/仪表盘/热力图等可视化套件、AI 对话气泡/代码块、音频条/媒体网格/文件附件、公告横幅/结果页、筛选条/折叠面板/树形目录/分页器，以及月历区间选、时间线与预测性返回导航栈。
 
 ---
@@ -114,10 +114,10 @@ flowchart TD
 
 | 模块 | 职责 | 源码目录 |
 |---|---|---|
-| `orange-core` | 双态与动态种子色板、字阶栅格、G2 平滑圆角、原子弹簧、`Modifier.Node` 过界回弹/按压、`WindowManager` 铰链姿态、触感封装 | [orange-core](orange-core) |
+| `orange-core` | 双态与动态种子色板、`OrangeStrings` 多语言文案、`OrangeImmutableList` 稳定集合、字阶栅格、G2 平滑圆角、原子弹簧、`Modifier.Node` 过界回弹/按压、`WindowManager` 铰链姿态、触感封装 | [orange-core](orange-core) |
 | `orange-glass` | 基于 `Modifier.Node` 的实时 AGSL 液态玻璃、跟手镜面高光、`OrangeTouchLight` 点触光感、`High / Balanced / LowPower` 降采样档位、组合树防循环隔离 | [orange-glass](orange-glass) |
 | `orange-ui` | 同窗浮层宿主（`OrangeOverlayHost` / `OrangeOverlayPortal`）、卡片、按钮、列表、头像、指标卡、步进器、OTP、文本域、AI 输入底栏、滚轮选择器、弹窗/面板/操作表/大图预览 | [orange-ui](orange-ui) |
-| `orange-preference` | 分组设置容器与 11+ 类开箱即用设置项（文本、跳转、操作、输入、步进、单选弹窗、开关、复选、单选、滑块、下拉） | [orange-preference](orange-preference) |
+| `orange-preference` | 分组设置容器、`LazyListScope.orangePreferenceCategory` 回收分组 DSL、大屏 `Form` 限宽与 11+ 类设置项（含密码/校验文本输入与 `OrangeAdaptiveSheet` 单选） | [orange-preference](orange-preference) |
 | `orange-navigation` | `OrangeAdaptiveScaffold`、Duo 右侧竖向胶囊与右下角热区钮、滚动自动收纳与拖拽扫选、`OrangeModalDrawer`、双栏与响应式网格、`OrangeNavHost` | [orange-navigation](orange-navigation) |
 | `catalog` | 交互式组件展厅演示 App 与 Compose UI 自动化测试 | [catalog](catalog) |
 

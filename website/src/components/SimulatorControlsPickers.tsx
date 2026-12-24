@@ -104,27 +104,25 @@ export function SimulatorOverlaysPanel(props: {
           { kind: 'sheet' as const, label: 'L4 操作表' },
           { kind: 'dialog' as const, label: 'L4 玻璃弹窗' },
           { kind: 'bottomSheet' as const, label: '底部面板' },
+          { kind: 'adaptiveSheet' as const, label: '自适应面板' },
           { kind: 'drawer' as const, label: '模态抽屉' },
+          { kind: 'loading' as const, label: '加载遮罩' },
         ].map((btn) => (
           <button
             key={btn.kind}
             type="button"
             onClick={() => onOpenOverlay(btn.kind)}
             className="rounded-full py-2.5 text-xs font-semibold transition-[opacity] duration-150 hover:opacity-90"
-            style={{ backgroundColor: accent, color: onAccent }}
+            style={
+              btn.kind === 'loading'
+                ? { backgroundColor: simDark ? '#24252B' : '#E5E7EE', color: textPrimary }
+                : { backgroundColor: accent, color: onAccent }
+            }
           >
             {btn.label}
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => onOpenOverlay('loading')}
-        className="w-full rounded-full py-2.5 text-xs font-semibold"
-        style={{ backgroundColor: simDark ? '#24252B' : '#E5E7EE', color: textPrimary }}
-      >
-        唤起全局加载遮罩（LoadingOverlay）
-      </button>
     </div>
   )
 }

@@ -119,3 +119,41 @@ Modifier.orangeTouchLight(
     shape = G2RoundedCornerShape(14.dp),
 )
 ```
+
+---
+
+## 6. 国际化文案（`OrangeStrings`）与稳定不可变集合
+
+### 多语言文案注入（`OrangeStrings` / `LocalOrangeStrings`）
+
+`orange-core` 提供 `@Immutable data class OrangeStrings`，覆盖 52 项跨组件通用操作、浮层关闭、输入/控制、选择/排序、日历/分页、下拉刷新与折叠屏导航/分栏无障碍文案，内置 `OrangeStrings.Chinese`（默认，与既有组件中文标签 1:1 对齐）与 `OrangeStrings.English` 两套预设：
+
+```kotlin
+// 方式 1：直接切换为内置英文预设
+OrangeTheme(strings = OrangeStrings.English) {
+    MyAppContent()
+}
+
+// 方式 2：基于预设按需覆写个别文案（%d 占位符需使用 Locale.ROOT 格式化）
+val customStrings = OrangeStrings.Chinese.copy(
+    focusDetail = "展开阅读",
+    restoreSplit = "退出全屏",
+)
+OrangeTheme(strings = customStrings) {
+    val label = OrangeTheme.strings.confirm // 或 LocalOrangeStrings.current.confirm
+}
+```
+
+> **兼容性说明**：部分浮层 API（如 `OrangeDialog`、`OrangeActionSheet`）仍保留 `null` 代表「隐藏按钮」的语义契约；传入自定义文案时沿用显式参数覆盖即可。
+
+### 稳定集合包装与 `Saver` 稳定性（`OrangeImmutableList`）
+
+为避免标准 `List<T>` 在跨模块 Compose 参数中触发不稳定判定，`orange-core` 提供 `@Immutable` 只读列表包装器，并在 `compose_compiler_config.conf` 中补充 `androidx.compose.runtime.saveable.Saver` 稳定性规则：
+
+```kotlin
+val tabs = orangeImmutableListOf("概览", "控件", "列表", "设置")
+val items = dynamicList.toOrangeImmutableList() // 已是 OrangeImmutableList 时直接复用
+```
+
+- 构造时执行防御性复制并以只读视图托管，外部修改源集合不会污染已包装实例。
+- 空集合复用统一空实例，且保持标准 `List` 结构化 `equals` / `hashCode` / `toString` 语义。

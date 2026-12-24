@@ -1,32 +1,44 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Loader2, X } from 'lucide-react'
+import type { FormFactor } from './SimulatorTabs'
 
-export type OverlayKind = 'sheet' | 'dialog' | 'bottomSheet' | 'drawer' | 'loading' | null
+export type OverlayKind = 'sheet' | 'dialog' | 'bottomSheet' | 'adaptiveSheet' | 'drawer' | 'loading' | null
 
 interface SimulatorOverlaysProps {
+  formFactor: FormFactor
   simDark: boolean
   accent: string
   onAccent: string
   glassPillStyle: CSSProperties
   toastMsg: string | null
   activeOverlay: OverlayKind
+  supportingOpen?: boolean
+  supportingContent?: ReactNode
+  onCloseSupporting?: () => void
   onCloseOverlay: () => void
   onAction: (label: string) => void
 }
 
 export function SimulatorOverlays({
+  formFactor,
   simDark,
   accent,
   onAccent,
   glassPillStyle,
   toastMsg,
   activeOverlay,
+  supportingOpen = false,
+  supportingContent,
+  onCloseSupporting,
   onCloseOverlay,
   onAction,
 }: SimulatorOverlaysProps) {
   const primaryText = simDark ? '#F3F4F8' : '#15161A'
   const secondaryText = simDark ? '#8E93A2' : '#656976'
   const hairline = simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'
+  const secondaryBg = simDark ? '#25262C' : '#E7E9F0'
+  const useSideSheet = formFactor === 'fold' || formFactor === 'tablet'
+  const [adaptiveFilter, setAdaptiveFilter] = useState<'all' | 'glass' | 'fold' | 'a11y'>('all')
 
   return (
     <>
@@ -142,6 +154,118 @@ export function SimulatorOverlays({
             >
               完成关闭
             </button>
+          </div>
+        </div>
+      )}
+
+      {activeOverlay === 'adaptiveSheet' && (
+        <div
+          className={`absolute inset-0 z-40 flex bg-black/38 ${useSideSheet ? 'justify-end' : 'items-end justify-center'}`}
+          onClick={onCloseOverlay}
+        >
+          <div
+            style={{
+              ...glassPillStyle,
+              borderRadius: useSideSheet ? '24px 0 0 24px' : '26px 26px 0 0',
+            }}
+            className={useSideSheet ? `flex h-full flex-col justify-between p-5 ${formFactor === 'tablet' ? 'w-80' : 'w-72'}` : 'w-full max-w-[440px] p-5'}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              {!useSideSheet && <div className="mx-auto mb-3 h-1 w-9 rounded-full" style={{ backgroundColor: hairline }} />}
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: primaryText }}>
+                    自适应面板 · OrangeAdaptiveSheet
+                  </div>
+                  <div
+                    className="mt-1 inline-flex rounded-full px-2 py-0.5 font-mono text-[10px] font-medium"
+                    style={{ backgroundColor: `${accent}1A`, color: accent }}
+                  >
+                    {useSideSheet ? `${formFactor === 'tablet' ? '平板' : '折叠屏'} → 右侧 SideSheet` : '直板屏 → 底部 BottomSheet'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="关闭自适应面板"
+                  onClick={onCloseOverlay}
+                  className="rounded-full p-1"
+                  style={{ color: secondaryText }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {([
+                  { id: 'all', label: '全部' },
+                  { id: 'glass', label: '液态玻璃' },
+                  { id: 'fold', label: '折叠屏' },
+                  { id: 'a11y', label: '无障碍' },
+                ] as const).map((item) => {
+                  const active = adaptiveFilter === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAdaptiveFilter(item.id)}
+                      className="rounded-full px-3 py-1 text-xs font-medium transition-[background-color,color] duration-150"
+                      style={{
+                        backgroundColor: active ? accent : secondaryBg,
+                        color: active ? onAccent : primaryText,
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onAction(`自适应面板（${adaptiveFilter}）`)}
+              className="mt-5 w-full rounded-full py-2.5 text-xs font-semibold"
+              style={{ backgroundColor: accent, color: onAccent }}
+            >
+              完成
+            </button>
+          </div>
+        </div>
+      )}
+
+      {supportingOpen && supportingContent && (
+        <div
+          className="absolute inset-0 z-40 flex items-end justify-center bg-black/38"
+          onClick={onCloseSupporting}
+        >
+          <div
+            style={{ ...glassPillStyle, borderRadius: '26px 26px 0 0' }}
+            className="w-full max-w-[440px] p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-2.5 h-1 w-9 rounded-full" style={{ backgroundColor: hairline }} />
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold" style={{ color: primaryText }}>
+                  参数面板
+                </span>
+                <span
+                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-medium"
+                  style={{ backgroundColor: `${accent}1A`, color: accent }}
+                >
+                  BottomSheet
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="隐藏面板"
+                onClick={onCloseSupporting}
+                className="rounded-full p-1"
+                style={{ color: secondaryText }}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {supportingContent}
           </div>
         </div>
       )}

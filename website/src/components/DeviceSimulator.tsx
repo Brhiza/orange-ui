@@ -9,7 +9,7 @@ import {
   type NavStyleMode,
 } from './SimulatorNavBars'
 import { SimulatorOverlays, type OverlayKind } from './SimulatorOverlays'
-import { SimulatorTabs, type DeviceTabId, type FormFactor } from './SimulatorTabs'
+import { GlassInspectorPanel, SimulatorTabs, type DeviceTabId, type FormFactor, type GlassQualityMode } from './SimulatorTabs'
 
 interface DeviceSimulatorProps {
   formFactor: FormFactor
@@ -41,6 +41,9 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
   const [tab, setTab] = useState<DeviceTabId>('glass')
   const [cornerPx, setCornerPx] = useState(20)
   const [touchLight, setTouchLight] = useState(true)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
+  const [glassQuality, setGlassQuality] = useState<GlassQualityMode>('HIGH')
+  const [specularEnabled, setSpecularEnabled] = useState(true)
   const [stepperVal, setStepperVal] = useState(4)
   const [sliderVal, setSliderVal] = useState(72)
   const [otpVal, setOtpVal] = useState('4829')
@@ -52,6 +55,11 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
 
   const accent = simDark ? seed.darkHex : seed.hex
   const onAccent = simDark ? seed.onDarkAccent : seed.onAccent
+  const cardBg = simDark ? '#141416' : '#FFFFFF'
+  const secondaryBg = simDark ? '#202126' : '#ECEEF3'
+  const textPrimary = simDark ? '#F3F4F8' : '#15161A'
+  const textSecondary = simDark ? '#8E93A2' : '#656976'
+  const divider = simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'
   const activeTabItem = SIM_NAV_ITEMS.find((i) => i.id === tab) ?? SIM_NAV_ITEMS[0]
   const isPhone = formFactor === 'phone'
   const isFold = formFactor === 'fold'
@@ -219,6 +227,12 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
               onTouchLightChange={setTouchLight}
               autoMinimize={navMinimized}
               onAutoMinimizeChange={onNavMinimizedChange}
+              inspectorOpen={inspectorOpen}
+              onToggleInspector={() => setInspectorOpen((v) => !v)}
+              glassQuality={glassQuality}
+              onGlassQualityChange={setGlassQuality}
+              specularEnabled={specularEnabled}
+              onSpecularEnabledChange={setSpecularEnabled}
               stepperVal={stepperVal}
               onStepperChange={setStepperVal}
               sliderVal={sliderVal}
@@ -285,12 +299,34 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
       )}
 
       <SimulatorOverlays
+        formFactor={formFactor}
         simDark={simDark}
         accent={accent}
         onAccent={onAccent}
         glassPillStyle={glassPillStyle}
         toastMsg={toastMsg}
         activeOverlay={activeOverlay}
+        supportingOpen={tab === 'glass' && isPhone && inspectorOpen}
+        onCloseSupporting={() => setInspectorOpen(false)}
+        supportingContent={
+          <GlassInspectorPanel
+            simDark={simDark}
+            accent={accent}
+            onAccent={onAccent}
+            cardBg={cardBg}
+            secondaryBg={secondaryBg}
+            textPrimary={textPrimary}
+            textSecondary={textSecondary}
+            divider={divider}
+            glassTier={glassTier}
+            cornerPx={cornerPx}
+            onCornerChange={setCornerPx}
+            glassQuality={glassQuality}
+            onGlassQualityChange={setGlassQuality}
+            specularEnabled={specularEnabled}
+            onSpecularEnabledChange={setSpecularEnabled}
+          />
+        }
         onCloseOverlay={() => setActiveOverlay(null)}
         onAction={(label) => {
           setActiveOverlay(null)
