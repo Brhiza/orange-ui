@@ -20,12 +20,23 @@
 提交 PR 前请在仓库根目录跑通以下校验：
 
 ```sh
-# 1. 全量单元测试 + Release 构建 + 本地发布 + Compose 稳定性报告
-./gradlew testDebugUnitTest assembleRelease publishToMavenLocal -Porange.composeReports=true
+# 1. 全量单元测试 + Lint + androidTest 编译 + Release 构建 + 本地发布
+./gradlew testDebugUnitTest lintDebug :catalog:compileDebugAndroidTestKotlin assembleRelease publishToMavenLocal
 
-# 2. 检查是否产生非跳过可重启组件（输出为空代表全部通过）
-grep -rn "^restartable fun " orange-*/build/compose_compiler/*-composables.txt | grep -v "skippable"
+# 2. 生成全量非增量 Compose 稳定性报告（避免增量缓存产生截断/陈旧报告）
+./gradlew :orange-core:compileReleaseKotlin :orange-glass:compileReleaseKotlin :orange-ui:compileReleaseKotlin :orange-preference:compileReleaseKotlin :orange-navigation:compileReleaseKotlin -Porange.composeReports=true -Pkotlin.incremental=false --rerun-tasks
 
-# 3. 如有 UI 或手势改动，请在模拟器或真机通过 UI 自动化测试
+# 3. 检查是否产生非跳过命名可重启组件（且确认 CSV 非空）
+python3 - <<'PY'
+import csv, sys
+for mod in ["orange-core", "orange-glass", "orange-ui", "orange-preference", "orange-navigation"]:
+    rows = list(csv.DictReader(open(f"{mod}/build/compose_compiler/{mod}_release-composables.csv", encoding="utf-8")))
+    assert rows, f"Empty report for {mod}"
+    bad = [r["name"] for r in rows if r["restartable"] == "1" and r["skippable"] == "0"]
+    assert not bad, f"{mod} non-skippable: {bad}"
+print("Compose skippability OK")
+PY
+
+# 4. 如有 UI 或手势改动，请在模拟器或真机通过 UI 自动化测试
 ./gradlew :catalog:connectedDebugAndroidTest
 ```

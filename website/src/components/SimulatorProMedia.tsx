@@ -191,7 +191,7 @@ export function SimulatorProMedia({ accent, simDark }: SimulatorProMediaProps) {
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium" style={{ color: textPrimary }}>
-              orange-ui-1.1.0-release.aar
+              orange-ui-0.5.0-alpha03.aar
             </div>
             <div className="text-[10px]" style={{ color: textSecondary }}>
               3.8 MB · Compose Strong Skipping

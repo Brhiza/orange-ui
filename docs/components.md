@@ -20,7 +20,8 @@
 | `OrangeModalDrawer` | `orange-navigation` | 同窗实时玻璃模态侧滑抽屉，支持手势关闭 |
 | `OrangeNavHost` | `orange-navigation` | 轻量栈式路由容器，带视差弹簧与 Android 14+ 预测性返回手势 |
 | `OrangePermanentSidebar` | `orange-navigation` | 平板横屏（`>= 900dp`）左侧 `224dp` 常驻宽侧边栏，支持头部标题与徽标 |
-| `OrangeClassicBottomBar / Rail` | `orange-navigation` | OriginOS 7 原版通栏贴底栏与折叠屏左侧 `80dp` 全高贴边侧栏 |
+| `OrangeClassicBottomBar` / `OrangeClassicNavigationRail` | `orange-navigation` | OriginOS 7 原版通栏贴底栏与折叠屏左侧 `80dp` 全高贴边侧栏 |
+| `OrangeCanvasSideSplitLayout` | `orange-navigation` | 画布主区与侧边工具栏分栏容器（宽屏侧并排 / 窄屏可切换） |
 | `OrangeBreadcrumb` | `orange-ui` | 可横向滚动路径面包屑导航，支持点击历史层级回跳 |
 
 ---
@@ -106,12 +107,12 @@
 | `OrangeTooltipBox` | 包裹任意锚点的长按解释气泡（1.8 秒自动消隐） |
 | `OrangeImageViewer` | 全屏同窗预览浮层（零图片库依赖），支持双指缩放、双击放大、平移夹紧、下拉关闭及自动白色状态栏图标 |
 | `OrangeFloatingToolbar` | `54dp` 最小高度悬浮玻璃多动作工具栏（窄屏自动横向滚动） |
-| `OrangeHudPill` / `OrangeLoadingPill` | 轻量悬浮状态读数胶囊与带环形加载+取消动作的加载胶囊 |
+| `OrangeHudPill` / `OrangeLoadingPill` / `OrangeHudSegmentedPill` | 轻量悬浮状态读数胶囊、带环形加载+取消动作的加载胶囊与分段 HUD 切换胶囊 |
 | `OrangeSnackbarHost` / `OrangeToast` | 玻璃底部提示条（支持 Action 撤销按钮）与轻量中心悬浮提示 |
 | `OrangeBannerTip` | 4 种语义顶部提示横幅（支持关闭与操作链接） |
 | `OrangePullToRefreshBox` | 物理阻尼下拉刷新容器（支持刷新阈值震动确认） |
 | `OrangeSwipeActionRow` | 左滑弹性展开操作胶囊的行容器 |
-| `OrangeLinearProgressIndicator` / `Circular` | 确定态与无限流动/旋转加载指示器 |
+| `OrangeLinearProgressIndicator` / `OrangeCircularProgressIndicator` | 确定态与无限流动/旋转加载指示器 |
 | `OrangeEmptyState` | 空数据占位引导（标题、描述与主操作按钮） |
 | `OrangeLoadingOverlay` | 同窗 `L4` 液态玻璃加载遮罩（支持取消按钮与 `Esc` 退层） |
 
@@ -120,6 +121,7 @@
 ## 六、设置页组件（`orange-preference`）
 
 - `OrangePreferenceCategory`：自动包裹 `OrangeCard` 与组标题/底部注解。
+- `OrangePreferenceDivider`：设置行之间的系统级细分割线（默认对齐卡片水平内边距）。
 - `OrangePreferenceRow`：通用设置行骨架（统一触达高度、图标与文字槽位）。
 - `OrangeTextPreference` / `OrangeNavigationPreference` / `OrangeActionPreference`：信息展示、跳转详情与可执行动作行。
 - `OrangeTextInputPreference` / `OrangeStepperPreference` / `OrangeSingleChoiceDialogPreference`：弹窗输入、行内步进与单选弹窗设置项。
@@ -154,3 +156,25 @@
 | `OrangeAccordion` | 分组折叠手风琴列表（支持单展开或多展开及物理弹簧显隐） |
 | `OrangeTreeView` | 多层级树形目录视图（缩进层级、折叠箭头、节点角标与选中底纹） |
 | `OrangePagination` | 智能 `…` 省略号收拢的分页器胶囊条 |
+
+---
+
+## 八、核心宿主、主题与 `remember*` 状态工厂
+
+| 导出符号 | 所在模块 | 说明 |
+|---|---|---|
+| `OrangeTheme` | `orange-core` | 根主题容器，提供双态/种子/动态色板、字阶、质感、触感与 `windowInfo` |
+| `OrangeNoSystemOverscroll` | `orange-core` | 禁用系统默认过界波纹，配合 `orangeOverScroll()` 实现统一物理回弹 |
+| `OrangeImmersiveSystemBarsEffect` | `orange-core` | 沉浸式状态栏/导航栏图标对比度与显隐副作用 |
+| `rememberOrangeWindowInfo` | `orange-core` | 监听窗口断点、横屏矮屏与 `WindowManager` 硬件铰链姿态 |
+| `rememberOrangeHaptics` | `orange-core` | 获取受 `LocalOrangeHapticsEnabled` 控制的触感反馈句柄 |
+| `rememberOrangeTopAppBarScrollBehavior` | `orange-core` | 顶栏大标题折叠与滚动重叠状态控制器 |
+| `OrangeGlassSourceBox` | `orange-glass` | 实时 AGSL 玻璃背景采集源容器 |
+| `rememberOrangeGlassBackdrop` | `orange-glass` | 创建与背景采集源绑定的 `OrangeGlassBackdropState` |
+| `OrangeOverlayPortal` | `orange-ui` | 同窗实时玻璃浮层挂载入口（自动接入 `OrangeOverlayHost` 与防递归隔离） |
+| `rememberOrangeOverlayHostState` | `orange-ui` | 创建同窗浮层宿主状态 |
+| `rememberOrangeSnackbarHostState` | `orange-ui` | 创建玻璃底部提示条宿主状态 |
+| `rememberOrangeSwipeActionState` | `orange-ui` | 控制 `OrangeSwipeActionRow` 展开/收起状态 |
+| `rememberOrangeDrawerState` | `orange-navigation` | 控制 `OrangeModalDrawer` 开关与动画状态 |
+| `rememberOrangeNavScrollBehavior` | `orange-navigation` | 导航胶囊滚动自动收纳/展开控制器 |
+| `rememberOrangeNavStack` | `orange-navigation` | 创建轻量栈式路由状态（配合 `OrangeNavHost`） |

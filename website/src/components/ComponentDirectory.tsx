@@ -49,7 +49,7 @@ export function ComponentDirectory() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">全量组件与模块目录</h2>
           <p className="mt-1 text-sm text-[var(--orange-text-secondary)]">
-            5 个独立库模块 · 全组件 100% Compose Skippable
+            5 个独立库模块 · 179/179 命名组件可跳过（Strong Skipping）
           </p>
         </div>
 
@@ -164,7 +164,7 @@ export function ComponentDirectory() {
           >
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-[var(--orange-text)]">
-                Gradle 接入（JitPack）
+                Gradle 接入（GitHub Pages Maven）
               </div>
               <button
                 type="button"

@@ -66,7 +66,7 @@ export const INPUT_AND_OVERLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeButton / IconButton',
     module: 'orange-ui',
     category: '表单输入',
-    summary: '44dp+ 4 样式按钮（Primary / Secondary / Glass / Danger），含悬停态',
+    summary: '44dp+ 6 样式按钮（Primary / Secondary / Destructive / Glass / Outlined / Ghost），含 loading 与悬停态',
     snippet: `OrangeButton(
     text = "立即应用",
     style = OrangeButtonStyle.Primary,
@@ -106,8 +106,8 @@ OrangeSwitch(checked = enabled, onCheckedChange = { enabled = it })`,
     module: 'orange-ui',
     category: '表单输入',
     summary: '连续滑块、齿轮刻度滑块与双端区间范围滑块',
-    snippet: `OrangeGearSlider(value = gear, onValueChange = { gear = it }, steps = 4)
-OrangeRangeSlider(value = range, onValueChange = { range = it })`,
+    snippet: `OrangeSlider(value = gear, onValueChange = { gear = it }, steps = 4)
+OrangeRangeSlider(values = range, onValueChange = { range = it })`,
   },
   {
     name: 'OrangeDate / Time / ColorPicker',
@@ -137,9 +137,12 @@ OrangeColorPicker(color = color, onColorChange = { color = it })`,
     summary: '同窗 L4 实时玻璃操作菜单，含危险项、取消胶囊与 Esc 关闭',
     snippet: `OrangeActionSheet(
     visible = sheetOpen,
-    title = "导出配置",
-    actions = listOf(OrangeSheetAction("保存本地"), OrangeSheetAction("清除缓存", destructive = true)),
     onDismissRequest = { sheetOpen = false },
+    title = "导出配置",
+    items = listOf(
+        OrangeActionSheetItem(title = "保存本地", onClick = onSave),
+        OrangeActionSheetItem(title = "清除缓存", destructive = true, onClick = onClear),
+    ),
 )`,
   },
   {
@@ -191,7 +194,9 @@ OrangeColorPicker(color = color, onColorChange = { color = it })`,
     module: 'orange-ui',
     category: '浮层反馈',
     summary: '左滑弹性展开操作胶囊行、下拉刷新容器与玻璃提示条',
-    snippet: `OrangeSwipeActionRow(actionContent = { DeleteChip() }) { RowBody() }
+    snippet: `OrangeSwipeActionRow(
+    actions = listOf(OrangeSwipeAction(label = "删除", backgroundColor = colors.destructive, onClick = onDelete)),
+) { RowBody() }
 OrangePullToRefreshBox(isRefreshing = refreshing, onRefresh = ::reload) { List() }`,
   },
   {
@@ -206,7 +211,7 @@ OrangePullToRefreshBox(isRefreshing = refreshing, onRefresh = ::reload) { List()
 }`,
   },
   {
-    name: 'OrangeSwitch / DropdownPreference',
+    name: 'OrangeSliderPreference',
     module: 'orange-preference',
     category: '设置项',
     summary: '开关、跳转、复选、单选、滑块与同窗防溢出下拉全套设置行',
@@ -216,5 +221,89 @@ OrangePullToRefreshBox(isRefreshing = refreshing, onRefresh = ::reload) { List()
     valueRange = 8f..32f,
     onValueChange = { radius = it },
 )`,
+  },
+  {
+    name: 'OrangeMultiFilterBar',
+    module: 'orange-ui',
+    category: '表单输入',
+    summary: '横向可滚动多选筛选胶囊条，支持计数角标与无障碍选中语义',
+    snippet: `OrangeMultiFilterBar(
+    options = filterOptions,
+    selectedIds = selectedIds,
+    onToggle = { id -> toggle(id) },
+)`,
+  },
+  {
+    name: 'OrangeSideSheet',
+    module: 'orange-ui',
+    category: '浮层反馈',
+    summary: '折叠屏与平板侧边弹出面板，支持 Start/End 拖拽关闭与矮屏滚动',
+    snippet: `OrangeSideSheet(
+    visible = sideOpen,
+    onDismissRequest = { sideOpen = false },
+    title = "筛选参数",
+    scrollable = true,
+) { SheetBody() }`,
+  },
+  {
+    name: 'OrangeDatePickerDialog / TimePickerDialog',
+    module: 'orange-ui',
+    category: '浮层反馈',
+    summary: '封装 L4 玻璃 OrangeDialog 的开箱即用日期与时间选择弹窗',
+    snippet: `OrangeDatePickerDialog(
+    visible = dateOpen,
+    year = year,
+    month = month,
+    day = day,
+    onDismissRequest = { dateOpen = false },
+    onConfirm = { y, m, d -> updateDate(y, m, d) },
+)`,
+  },
+  {
+    name: 'OrangeContextMenuBox / OrangePopover',
+    module: 'orange-ui',
+    category: '浮层反馈',
+    summary: '长按/右键上下文菜单锚点容器与通用同窗 L4 浮层卡片',
+    snippet: `OrangeContextMenuBox(
+    expanded = menuOpen,
+    onDismissRequest = { menuOpen = false },
+    items = menuItems,
+) { AnchorContent() }`,
+  },
+  {
+    name: 'OrangeCarousel / OrangeCircularGauge',
+    module: 'orange-ui',
+    category: '表单输入',
+    summary: '横向轮播容器与交互式圆形参数旋钮（别名 OrangeParameterDial）',
+    snippet: `OrangeCarousel(pageCount = 3, height = 120.dp) { page -> Slide(page) }
+OrangeParameterDial(
+    label = "对比度",
+    valueFraction = v,
+    valueText = "45%",
+    selected = true,
+    isModified = v != 0f,
+    onClick = onSelect,
+    icon = { tint -> IconDot(tint) },
+)`,
+  },
+  {
+    name: 'OrangeSplitButton / ExtendedFAB / TriState',
+    module: 'orange-ui',
+    category: '表单输入',
+    summary: '分裂胶囊按钮、可扩展悬浮动作钮与三态半选复选框',
+    snippet: `OrangeSplitButton(text = "导出", onPrimaryClick = onExport, onSecondaryClick = onMore)
+OrangeExtendedFloatingActionButton(text = "新建任务", icon = { Icon() }, onClick = onCreate)
+OrangeTriStateCheckbox(state = triState, onClick = onToggle)`,
+  },
+  {
+    name: 'OrangeAction / TextInput / StepperPreference',
+    module: 'orange-preference',
+    category: '设置项',
+    summary: '动作行、弹窗输入行、行内步进、复选与单选弹窗设置项（基于 OrangePreferenceRow）',
+    snippet: `OrangeCheckboxPreference(title = "预发布通道", checked = beta, onCheckedChange = onBeta)
+OrangeTextInputPreference(title = "设备备注名", value = alias, onValueChange = onAlias)
+OrangeStepperPreference(title = "缓存上限", value = mb, range = 128..2048, step = 128, onValueChange = onMb)
+OrangeSingleChoiceDialogPreference(title = "同步策略", options = modes, selectedIndex = idx, onSelectedIndexChange = onIdx)
+OrangeActionPreference(title = "执行配置自检", onClick = onCheck)`,
   },
 ]

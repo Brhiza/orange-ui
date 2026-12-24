@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +102,7 @@ internal fun ComponentsBasicTab(
         placeholder = "搜索控件",
         leadingIcon = {
             Image(
-                imageVector = Icons.Rounded.Search,
+                imageVector = CatalogIcons.Search,
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(colors.textTertiary),
                 modifier = Modifier.size(18.dp),
@@ -185,7 +178,7 @@ internal fun ComponentsBasicTab(
             Box {
                 OrangeIconButton(onClick = { onToolbarAction("打开消息通知") }, useGlass = false) {
                     Image(
-                        imageVector = Icons.Rounded.Notifications,
+                        imageVector = CatalogIcons.Notifications,
                         contentDescription = "消息通知",
                         colorFilter = ColorFilter.tint(colors.textPrimary),
                         modifier = Modifier.size(18.dp),
@@ -199,7 +192,7 @@ internal fun ComponentsBasicTab(
             Box {
                 OrangeIconButton(onClick = { onToolbarAction("打开分享") }, useGlass = false) {
                     Image(
-                        imageVector = Icons.Rounded.Share,
+                        imageVector = CatalogIcons.Share,
                         contentDescription = "分享",
                         colorFilter = ColorFilter.tint(colors.textPrimary),
                         modifier = Modifier.size(18.dp),
@@ -246,7 +239,7 @@ internal fun ComponentsBasicTab(
                 size = 44.dp,
             ) {
                 Image(
-                    imageVector = Icons.Rounded.Add,
+                    imageVector = CatalogIcons.Add,
                     contentDescription = "新建",
                     colorFilter = ColorFilter.tint(colors.onPrimary),
                     modifier = Modifier.size(20.dp),
@@ -256,7 +249,7 @@ internal fun ComponentsBasicTab(
                 text = "新建任务",
                 icon = {
                     Image(
-                        imageVector = Icons.Rounded.Add,
+                        imageVector = CatalogIcons.Add,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(colors.onPrimary),
                         modifier = Modifier.size(18.dp),
@@ -272,7 +265,7 @@ internal fun ComponentsBasicTab(
                     label = "编辑",
                     icon = {
                         Image(
-                            imageVector = Icons.Rounded.Edit,
+                            imageVector = CatalogIcons.Edit,
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(colors.textPrimary),
                             modifier = Modifier.size(18.dp),
@@ -284,7 +277,7 @@ internal fun ComponentsBasicTab(
                     label = "复制",
                     icon = {
                         Image(
-                            imageVector = Icons.Rounded.ContentCopy,
+                            imageVector = CatalogIcons.ContentCopy,
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(colors.textPrimary),
                             modifier = Modifier.size(18.dp),
@@ -296,7 +289,7 @@ internal fun ComponentsBasicTab(
                     label = "分享",
                     icon = {
                         Image(
-                            imageVector = Icons.Rounded.Share,
+                            imageVector = CatalogIcons.Share,
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(colors.primary),
                             modifier = Modifier.size(18.dp),

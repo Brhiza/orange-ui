@@ -8,7 +8,7 @@
 [![API](https://img.shields.io/badge/API-26%2B%20(AGSL%2033%2B)-green.svg)](https://developer.android.com/about/versions/13)
 
 面向 Android **手机、折叠屏与平板**的 Jetpack Compose UI 组件库，灵感来自 OriginOS 7 与 iPhone Duo。  
-**零 Material 3 依赖**，支持 **Duo 液态胶囊 / OS7 原版贴边**双风格导航，全组件通过 Compose 编译器稳定性审计（**100% Skippable**）。
+**零 Material 3 依赖**，支持 **Duo 液态胶囊 / OS7 原版贴边**双风格导航，179/179 命名可重启组件通过 Compose 编译器稳定性审计（Strong Skipping 模式下 **100% Skippable**；部分集合/范围参数仍建议调用方保持引用稳定）。
 
 > 🌐 **在线交互展示台**：[brhiza.github.io/orange-ui](https://brhiza.github.io/orange-ui/)（网页实时切换 **直板手机 / 折叠屏 / 平板横屏**、Duo / OS7 原版导航、纯黑 OLED 与 85+ 组件速查）
 

@@ -11,7 +11,7 @@ All notable changes to **Orange UI（橘子）** are documented in this file.
 ### 五形态多端体验统一对齐与实机复检
 - **统一自适应规格源（`orange-core`）**：新增 `OrangeHeightClass`、`OrangeFormFactor`、`OrangeAdaptiveSpec`、`LocalOrangeSuppressStatusBarsPadding` 与 `resolveOrangeSidePanelWidth`，集中收敛直板竖屏、横屏矮屏、折叠屏展开、平板竖/横屏的页边距、阅读/表单限宽、浮层尺寸与推荐列数，并修正横屏矮屏误触发常驻 `224dp` 侧栏与 `isFoldInner` 的判定。
 - **导航与浮层跨端一致（`orange-navigation` / `orange-ui`）**：横屏矮屏自动切换紧凑单行顶栏与紧凑纯图标侧栏；平板常驻宽侧栏下将 `hotCornerAction` 统一迁至内容区右下角并自动预留 `84dp`/`76dp` 避让槽（新增 `sidebarFooter` 插槽）；`TABLETOP` 下半屏自动抑制重复状态栏留白；全端顶栏、底栏与浮层补齐横向挖孔避让与动态高度上限，`OrangeSideSheet` 新增 `scrollable` 支持矮屏滚动，深色选中胶囊增强主题色对比度，`OrangeCodeBlock` 新增横滑边缘渐隐，`MainActivity` 关闭 API 29+ 导航栏强制对比度白条。
-- **实机视觉与连接测试**：基于 Android 16 ARM64 硬件 GPU 模拟器完成直板浅/深、横屏矮屏、折叠屏展开、平板竖屏与平板横屏全形态截图复检，修复深色开关/滑块圆钮、玻璃 `L1`/`L4` 透明度与轮廓、`OrangeDonutChart` 双端圆帽角度与宽屏图例限宽、`OrangeNoticeBar` 右缘渐隐、`OrangeCircularGauge` 指示点等视觉缺陷；`connectedDebugAndroidTest` 6/6 全绿，`176/176` Compose 可跳过（`NON_SKIP=0`）。
+- **实机视觉与连接测试**：基于 Android 16 ARM64 硬件 GPU 模拟器完成直板浅/深、横屏矮屏、折叠屏展开、平板竖屏与平板横屏全形态截图复检，修复深色开关/滑块圆钮、玻璃 `L1`/`L4` 透明度与轮廓、`OrangeDonutChart` 双端圆帽角度与宽屏图例限宽、`OrangeNoticeBar` 右缘渐隐、`OrangeCircularGauge` 指示点等视觉缺陷；`connectedDebugAndroidTest` 6/6 全绿；非增量全量 Compose 报告下命名可重启组件 `179/179` 可跳过（`NON_SKIP=0`，基于 Strong Skipping 模式，部分集合/范围参数依赖引用相等性）。
 
 ### 深度 Review 修复与补齐
 - **核心与液态玻璃（`orange-core` / `orange-glass`）**：修复 `G2RoundedCornerShape` 切线方向与零尺寸守卫、提取 `scaleG2Corners`；补充 `OrangeColorScheme` 完整语义前景色与状态色（含 WCAG 对比度校验 `onWarning`）、`LocalOrangeContentColor` 与 `OrangeSpacing.MinTouchTarget`；修复 `OrangeGlassSpecs` L3 极性与 L4 模糊单调性；新增 API 31–32 `RenderEffect` 实时模糊路径、修复双重 alpha 叠加与 `orangeTouchLight` 浅色/禁用逻辑。

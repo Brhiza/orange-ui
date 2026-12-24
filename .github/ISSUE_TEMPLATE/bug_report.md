@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Orange UI 版本
-      placeholder: "例如：0.5.0-alpha01"
+      placeholder: "例如：0.5.0-alpha03"
     validations:
       required: true
   - type: input

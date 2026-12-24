@@ -38,7 +38,7 @@ dependencies {
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.foundation)
-    api(libs.androidx.compose.animation)
+    api(libs.androidx.compose.animation.core)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.window)
     testImplementation(libs.junit)
@@ -47,28 +47,9 @@ dependencies {
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = providers.gradleProperty("orange.group").get()
-            artifactId = "orange-core"
-            version = providers.gradleProperty("orange.version").get()
             pom {
                 name.set("Orange Core")
                 description.set("OriginOS 7 theme tokens, G2 corners, haptics, overscroll physics, and foldable hinge posture for Jetpack Compose.")
-                url.set("https://github.com/Brhiza/orange-ui")
-                licenses {
-                    license {
-                        name.set("The Apache License, Version 2.0")
-                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("Brhiza")
-                        name.set("Brhiza")
-                    }
-                }
-                scm {
-                    url.set("https://github.com/Brhiza/orange-ui")
-                }
             }
             afterEvaluate {
                 from(components["release"])

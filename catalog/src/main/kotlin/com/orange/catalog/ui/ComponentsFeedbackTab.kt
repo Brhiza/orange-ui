@@ -1,14 +1,24 @@
 package com.orange.catalog.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
@@ -17,8 +27,12 @@ import com.orange.navigation.rememberOrangeNavStack
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
+import com.orange.ui.OrangeContextMenuBox
 import com.orange.ui.OrangeEmptyState
+import com.orange.ui.OrangeMenuItem
+import com.orange.ui.OrangePopover
 import com.orange.ui.OrangeTooltipBox
+import com.orange.ui.OrangeVerticalDivider
 
 @Composable
 internal fun ComponentsFeedbackTab(
@@ -33,6 +47,9 @@ internal fun ComponentsFeedbackTab(
 ) {
     val colors = OrangeTheme.colors
     val navStack = rememberOrangeNavStack(0)
+    var contextMenuExpanded by remember { mutableStateOf(false) }
+    var popoverExpanded by remember { mutableStateOf(false) }
+    var popoverAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
     OrangeNavHost(
         state = navStack,
@@ -157,6 +174,58 @@ internal fun ComponentsFeedbackTab(
                         actionText = "新建条目",
                         onAction = onOpenSheet,
                     )
+                }
+
+                OrangeCard(modifier = Modifier.fillMaxWidth()) {
+                    BasicText(
+                        text = "上下文菜单、气泡卡片与竖分割线",
+                        style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OrangeContextMenuBox(
+                            expanded = contextMenuExpanded,
+                            onDismissRequest = { contextMenuExpanded = false },
+                            items = listOf(
+                                OrangeMenuItem("标记已读") { onShowToast() },
+                                OrangeMenuItem("置顶条目") { onShowSnackbar() },
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            OrangeButton(
+                                text = "上下文菜单",
+                                onClick = { contextMenuExpanded = true },
+                                style = OrangeButtonStyle.Secondary,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        OrangeVerticalDivider(modifier = Modifier.height(24.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            OrangeButton(
+                                text = "浮层卡片",
+                                onClick = { popoverExpanded = true },
+                                style = OrangeButtonStyle.Glass,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { popoverAnchorBounds = it.boundsInWindow() },
+                            )
+                            OrangePopover(
+                                expanded = popoverExpanded,
+                                onDismissRequest = { popoverExpanded = false },
+                                anchorBoundsInWindow = popoverAnchorBounds,
+                            ) {
+                                BasicText(
+                                    text = "同窗 L4 通用 Popover 卡片",
+                                    style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textPrimary)),
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

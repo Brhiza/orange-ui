@@ -15,15 +15,15 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://brhiza.github.io/orange-ui/maven") }
     }
 }
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Brhiza.orange-ui:orange-core:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-glass:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-ui:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-preference:0.5.0-alpha01")
-    implementation("com.github.Brhiza.orange-ui:orange-navigation:0.5.0-alpha01")
+    implementation("io.github.brhiza:orange-core:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-glass:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-ui:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-preference:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-navigation:0.5.0-alpha03")
 }`

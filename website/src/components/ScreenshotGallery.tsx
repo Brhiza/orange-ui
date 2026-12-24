@@ -67,7 +67,9 @@ export function ScreenshotGallery() {
                 onClick={() => setActiveTab(t.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                    const nextIdx = (idx + 1) % GALLERY_TABS.length
+                    e.preventDefault()
+                    const delta = e.key === 'ArrowRight' ? 1 : -1
+                    const nextIdx = (idx + delta + GALLERY_TABS.length) % GALLERY_TABS.length
                     setActiveTab(GALLERY_TABS[nextIdx].id)
                     tabRefs.current[nextIdx]?.focus()
                   }

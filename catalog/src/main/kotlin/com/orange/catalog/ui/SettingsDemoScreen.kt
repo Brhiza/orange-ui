@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,13 +35,18 @@ import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassQuality
 import com.orange.navigation.OrangeTwoPaneLayout
+import com.orange.preference.OrangeActionPreference
+import com.orange.preference.OrangeCheckboxPreference
 import com.orange.preference.OrangeDropdownPreference
 import com.orange.preference.OrangeNavigationPreference
 import com.orange.preference.OrangePreferenceCategory
 import com.orange.preference.OrangePreferenceDivider
 import com.orange.preference.OrangeRadioPreference
+import com.orange.preference.OrangeSingleChoiceDialogPreference
 import com.orange.preference.OrangeSliderPreference
+import com.orange.preference.OrangeStepperPreference
 import com.orange.preference.OrangeSwitchPreference
+import com.orange.preference.OrangeTextInputPreference
 import com.orange.preference.OrangeTextPreference
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeTopAppBar
@@ -83,6 +86,12 @@ fun SettingsDemoScreen(
     var selectedCategory by rememberSaveable { mutableIntStateOf(0) }
     var showDetailOnCompact by rememberSaveable { mutableStateOf(false) }
     var demoScale by rememberSaveable { mutableFloatStateOf(1f) }
+    var betaChannel by rememberSaveable { mutableStateOf(false) }
+    var deviceAlias by rememberSaveable { mutableStateOf("Fold6 主力机") }
+    var cacheLimitMb by rememberSaveable { mutableIntStateOf(512) }
+    var syncModeIdx by rememberSaveable { mutableIntStateOf(1) }
+    var actionCount by rememberSaveable { mutableIntStateOf(0) }
+    val syncModes = listOf("仅 Wi-Fi", "智能同步", "始终后台")
 
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
@@ -220,6 +229,46 @@ fun SettingsDemoScreen(
                             },
                         )
                     }
+
+                    OrangePreferenceCategory(title = "扩展设置项") {
+                        OrangeCheckboxPreference(
+                            title = "预发布通道",
+                            summary = "接收 alpha 新特性校验通知",
+                            checked = betaChannel,
+                            onCheckedChange = { betaChannel = it },
+                        )
+                        OrangePreferenceDivider()
+                        OrangeTextInputPreference(
+                            title = "设备备注名",
+                            value = deviceAlias,
+                            onValueChange = { deviceAlias = it },
+                            placeholder = "输入设备备注",
+                            maxLength = 20,
+                        )
+                        OrangePreferenceDivider()
+                        OrangeStepperPreference(
+                            title = "缓存上限",
+                            summary = "单位：MB",
+                            value = cacheLimitMb,
+                            range = 128..2048,
+                            step = 128,
+                            formatter = { "${it}MB" },
+                            onValueChange = { cacheLimitMb = it },
+                        )
+                        OrangePreferenceDivider()
+                        OrangeSingleChoiceDialogPreference(
+                            title = "同步策略",
+                            options = syncModes,
+                            selectedIndex = syncModeIdx,
+                            onSelectedIndexChange = { syncModeIdx = it },
+                        )
+                        OrangePreferenceDivider()
+                        OrangeActionPreference(
+                            title = "执行配置自检",
+                            summary = if (actionCount == 0) "点击验证动作设置行" else "已自检 $actionCount 次",
+                            onClick = { actionCount++ },
+                        )
+                    }
                     Spacer(Modifier.height(bottomPad + 40.dp))
                 }
             }
@@ -240,7 +289,7 @@ fun SettingsDemoScreen(
                         {
                             OrangeIconButton(onClick = { showDetailOnCompact = false }) {
                                 Image(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    imageVector = CatalogIcons.ArrowBack,
                                     contentDescription = null,
                                     colorFilter = ColorFilter.tint(colors.textPrimary),
                                     modifier = Modifier.size(20.dp),

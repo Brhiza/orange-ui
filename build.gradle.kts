@@ -25,6 +25,32 @@ subprojects {
 
     plugins.withId("maven-publish") {
         extensions.configure<org.gradle.api.publish.PublishingExtension> {
+            publications.withType(org.gradle.api.publish.maven.MavenPublication::class.java).configureEach {
+                groupId = providers.gradleProperty("orange.group").get()
+                artifactId = project.name
+                version = providers.gradleProperty("orange.version").get()
+                pom {
+                    url.set("https://github.com/Brhiza/orange-ui")
+                    licenses {
+                        license {
+                            name.set("The Apache License, Version 2.0")
+                            url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                        }
+                    }
+                    developers {
+                        developer {
+                            id.set("Brhiza")
+                            name.set("Brhiza")
+                            url.set("https://github.com/Brhiza")
+                        }
+                    }
+                    scm {
+                        url.set("https://github.com/Brhiza/orange-ui")
+                        connection.set("scm:git:https://github.com/Brhiza/orange-ui.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/Brhiza/orange-ui.git")
+                    }
+                }
+            }
             repositories {
                 maven {
                     name = "staging"

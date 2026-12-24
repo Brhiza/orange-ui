@@ -109,9 +109,9 @@ Box(Modifier.fillMaxSize()) {
 
 ---
 
-## 5. 点触光感（`OrangeTouchLight`）
+## 5. 点触光感（`orangeTouchLight`）
 
-基于 8 套场景参数（`BUTTON`、`PANEL`、`MENU`、`DIALOG`、`BOTTOM_NAV`、`SEARCH_VIEW`、`TITLE`、`LONG_TITLE`），按下时从手指落点向四周扩散瞬时光波：
+基于 8 套场景参数（`OrangeTouchLightScene`：`BUTTON`、`PANEL`、`MENU`、`DIALOG`、`BOTTOM_NAV`、`SEARCH_VIEW`、`TITLE`、`LONG_TITLE`），按下时从手指落点向四周扩散瞬时光波：
 
 ```kotlin
 Modifier.orangeTouchLight(

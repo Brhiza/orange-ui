@@ -11,14 +11,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +27,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orange.catalog.ui.CatalogIcons
 import com.orange.catalog.ui.ComponentsScreen
 import com.orange.catalog.ui.GlassLabScreen
 import com.orange.catalog.ui.SettingsDemoScreen
@@ -167,7 +160,7 @@ private fun OrangeCatalogRoot(
                 label = "玻璃",
                 icon = { selected ->
                     Image(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = CatalogIcons.AutoAwesome,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
@@ -179,7 +172,7 @@ private fun OrangeCatalogRoot(
                 label = "组件",
                 icon = { selected ->
                     Image(
-                        imageVector = Icons.Rounded.Widgets,
+                        imageVector = CatalogIcons.Widgets,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
@@ -191,7 +184,7 @@ private fun OrangeCatalogRoot(
                 label = "设置",
                 icon = { selected ->
                     Image(
-                        imageVector = Icons.Rounded.Settings,
+                        imageVector = CatalogIcons.Settings,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
@@ -237,7 +230,7 @@ private fun OrangeCatalogRoot(
                     contentDescription = "切换深浅主题",
                 ) {
                     Image(
-                        imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        imageVector = if (darkTheme) CatalogIcons.LightMode else CatalogIcons.DarkMode,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(colors.textPrimary),
                         modifier = Modifier.size(22.dp),
@@ -254,7 +247,7 @@ private fun OrangeCatalogRoot(
                     contentDescription = "快捷操作",
                 ) {
                     Image(
-                        imageVector = Icons.Rounded.Add,
+                        imageVector = CatalogIcons.Add,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(colors.onPrimary),
                         modifier = Modifier.size(24.dp),
@@ -265,7 +258,7 @@ private fun OrangeCatalogRoot(
                     contentDescription = "切换左右手侧栏",
                 ) {
                     Image(
-                        imageVector = Icons.Rounded.SwapHoriz,
+                        imageVector = CatalogIcons.SwapHoriz,
                         contentDescription = null,
                         colorFilter = ColorFilter.tint(colors.primary),
                         modifier = Modifier.size(22.dp),

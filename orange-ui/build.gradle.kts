@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         minSdk = 26
-        consumerProguardFiles("../orange-core/consumer-rules.pro")
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     buildFeatures {
@@ -37,6 +37,7 @@ android {
 dependencies {
     api(project(":orange-core"))
     api(project(":orange-glass"))
+    implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.activity.compose)
     testImplementation(libs.junit)
 }
@@ -44,28 +45,9 @@ dependencies {
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = providers.gradleProperty("orange.group").get()
-            artifactId = "orange-ui"
-            version = providers.gradleProperty("orange.version").get()
             pom {
                 name.set("Orange UI")
                 description.set("OriginOS 7 Jetpack Compose UI component library with in-window glass overlays and MIUIX-grade interaction.")
-                url.set("https://github.com/Brhiza/orange-ui")
-                licenses {
-                    license {
-                        name.set("The Apache License, Version 2.0")
-                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("Brhiza")
-                        name.set("Brhiza")
-                    }
-                }
-                scm {
-                    url.set("https://github.com/Brhiza/orange-ui")
-                }
             }
             afterEvaluate {
                 from(components["release"])

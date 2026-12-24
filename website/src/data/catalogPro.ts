@@ -146,7 +146,7 @@ export const PRO_KIT_COMPONENTS: ComponentSpec[] = [
     category: '数据展示',
     summary: '附件与下载文件行，含格式徽章、大小描述、实时进度条与动作按钮',
     snippet: `OrangeFileTile(
-    fileName = "orange-ui-1.1.0-release.aar",
+    fileName = "orange-ui-0.5.0-alpha03.aar",
     metaLabel = "3.8 MB · Strong Skipping",
     badgeText = "AAR",
     progress = progress,

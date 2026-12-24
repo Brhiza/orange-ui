@@ -23,12 +23,12 @@ export const SEED_PRESETS: SeedPreset[] = [
   {
     id: 'origin-blue',
     name: 'OriginOS 蓝',
-    hex: '#0A59F7',
-    darkHex: '#3B7CFF',
+    hex: '#0F77FF',
+    darkHex: '#2785FF',
     onAccent: '#FFFFFF',
     onDarkAccent: '#FFFFFF',
-    tintLight: 'rgba(10, 89, 247, 0.1)',
-    tintDark: 'rgba(59, 124, 255, 0.15)',
+    tintLight: 'rgba(15, 119, 255, 0.1)',
+    tintDark: 'rgba(39, 133, 255, 0.15)',
   },
   {
     id: 'crimson',

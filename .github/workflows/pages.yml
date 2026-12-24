@@ -39,13 +39,30 @@ jobs:
 
       - name: Overlay Maven repository onto Pages output
         uses: actions/checkout@v4
-        continue-on-error: true
         with:
           ref: maven
           path: website/dist/maven
 
       - name: Strip git metadata from Maven directory
         run: rm -rf website/dist/maven/.git
+
+      - name: Verify Maven repository overlay
+        run: |
+          VERSION=$(grep '^orange.version=' gradle.properties | cut -d'=' -f2 | tr -d '\r[:space:]')
+          MAVEN_DIR="website/dist/maven"
+          for mod in orange-core orange-glass orange-ui orange-preference orange-navigation; do
+            MOD_DIR="${MAVEN_DIR}/io/github/brhiza/${mod}"
+            META="${MOD_DIR}/maven-metadata.xml"
+            AAR="${MOD_DIR}/${VERSION}/${mod}-${VERSION}.aar"
+            if [ ! -f "$META" ]; then
+              echo "Missing Maven metadata in Pages overlay: $META" >&2
+              exit 1
+            fi
+            if [ ! -f "$AAR" ]; then
+              echo "Missing Maven AAR in Pages overlay: $AAR" >&2
+              exit 1
+            fi
+          done
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -42,6 +42,7 @@ import com.orange.ui.OrangeHeatmapGrid
 import com.orange.ui.OrangeMediaGrid
 import com.orange.ui.OrangeMediaGridItem
 import com.orange.ui.OrangeMetricRing
+import com.orange.ui.OrangeMultiFilterBar
 import com.orange.ui.OrangeNoticeBar
 import com.orange.ui.OrangePagination
 import com.orange.ui.OrangeReadMoreText
@@ -61,6 +62,7 @@ internal fun ComponentsProTab(
     val colors = OrangeTheme.colors
     var showNotice by rememberSaveable { mutableStateOf(true) }
     var filterId by rememberSaveable { mutableStateOf("all") }
+    var multiFilterIds by remember { mutableStateOf(setOf("charts", "ai")) }
     var selectedBar by rememberSaveable { mutableIntStateOf(4) }
     var isPlaying by rememberSaveable { mutableStateOf(true) }
     var speedIdx by rememberSaveable { mutableIntStateOf(1) }
@@ -347,5 +349,19 @@ internal fun ComponentsProTab(
             secondaryActionLabel = "恢复公告",
             onSecondaryAction = { showNotice = true },
         )
+        OrangeCard(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = "多选筛选胶囊（OrangeMultiFilterBar）",
+                style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+            )
+            Spacer(Modifier.height(8.dp))
+            OrangeMultiFilterBar(
+                options = filterOptions.drop(1),
+                selectedIds = multiFilterIds,
+                onToggle = { id ->
+                    multiFilterIds = if (multiFilterIds.contains(id)) multiFilterIds - id else multiFilterIds + id
+                },
+            )
+        }
     }
 }

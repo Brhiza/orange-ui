@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -330,7 +328,7 @@ fun ComponentsScreen(
                         modifier = Modifier.onGloballyPositioned { menuAnchorBounds = it.boundsInWindow() },
                     ) {
                         Image(
-                            imageVector = Icons.Rounded.MoreVert,
+                            imageVector = CatalogIcons.MoreVert,
                             contentDescription = "更多选项",
                             colorFilter = ColorFilter.tint(colors.textPrimary),
                             modifier = Modifier.size(20.dp),

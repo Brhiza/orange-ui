@@ -22,8 +22,63 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests, build release AARs, publish local Maven, and generate Compose reports
-        run: ./gradlew testDebugUnitTest assembleRelease publishToMavenLocal -Porange.composeReports=true --no-daemon
+      - name: Run unit tests, lint, androidTest compilation, release AARs, and local Maven publish
+        run: ./gradlew testDebugUnitTest lintDebug :catalog:compileDebugAndroidTestKotlin assembleRelease publishToMavenLocal --no-daemon
+
+      - name: Generate full non-incremental Compose compiler reports
+        run: >-
+          ./gradlew
+          :orange-core:compileReleaseKotlin
+          :orange-glass:compileReleaseKotlin
+          :orange-ui:compileReleaseKotlin
+          :orange-preference:compileReleaseKotlin
+          :orange-navigation:compileReleaseKotlin
+          -Porange.composeReports=true
+          -Pkotlin.incremental=false
+          --rerun-tasks
+          --no-daemon
+
+      - name: Assert zero non-skippable named restartable composables
+        run: |
+          python3 - <<'PY'
+          import csv, os, sys
+
+          modules = [
+              "orange-core",
+              "orange-glass",
+              "orange-ui",
+              "orange-preference",
+              "orange-navigation",
+          ]
+          errors = []
+          for mod in modules:
+              csv_path = f"{mod}/build/compose_compiler/{mod}_release-composables.csv"
+              if not os.path.isfile(csv_path):
+                  errors.append(f"Missing Compose report: {csv_path}")
+                  continue
+              with open(csv_path, encoding="utf-8") as f:
+                  rows = list(csv.DictReader(f))
+              if not rows:
+                  errors.append(f"Empty Compose report (likely truncated): {csv_path}")
+                  continue
+              non_skip = [
+                  f"{r.get('package', '')}.{r.get('name', '')}"
+                  for r in rows
+                  if r.get("restartable") == "1" and r.get("skippable") == "0"
+              ]
+              print(
+                  f"{mod}: rows={len(rows)}, "
+                  f"restartable={sum(1 for r in rows if r.get('restartable') == '1')}, "
+                  f"skippable={sum(1 for r in rows if r.get('skippable') == '1')}, "
+                  f"nonSkippable={len(non_skip)}"
+              )
+              for fn in non_skip:
+                  errors.append(f"Non-skippable restartable composable in {mod}: {fn}")
+          if errors:
+              for e in errors:
+                  print(e, file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Upload Compose compiler reports
         if: always()
@@ -31,3 +86,24 @@ jobs:
         with:
           name: compose-compiler-reports
           path: '*/build/compose_compiler/**'
+
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Type-check and build website
+        working-directory: website
+        run: npx tsc --noEmit && npm run build

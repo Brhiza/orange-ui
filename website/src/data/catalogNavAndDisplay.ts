@@ -129,9 +129,9 @@ OrangeNavHost(navStack = navStack) { route -> Screen(route) }`,
     module: 'orange-navigation',
     category: '导航脚手架',
     summary: '320dp 限宽同窗实时玻璃抽屉，适合目录与会话列表',
-    snippet: `OrangeModalDrawer(
-    visible = drawerOpen,
-    onDismissRequest = { drawerOpen = false },
+    snippet: `val drawerState = rememberOrangeDrawerState()
+OrangeModalDrawer(
+    drawerState = drawerState,
 ) { DrawerContent() }`,
   },
   {
@@ -218,5 +218,42 @@ OrangeStepIndicator(steps = listOf("校验", "编译", "发布"), currentStep = 
     names = listOf("张一", "李二", "王三", "赵四"),
     maxVisible = 3,
 )`,
+  },
+  {
+    name: 'OrangeCanvasSideSplitLayout / ClassicRail',
+    module: 'orange-navigation',
+    category: '导航脚手架',
+    summary: '画布侧边工具分栏布局、大屏限宽容器（OrangeCenteredContent）与 OS7 经典窄侧栏',
+    snippet: `OrangeCanvasSideSplitLayout(
+    sidePanelWidth = 320.dp,
+    canvasContent = { CanvasArea() },
+    panelContent = { InspectorPanel() },
+)`,
+  },
+  {
+    name: 'OrangeHudPill / OrangeHudSegmentedPill',
+    module: 'orange-ui',
+    category: '数据展示',
+    summary: '轻量悬浮状态读数胶囊、加载取消胶囊与分段切换 HUD 胶囊',
+    snippet: `OrangeHudPill(text = "100% · 120Hz", onClick = onReset)
+OrangeLoadingPill(text = "同步中", onCancel = onCancel)`,
+  },
+  {
+    name: 'OrangeVerticalDivider / OrangeTheme',
+    module: 'orange-core',
+    category: '导航脚手架',
+    summary: '主题根容器（OrangeTheme）、沉浸式状态栏、无系统波纹与像素级细竖分割线',
+    snippet: `OrangeTheme(seedColor = OrangeColorSeedPreset.Tangerine.seedColor) {
+    OrangeNoSystemOverscroll { AppRoot() }
+}`,
+  },
+  {
+    name: 'OrangeOverlayPortal / OrangeGlassSourceBox',
+    module: 'orange-glass',
+    category: '导航脚手架',
+    summary: '同窗实时玻璃背景采集源与防递归浮层宿主入口',
+    snippet: `val backdrop = rememberOrangeGlassBackdrop()
+OrangeGlassSourceBox(state = backdrop) { Content() }
+OrangeOverlayPortal(visible = show, onDismissRequest = onDismiss) { _, _ -> Sheet() }`,
   },
 ]
