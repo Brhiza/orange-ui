@@ -1,6 +1,7 @@
 package com.orange.catalog.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,20 +37,28 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeContentWidthPolicy
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.motion.rememberOrangeTopAppBarScrollBehavior
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.LocalOrangeGlassQuality
+import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
+import com.orange.glass.OrangeGlassQuality
 import com.orange.glass.OrangeGlassSpecs
 import com.orange.glass.OrangeGlassSourceBox
 import com.orange.glass.rememberOrangeGlassBackdrop
 import com.orange.navigation.OrangeAdaptiveColumns
 import com.orange.navigation.OrangeCenteredContent
+import com.orange.navigation.OrangeSupportingPaneLayout
+import com.orange.navigation.OrangeTabletopLayout
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
+import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeGlassCard
+import com.orange.ui.OrangeListItem
 import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeSlider
 import com.orange.ui.OrangeSwitch
@@ -72,157 +83,375 @@ fun GlassLabScreen(
     val scrollBehavior = rememberOrangeTopAppBarScrollBehavior(collapseDistance = 1.dp)
     val localBackdrop = rememberOrangeGlassBackdrop()
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var cornerDp by remember { mutableFloatStateOf(20f) }
+    var cornerDp by rememberSaveable { mutableFloatStateOf(20f) }
+    var showInspector by rememberSaveable { mutableStateOf(false) }
+    var selectedLevelIndex by rememberSaveable { mutableIntStateOf(1) }
     val tiers = OrangeTexturedTier.entries
     val glassQuality = LocalOrangeGlassQuality.current
+    val levels = remember {
+        listOf(
+            OrangeGlassLevel.L0 to "L0 · 极薄高透",
+            OrangeGlassLevel.L1 to "L1 · 工具栏 / 胶囊",
+            OrangeGlassLevel.L2 to "L2 · 浮动面板",
+            OrangeGlassLevel.L3 to "L3 · 遮罩覆盖层",
+            OrangeGlassLevel.L4 to "L4 · 弹窗 / 菜单",
+            OrangeGlassLevel.L5 to "L5 · 紧凑浮层",
+        )
+    }
 
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
+    val safeLevelIndex = selectedLevelIndex.coerceIn(0, levels.lastIndex)
+    val (selectedLevel, selectedLevelTitle) = levels[safeLevelIndex]
+    val selectedSpec = OrangeGlassSpecs.resolve(selectedLevel, texturedTier, darkTheme)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-    ) {
-        OrangeGlassSourceBox(
-            state = localBackdrop,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            OriginBackdropCanvas(isDark = darkTheme, accentColor = colors.primary)
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .orangeOverScroll()
-                .verticalScroll(scrollState)
-                .padding(
-                    start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
-                    end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
-                )
-                .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
-        ) {
-            OrangeCenteredContent(
-                maxWidth = windowInfo.adaptiveSpec.contentMaxWidth.let {
-                    if (it == Dp.Unspecified) 2000.dp else it
+    OrangeSupportingPaneLayout(
+        showSupportingPane = showInspector,
+        onDismissSupportingPane = { showInspector = false },
+        supportingTitle = "光学参数",
+        supportingWidth = 320.dp,
+        minMainWidth = 420.dp,
+        mainContent = {
+            OrangeTabletopLayout(
+                topContent = {
+                    val tabletopBackdrop = rememberOrangeGlassBackdrop()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        OrangeGlassSourceBox(
+                            state = tabletopBackdrop,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            OriginBackdropCanvas(isDark = darkTheme, accentColor = colors.primary)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .orangeOverScroll()
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
+                                    end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
+                                )
+                                .padding(top = topBarHeightDp + 8.dp, bottom = 16.dp),
+                        ) {
+                            OrangeCenteredContent(policy = OrangeContentWidthPolicy.Content) {
+                                GlassLevelsGrid(
+                                    levels = levels,
+                                    selectedLevelIndex = safeLevelIndex,
+                                    cornerDp = cornerDp,
+                                    texturedTier = texturedTier,
+                                    darkTheme = darkTheme,
+                                    backdropState = tabletopBackdrop,
+                                    onSelectLevel = { idx ->
+                                        selectedLevelIndex = idx
+                                        showInspector = true
+                                    },
+                                )
+                            }
+                        }
+                        OrangeTopAppBar(
+                            title = "液态玻璃",
+                            largeTitle = false,
+                            glassOnScroll = false,
+                            backdropState = tabletopBackdrop,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .onSizeChanged { topBarHeightPx = it.height },
+                            actions = {
+                                OrangeButton(
+                                    text = if (showInspector) "隐藏面板" else "参数面板",
+                                    onClick = { showInspector = !showInspector },
+                                    style = OrangeButtonStyle.Ghost,
+                                    minHeight = 36.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            },
+                        )
+                    }
                 },
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    OrangeGlassCard(
-                        level = OrangeGlassLevel.L1,
-                        cornerRadius = cornerDp.dp,
-                        backdropState = localBackdrop,
-                        modifier = Modifier.fillMaxWidth(),
+                bottomContent = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.pageBackground)
+                            .orangeOverScroll()
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
+                                end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
+                            )
+                            .padding(top = 12.dp, bottom = bottomPad + 44.dp),
                     ) {
-                        BasicText(
-                            text = "界面质感档位（${glassQuality.displayName} · ${glassQuality.captureScale}x）",
-                            style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        OrangeSegmentedTabRow(
-                            tabs = tiers.map { it.displayName },
-                            selectedIndex = tiers.indexOf(texturedTier),
-                            onTabSelected = { onTexturedTierChange(tiers[it]) },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { onDarkThemeChange(!darkTheme) },
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BasicText(
-                                text = "深色模式",
-                                style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                                modifier = Modifier.weight(1f),
+                        OrangeCenteredContent(policy = OrangeContentWidthPolicy.Form) {
+                            GlassQuickControlsCard(
+                                glassQuality = glassQuality,
+                                tiers = tiers,
+                                texturedTier = texturedTier,
+                                onTexturedTierChange = onTexturedTierChange,
+                                darkTheme = darkTheme,
+                                onDarkThemeChange = onDarkThemeChange,
+                                touchLightEnabled = touchLightEnabled,
+                                onTouchLightChange = onTouchLightChange,
+                                cornerDp = cornerDp,
+                                onCornerDpChange = { cornerDp = it },
+                                backdropState = null,
                             )
-                            OrangeSwitch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { onTouchLightChange(!touchLightEnabled) },
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            BasicText(
-                                text = "点触光感",
-                                style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                                modifier = Modifier.weight(1f),
-                            )
-                            OrangeSwitch(checked = touchLightEnabled, onCheckedChange = onTouchLightChange)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        BasicText(
-                            text = "G2 圆角：${cornerDp.roundToInt()} dp",
-                            style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
-                        )
-                        OrangeSlider(
-                            value = cornerDp,
-                            onValueChange = { cornerDp = it },
-                            valueRange = 8f..32f,
-                        )
                     }
+                },
+                flatContent = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    ) {
+                        OrangeGlassSourceBox(
+                            state = localBackdrop,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            OriginBackdropCanvas(isDark = darkTheme, accentColor = colors.primary)
+                        }
 
-                    val levels = listOf(
-                        OrangeGlassLevel.L0 to "L0 · 极薄高透",
-                        OrangeGlassLevel.L1 to "L1 · 工具栏 / 胶囊",
-                        OrangeGlassLevel.L2 to "L2 · 浮动面板",
-                        OrangeGlassLevel.L3 to "L3 · 遮罩覆盖层",
-                        OrangeGlassLevel.L4 to "L4 · 弹窗 / 菜单",
-                        OrangeGlassLevel.L5 to "L5 · 紧凑浮层",
-                    )
-                    OrangeAdaptiveColumns(
-                        itemCount = levels.size,
-                        compactColumns = 1,
-                        mediumColumns = 2,
-                        expandedColumns = 2,
-                        verticalSpacing = 12.dp,
-                    ) { index ->
-                        val (level, title) = levels[index]
-                        val spec = OrangeGlassSpecs.resolve(level, texturedTier, darkTheme)
-                        OrangeGlassCard(
-                            level = level,
-                            cornerRadius = cornerDp.dp,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .orangeOverScroll()
+                                .verticalScroll(scrollState)
+                                .padding(
+                                    start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
+                                    end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
+                                )
+                                .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
+                        ) {
+                            OrangeCenteredContent(policy = OrangeContentWidthPolicy.Content) {
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    GlassQuickControlsCard(
+                                        glassQuality = glassQuality,
+                                        tiers = tiers,
+                                        texturedTier = texturedTier,
+                                        onTexturedTierChange = onTexturedTierChange,
+                                        darkTheme = darkTheme,
+                                        onDarkThemeChange = onDarkThemeChange,
+                                        touchLightEnabled = touchLightEnabled,
+                                        onTouchLightChange = onTouchLightChange,
+                                        cornerDp = cornerDp,
+                                        onCornerDpChange = { cornerDp = it },
+                                        backdropState = localBackdrop,
+                                    )
+                                    GlassLevelsGrid(
+                                        levels = levels,
+                                        selectedLevelIndex = safeLevelIndex,
+                                        cornerDp = cornerDp,
+                                        texturedTier = texturedTier,
+                                        darkTheme = darkTheme,
+                                        backdropState = localBackdrop,
+                                        onSelectLevel = { idx ->
+                                            selectedLevelIndex = idx
+                                            showInspector = true
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        OrangeTopAppBar(
+                            title = "液态玻璃",
+                            largeTitle = false,
+                            scrollBehavior = scrollBehavior,
+                            glassOnScroll = true,
                             backdropState = localBackdrop,
-                            onClick = {},
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            BasicText(
-                                text = title,
-                                style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            BasicText(
-                                text = "模糊 ${spec.blurRadiusDp.roundToInt()}dp · 折射 ${spec.refractionIntensity.roundToInt()} · 范围 ${spec.refractionRangeDp.roundToInt()}dp · 描边 ${(spec.innerLightIntensity * 100).roundToInt()}%",
-                                style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
-                            )
-                        }
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .onSizeChanged { topBarHeightPx = it.height },
+                            actions = {
+                                OrangeButton(
+                                    text = if (showInspector) "隐藏面板" else "参数面板",
+                                    onClick = { showInspector = !showInspector },
+                                    style = OrangeButtonStyle.Ghost,
+                                    minHeight = 36.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                            },
+                        )
                     }
-                }
+                },
+            )
+        },
+        supportingContent = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BasicText(
+                    text = selectedLevelTitle,
+                    style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                )
+                OrangeSegmentedTabRow(
+                    tabs = levels.map { it.first.name },
+                    selectedIndex = safeLevelIndex,
+                    onTabSelected = { selectedLevelIndex = it },
+                )
+                OrangeListItem(
+                    title = "模糊半径",
+                    metaText = "${selectedSpec.blurRadiusDp.roundToInt()} dp",
+                )
+                OrangeDivider()
+                OrangeListItem(
+                    title = "折射强度",
+                    metaText = "${selectedSpec.refractionIntensity.roundToInt()}",
+                )
+                OrangeDivider()
+                OrangeListItem(
+                    title = "折射范围",
+                    metaText = "${selectedSpec.refractionRangeDp.roundToInt()} dp",
+                )
+                OrangeDivider()
+                OrangeListItem(
+                    title = "内高光描边",
+                    metaText = "${(selectedSpec.innerLightIntensity * 100).roundToInt()}%",
+                )
+                OrangeDivider()
+                OrangeListItem(
+                    title = "采样档位",
+                    subtitle = glassQuality.displayName,
+                    metaText = "${glassQuality.captureScale}x",
+                )
+                Spacer(Modifier.height(4.dp))
+                OrangeButton(
+                    text = "重置圆角",
+                    style = OrangeButtonStyle.Secondary,
+                    onClick = { cornerDp = 20f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        }
+        },
+    )
+}
 
-        OrangeTopAppBar(
-            title = "液态玻璃",
-            largeTitle = false,
-            scrollBehavior = scrollBehavior,
-            glassOnScroll = true,
-            backdropState = localBackdrop,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .onSizeChanged { topBarHeightPx = it.height },
+@Composable
+private fun GlassQuickControlsCard(
+    glassQuality: OrangeGlassQuality,
+    tiers: List<OrangeTexturedTier>,
+    texturedTier: OrangeTexturedTier,
+    onTexturedTierChange: (OrangeTexturedTier) -> Unit,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+    touchLightEnabled: Boolean,
+    onTouchLightChange: (Boolean) -> Unit,
+    cornerDp: Float,
+    onCornerDpChange: (Float) -> Unit,
+    backdropState: OrangeGlassBackdropState?,
+) {
+    val colors = OrangeTheme.colors
+    OrangeGlassCard(
+        level = OrangeGlassLevel.L1,
+        cornerRadius = cornerDp.dp,
+        backdropState = backdropState,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        BasicText(
+            text = "界面质感档位（${glassQuality.displayName} · ${glassQuality.captureScale}x）",
+            style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
         )
+        Spacer(Modifier.height(10.dp))
+        OrangeSegmentedTabRow(
+            tabs = tiers.map { it.displayName },
+            selectedIndex = tiers.indexOf(texturedTier),
+            onTabSelected = { onTexturedTierChange(tiers[it]) },
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onDarkThemeChange(!darkTheme) },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "深色模式",
+                style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                modifier = Modifier.weight(1f),
+            )
+            OrangeSwitch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onTouchLightChange(!touchLightEnabled) },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "点触光感",
+                style = OrangeTheme.typography.listTitle.merge(TextStyle(color = colors.textPrimary)),
+                modifier = Modifier.weight(1f),
+            )
+            OrangeSwitch(checked = touchLightEnabled, onCheckedChange = onTouchLightChange)
+        }
+        Spacer(Modifier.height(10.dp))
+        BasicText(
+            text = "G2 圆角：${cornerDp.roundToInt()} dp",
+            style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+        )
+        OrangeSlider(
+            value = cornerDp,
+            onValueChange = onCornerDpChange,
+            valueRange = 8f..32f,
+        )
+    }
+}
+
+@Composable
+private fun GlassLevelsGrid(
+    levels: List<Pair<OrangeGlassLevel, String>>,
+    selectedLevelIndex: Int,
+    cornerDp: Float,
+    texturedTier: OrangeTexturedTier,
+    darkTheme: Boolean,
+    backdropState: OrangeGlassBackdropState?,
+    onSelectLevel: (Int) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    OrangeAdaptiveColumns(
+        itemCount = levels.size,
+        minItemWidth = 260.dp,
+        minColumns = 1,
+        maxColumns = 3,
+        verticalSpacing = 12.dp,
+    ) { index ->
+        val (level, title) = levels[index]
+        val spec = OrangeGlassSpecs.resolve(level, texturedTier, darkTheme)
+        val isSelected = index == selectedLevelIndex
+        OrangeGlassCard(
+            level = level,
+            cornerRadius = cornerDp.dp,
+            backdropState = backdropState,
+            onClick = { onSelectLevel(index) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            BasicText(
+                text = if (isSelected) "$title · 当前" else title,
+                style = OrangeTheme.typography.listTitle.merge(
+                    TextStyle(color = if (isSelected) colors.primary else colors.textPrimary),
+                ),
+            )
+            Spacer(Modifier.height(4.dp))
+            BasicText(
+                text = "模糊 ${spec.blurRadiusDp.roundToInt()}dp · 折射 ${spec.refractionIntensity.roundToInt()} · 范围 ${spec.refractionRangeDp.roundToInt()}dp · 描边 ${(spec.innerLightIntensity * 100).roundToInt()}%",
+                style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+            )
+        }
     }
 }
 

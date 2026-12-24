@@ -39,6 +39,7 @@ internal fun ComponentsFeedbackTab(
     onOpenDialog: () -> Unit,
     onOpenSheet: () -> Unit,
     onOpenSideSheet: () -> Unit = {},
+    onOpenAdaptiveSheet: () -> Unit = {},
     onOpenActionSheet: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenImageViewer: () -> Unit,
@@ -134,6 +135,13 @@ internal fun ComponentsFeedbackTab(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Spacer(Modifier.height(10.dp))
+                    OrangeButton(
+                        text = "自适应面板",
+                        onClick = onOpenAdaptiveSheet,
+                        style = OrangeButtonStyle.Primary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(10.dp))
                     OrangeTooltipBox(
                         tooltip = "L4 实时玻璃长按气泡说明",

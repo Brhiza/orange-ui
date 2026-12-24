@@ -2,7 +2,6 @@ package com.orange.catalog.ui
 
 import android.os.Build
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -23,18 +21,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeContentWidthPolicy
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.theme.OrangeColorSeedPreset
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassQuality
+import com.orange.navigation.OrangeCenteredContent
+import com.orange.navigation.OrangeTabletopMode
 import com.orange.navigation.OrangeTwoPaneLayout
+import com.orange.navigation.rememberOrangeTwoPaneState
 import com.orange.preference.OrangeActionPreference
 import com.orange.preference.OrangeCheckboxPreference
 import com.orange.preference.OrangeDropdownPreference
@@ -48,6 +48,8 @@ import com.orange.preference.OrangeStepperPreference
 import com.orange.preference.OrangeSwitchPreference
 import com.orange.preference.OrangeTextInputPreference
 import com.orange.preference.OrangeTextPreference
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeTopAppBar
 import kotlin.math.roundToInt
@@ -92,6 +94,7 @@ fun SettingsDemoScreen(
     var syncModeIdx by rememberSaveable { mutableIntStateOf(1) }
     var actionCount by rememberSaveable { mutableIntStateOf(0) }
     val syncModes = listOf("仅 Wi-Fi", "智能同步", "始终后台")
+    val twoPaneState = rememberOrangeTwoPaneState()
 
     val startPad = contentPadding.calculateStartPadding(layoutDir)
     val endPad = contentPadding.calculateEndPadding(layoutDir)
@@ -100,6 +103,9 @@ fun SettingsDemoScreen(
     OrangeTwoPaneLayout(
         showDetailOnCompact = showDetailOnCompact,
         onCompactBack = { showDetailOnCompact = false },
+        state = twoPaneState,
+        resizable = true,
+        tabletopMode = OrangeTabletopMode.Ignore,
         modifier = Modifier
             .fillMaxSize()
             .padding(start = startPad, end = endPad),
@@ -299,75 +305,80 @@ fun SettingsDemoScreen(
                     } else {
                         null
                     },
+                    actions = {
+                        if ((windowInfo.canFitTwoPane() && !windowInfo.isCompactHeight) || twoPaneState.isDetailExpanded) {
+                            OrangeButton(
+                                text = if (twoPaneState.isDetailExpanded) "恢复双栏" else "专注全屏",
+                                onClick = { twoPaneState.toggleDetailExpanded() },
+                                style = OrangeButtonStyle.Ghost,
+                                minHeight = 36.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    },
                 )
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .orangeOverScroll()
                         .verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    val detailMaxWidth = windowInfo.adaptiveSpec.formMaxWidth.let {
-                        if (it == Dp.Unspecified) 560.dp else it
-                    }
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = detailMaxWidth)
-                            .fillMaxWidth(),
-                    ) {
-                        when (selectedCategory) {
-                            0 -> {
-                                OrangePreferenceCategory(
-                                    title = "质感档位",
-                                    footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
-                                ) {
-                                    tiers.forEachIndexed { idx, tier ->
-                                        OrangeRadioPreference(
-                                            title = tier.displayName,
-                                            selected = texturedTier == tier,
-                                            onClick = { onTexturedTierChange(tier) },
-                                        )
-                                        if (idx < tiers.lastIndex) {
-                                            OrangePreferenceDivider()
+                    OrangeCenteredContent(policy = OrangeContentWidthPolicy.Form) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            when (selectedCategory) {
+                                0 -> {
+                                    OrangePreferenceCategory(
+                                        title = "质感档位",
+                                        footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
+                                    ) {
+                                        tiers.forEachIndexed { idx, tier ->
+                                            OrangeRadioPreference(
+                                                title = tier.displayName,
+                                                selected = texturedTier == tier,
+                                                onClick = { onTexturedTierChange(tier) },
+                                            )
+                                            if (idx < tiers.lastIndex) {
+                                                OrangePreferenceDivider()
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            1 -> {
-                                OrangePreferenceCategory(title = "物理参数") {
-                                    OrangeTextPreference(title = "默认刚度", value = "1500.0")
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(title = "默认阻尼比", value = "0.50")
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(title = "贝塞尔曲线", value = "(0.26, 1.02, 0.35, 0.97)")
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(title = "G2 切入角 / 圆弧角", value = "25° / 40°")
+                                1 -> {
+                                    OrangePreferenceCategory(title = "物理参数") {
+                                        OrangeTextPreference(title = "默认刚度", value = "1500.0")
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(title = "默认阻尼比", value = "0.50")
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(title = "贝塞尔曲线", value = "(0.26, 1.02, 0.35, 0.97)")
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(title = "G2 切入角 / 圆弧角", value = "25° / 40°")
+                                    }
+                                }
+                                else -> {
+                                    OrangePreferenceCategory(title = "当前运行态") {
+                                        OrangeTextPreference(title = "可用宽度", value = "${windowInfo.widthDp.value.roundToInt()} dp")
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(
+                                            title = "当前形态",
+                                            value = when {
+                                                windowInfo.usePermanentSidebar -> "宽屏平板 (常驻侧栏)"
+                                                windowInfo.useTwoPaneLayout -> "展开大屏 (4:6 双栏)"
+                                                else -> "单手窄屏 (单栏)"
+                                            },
+                                        )
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(title = "Android API", value = "API ${Build.VERSION.SDK_INT}")
+                                        OrangePreferenceDivider()
+                                        OrangeTextPreference(
+                                            title = "AGSL 实时着色",
+                                            value = if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊",
+                                        )
+                                    }
                                 }
                             }
-                            else -> {
-                                OrangePreferenceCategory(title = "当前运行态") {
-                                    OrangeTextPreference(title = "可用宽度", value = "${windowInfo.widthDp.value.roundToInt()} dp")
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(
-                                        title = "当前形态",
-                                        value = when {
-                                            windowInfo.usePermanentSidebar -> "宽屏平板 (常驻侧栏)"
-                                            windowInfo.useTwoPaneLayout -> "展开大屏 (4:6 双栏)"
-                                            else -> "单手窄屏 (单栏)"
-                                        },
-                                    )
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(title = "Android API", value = "API ${Build.VERSION.SDK_INT}")
-                                    OrangePreferenceDivider()
-                                    OrangeTextPreference(
-                                        title = "AGSL 实时着色",
-                                        value = if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊",
-                                    )
-                                }
-                            }
+                            Spacer(Modifier.height(bottomPad + 40.dp))
                         }
-                        Spacer(Modifier.height(bottomPad + 40.dp))
                     }
                 }
             }

@@ -38,9 +38,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeContentWidthPolicy
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.motion.rememberOrangeTopAppBarScrollBehavior
 import com.orange.core.theme.OrangeTheme
@@ -106,6 +106,7 @@ fun ComponentsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var showSideSheet by remember { mutableStateOf(false) }
+    var showAdaptiveSheet by remember { mutableStateOf(false) }
     var showDateDialog by remember { mutableStateOf(false) }
     var showTimeDialog by remember { mutableStateOf(false) }
     var showActionSheet by remember { mutableStateOf(false) }
@@ -128,11 +129,7 @@ fun ComponentsScreen(
     val endPad = contentPadding.calculateEndPadding(layoutDir)
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
-    val tabletMaxWidth = when {
-        windowInfo.usePermanentSidebar && (tabIndex == 1 || tabIndex == 4) -> 1040.dp
-        windowInfo.adaptiveSpec.contentMaxWidth != Dp.Unspecified -> windowInfo.adaptiveSpec.contentMaxWidth
-        else -> 2000.dp
-    }
+    val useWideTabletTabs = windowInfo.usePermanentSidebar && (tabIndex == 1 || tabIndex == 4)
 
     Box(
         modifier = Modifier
@@ -175,7 +172,10 @@ fun ComponentsScreen(
                         )
                         .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
                 ) {
-                    OrangeCenteredContent(maxWidth = tabletMaxWidth) {
+                    OrangeCenteredContent(
+                        maxWidth = 1040.dp,
+                        policy = if (useWideTabletTabs) null else OrangeContentWidthPolicy.Content,
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             OrangeScrollableTabRow(
                                 tabs = listOf("基础", "列表", "选择器", "扩展", "进阶", "浮层"),
@@ -292,6 +292,7 @@ fun ComponentsScreen(
                                     onOpenDialog = { showDialog = true },
                                     onOpenSheet = { showSheet = true },
                                     onOpenSideSheet = { showSideSheet = true },
+                                    onOpenAdaptiveSheet = { showAdaptiveSheet = true },
                                     onOpenActionSheet = { showActionSheet = true },
                                     onOpenDrawer = { drawerState.open() },
                                     onOpenImageViewer = { showImageViewer = true },
@@ -377,6 +378,8 @@ fun ComponentsScreen(
         onDismissSheet = { showSheet = false },
         showSideSheet = showSideSheet,
         onDismissSideSheet = { showSideSheet = false },
+        showAdaptiveSheet = showAdaptiveSheet,
+        onDismissAdaptiveSheet = { showAdaptiveSheet = false },
         showDateDialog = showDateDialog,
         onDismissDateDialog = { showDateDialog = false },
         dateYear = dateYear,

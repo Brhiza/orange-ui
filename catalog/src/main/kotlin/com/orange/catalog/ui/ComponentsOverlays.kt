@@ -22,6 +22,8 @@ import com.orange.navigation.OrangeModalDrawer
 import com.orange.navigation.OrangeRailSide
 import com.orange.ui.OrangeActionSheet
 import com.orange.ui.OrangeActionSheetItem
+import com.orange.ui.OrangeAdaptiveSheet
+import com.orange.ui.OrangeAdaptiveSheetPresentation
 import com.orange.ui.OrangeAvatar
 import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeButton
@@ -36,6 +38,7 @@ import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeTextField
 import com.orange.ui.OrangeTimePickerDialog
+import com.orange.ui.resolveAdaptiveSheetPresentation
 
 @Composable
 internal fun ComponentsOverlays(
@@ -47,6 +50,8 @@ internal fun ComponentsOverlays(
     onDismissSheet: () -> Unit,
     showSideSheet: Boolean = false,
     onDismissSideSheet: () -> Unit = {},
+    showAdaptiveSheet: Boolean = false,
+    onDismissAdaptiveSheet: () -> Unit = {},
     showDateDialog: Boolean = false,
     onDismissDateDialog: () -> Unit = {},
     dateYear: Int = 2026,
@@ -148,6 +153,42 @@ internal fun ComponentsOverlays(
             text = "关闭侧边面板",
             style = OrangeButtonStyle.Secondary,
             onClick = onDismissSideSheet,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    OrangeAdaptiveSheet(
+        visible = showAdaptiveSheet,
+        onDismissRequest = onDismissAdaptiveSheet,
+        title = "自适应面板",
+    ) {
+        val windowInfo = OrangeTheme.windowInfo
+        val isSidePresentation = resolveAdaptiveSheetPresentation(
+            windowInfo = windowInfo,
+            presentation = OrangeAdaptiveSheetPresentation.Auto,
+        ) == OrangeAdaptiveSheetPresentation.SideSheet
+        val modeText = if (isSidePresentation) "侧边面板（展开大屏 / 平板）" else "底部面板（窄屏 / 横屏矮屏）"
+        BasicText(
+            text = "当前形态自动切换为：$modeText。",
+            style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
+        )
+        Spacer(Modifier.height(12.dp))
+        OrangeListItem(
+            title = "窗口宽度",
+            subtitle = if (windowInfo.preferSideSheet) "满足侧边面板阈值" else "保持底部弹出更顺手",
+            metaText = "${windowInfo.widthDp.value.toInt()}dp",
+        )
+        OrangeDivider()
+        OrangeListItem(
+            title = "默认策略",
+            subtitle = "Auto（支持 preferBottomSheetOnFoldable）",
+            metaText = if (isSidePresentation) "Side" else "Bottom",
+        )
+        Spacer(Modifier.height(16.dp))
+        OrangeButton(
+            text = "关闭自适应面板",
+            style = OrangeButtonStyle.Secondary,
+            onClick = onDismissAdaptiveSheet,
             modifier = Modifier.fillMaxWidth(),
         )
     }
