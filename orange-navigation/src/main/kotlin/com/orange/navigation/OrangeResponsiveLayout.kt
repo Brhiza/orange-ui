@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeContentWidthPolicy
 import com.orange.core.adaptive.OrangeWidthClass
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
@@ -34,24 +35,52 @@ internal fun resolveAdaptiveColumnCount(
     OrangeWidthClass.EXPANDED -> expandedColumns.coerceAtLeast(1)
 }
 
+internal fun resolveContentDrivenColumns(
+    availableWidth: Dp,
+    minItemWidth: Dp,
+    spacing: Dp,
+    minColumns: Int = 1,
+    maxColumns: Int = 6,
+): Int {
+    val safeMin = minColumns.coerceAtLeast(1)
+    val safeMax = maxColumns.coerceAtLeast(safeMin)
+    if (minItemWidth == Dp.Unspecified || minItemWidth <= 0.dp || availableWidth <= 0.dp) {
+        return safeMin
+    }
+    val safeSpacing = spacing.coerceAtLeast(0.dp)
+    val ratio = (availableWidth.value + safeSpacing.value) / (minItemWidth.value + safeSpacing.value)
+    if (!ratio.isFinite()) return safeMin
+    return (ratio + 1e-4f).toInt().coerceIn(safeMin, safeMax)
+}
+
 /**
  * 大屏/折叠屏单栏表单居中限宽容器（外屏窄屏全宽铺满，展开大屏自动限宽居中防一行过长）。
+ * 若指定 [policy]，则优先按 `OrangeTheme.windowInfo.adaptiveSpec.maxWidthFor(policy)` 解析最大宽度。
  */
 @Composable
 fun OrangeCenteredContent(
     modifier: Modifier = Modifier,
     maxWidth: Dp = OrangeTheme.windowInfo.adaptiveSpec.formMaxWidth,
+    policy: OrangeContentWidthPolicy? = null,
     content: @Composable () -> Unit,
 ) {
+    val resolvedMaxWidth = if (policy != null) {
+        OrangeTheme.windowInfo.adaptiveSpec.maxWidthFor(policy)
+    } else {
+        maxWidth
+    }
+    val innerModifier = if (resolvedMaxWidth != Dp.Unspecified) {
+        Modifier
+            .widthIn(max = resolvedMaxWidth)
+            .fillMaxWidth()
+    } else {
+        Modifier.fillMaxWidth()
+    }
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = maxWidth)
-                .fillMaxWidth(),
-        ) {
+        Box(modifier = innerModifier) {
             content()
         }
     }
@@ -59,7 +88,8 @@ fun OrangeCenteredContent(
 
 /**
  * 折叠屏与平板自适应多列网格容器（无嵌套滑动高度冲突，可直接放入任意 `Column`/`LazyColumn`）：
- * 外屏默认 1 列、Fold6 展开态 2 列、平板横屏 3 列。
+ * - 当指定 [minItemWidth]（非 `Dp.Unspecified` 且 `> 0.dp`）时，按内容最小宽度动态算列并夹紧至 `[minColumns, maxColumns]`；
+ * - 否则按断点分档：外屏默认 1 列、Fold6 展开态 2 列、平板横屏 3 列。
  */
 @Composable
 fun OrangeAdaptiveColumns(
@@ -71,27 +101,40 @@ fun OrangeAdaptiveColumns(
     horizontalSpacing: Dp = OrangeSpacing.SpaceMd,
     verticalSpacing: Dp = OrangeSpacing.SpaceMd,
     useContainerWidth: Boolean = true,
+    minItemWidth: Dp = Dp.Unspecified,
+    minColumns: Int = 1,
+    maxColumns: Int = 6,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
     if (itemCount <= 0) return
     val windowInfo = OrangeTheme.windowInfo
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val widthClass = if (useContainerWidth) {
-            resolveContainerWidthClass(maxWidth)
+        val columns = if (minItemWidth != Dp.Unspecified && minItemWidth > 0.dp) {
+            resolveContentDrivenColumns(
+                availableWidth = if (useContainerWidth) maxWidth else windowInfo.widthDp,
+                minItemWidth = minItemWidth,
+                spacing = horizontalSpacing,
+                minColumns = minColumns,
+                maxColumns = maxColumns,
+            )
         } else {
-            when {
-                windowInfo.usePermanentSidebar -> OrangeWidthClass.EXPANDED
-                windowInfo.isLargeScreen -> OrangeWidthClass.MEDIUM
-                else -> OrangeWidthClass.COMPACT
+            val widthClass = if (useContainerWidth) {
+                resolveContainerWidthClass(maxWidth)
+            } else {
+                when {
+                    windowInfo.usePermanentSidebar -> OrangeWidthClass.EXPANDED
+                    windowInfo.isLargeScreen -> OrangeWidthClass.MEDIUM
+                    else -> OrangeWidthClass.COMPACT
+                }
             }
+            resolveAdaptiveColumnCount(
+                widthClass = widthClass,
+                compactColumns = compactColumns,
+                mediumColumns = mediumColumns,
+                expandedColumns = expandedColumns,
+            )
         }
-        val columns = resolveAdaptiveColumnCount(
-            widthClass = widthClass,
-            compactColumns = compactColumns,
-            mediumColumns = mediumColumns,
-            expandedColumns = expandedColumns,
-        )
 
         Column(
             modifier = Modifier.fillMaxWidth(),

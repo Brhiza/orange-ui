@@ -1,7 +1,16 @@
 package com.orange.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,31 +20,164 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.LocalOrangeSuppressStatusBarsPadding
 import com.orange.core.adaptive.OrangeFoldPosture
 import com.orange.core.adaptive.OrangeHingeOrientation
+import com.orange.core.haptics.OrangeHapticType
+import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeVerticalDivider
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+enum class OrangeTwoPaneStrategy {
+    Auto,
+    ForceSinglePane,
+}
+
+enum class OrangeTabletopMode {
+    Ignore,
+    DetailTop,
+    MasterTop,
+}
+
+/**
+ * [OrangeTwoPaneLayout] 状态：管理主从分栏比例 [splitFraction] 与详情聚焦全屏态 [isDetailExpanded]。
+ */
+@Stable
+class OrangeTwoPaneState(
+    initialSplitFraction: Float = 0.4f,
+    initialDetailExpanded: Boolean = false,
+) {
+    private val defaultSplitFraction: Float = if (initialSplitFraction.isFinite()) {
+        initialSplitFraction.coerceIn(0.15f, 0.8f)
+    } else {
+        0.4f
+    }
+
+    var splitFraction: Float by mutableFloatStateOf(defaultSplitFraction)
+        private set
+
+    var isDetailExpanded: Boolean by mutableStateOf(initialDetailExpanded)
+        private set
+
+    fun expandDetail() {
+        isDetailExpanded = true
+    }
+
+    fun restoreSplit() {
+        isDetailExpanded = false
+    }
+
+    fun toggleDetailExpanded() {
+        isDetailExpanded = !isDetailExpanded
+    }
+
+    fun updateSplitFraction(
+        fraction: Float,
+        minFraction: Float = 0.28f,
+        maxFraction: Float = 0.55f,
+    ) {
+        if (!fraction.isFinite()) return
+        val safeMin = if (minFraction.isFinite()) minFraction.coerceIn(0.1f, 0.9f) else 0.28f
+        val safeMax = if (maxFraction.isFinite()) maxFraction.coerceIn(safeMin, 0.9f) else maxOf(safeMin, 0.55f)
+        splitFraction = fraction.coerceIn(safeMin, safeMax)
+    }
+
+    fun resetSplitFraction() {
+        splitFraction = defaultSplitFraction
+    }
+
+    companion object {
+        val Saver: Saver<OrangeTwoPaneState, Any> = listSaver(
+            save = { listOf(it.splitFraction, it.isDetailExpanded, it.defaultSplitFraction) },
+            restore = { saved ->
+                val rawSplit = (saved.getOrNull(0) as? Number)?.toFloat() ?: 0.4f
+                val expanded = saved.getOrNull(1) as? Boolean ?: false
+                val rawDefault = (saved.getOrNull(2) as? Number)?.toFloat() ?: rawSplit
+                OrangeTwoPaneState(
+                    initialSplitFraction = rawDefault,
+                    initialDetailExpanded = expanded,
+                ).apply {
+                    if (rawSplit.isFinite()) {
+                        splitFraction = rawSplit.coerceIn(0.1f, 0.9f)
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun rememberOrangeTwoPaneState(
+    initialSplitFraction: Float = 0.4f,
+    initialDetailExpanded: Boolean = false,
+): OrangeTwoPaneState = rememberSaveable(saver = OrangeTwoPaneState.Saver) {
+    OrangeTwoPaneState(
+        initialSplitFraction = initialSplitFraction,
+        initialDetailExpanded = initialDetailExpanded,
+    )
+}
+
+internal fun resolveShouldUseHorizontalTwoPane(
+    localWidth: Dp,
+    verticalGap: Dp,
+    minMasterWidth: Dp,
+    minDetailWidth: Dp,
+    hingeAlignedMasterWidth: Dp?,
+    strategy: OrangeTwoPaneStrategy,
+    isDetailExpanded: Boolean,
+    useContainerWidth: Boolean,
+    windowAllowsHorizontalTwoPane: Boolean,
+): Boolean {
+    if (strategy == OrangeTwoPaneStrategy.ForceSinglePane || isDetailExpanded) return false
+    if (!useContainerWidth && !windowAllowsHorizontalTwoPane) return false
+    val safeGap = verticalGap.coerceAtLeast(0.dp)
+    val safeMinMaster = minMasterWidth.coerceAtLeast(0.dp)
+    val safeMinDetail = minDetailWidth.coerceAtLeast(0.dp)
+    if (hingeAlignedMasterWidth != null) {
+        val hingeMinMaster = safeMinMaster.coerceAtMost(240.dp)
+        val hingeMinDetail = safeMinDetail.coerceAtMost(260.dp)
+        val detailWidth = localWidth - hingeAlignedMasterWidth - safeGap
+        return hingeAlignedMasterWidth >= hingeMinMaster && detailWidth >= hingeMinDetail
+    }
+    return localWidth >= safeMinMaster + safeMinDetail + safeGap
+}
 
 internal fun resolveExpandedMasterWidth(
     availableWidth: Dp,
@@ -93,11 +235,11 @@ internal fun resolveTabletopDetailHeight(
 
 /**
  * OriginOS 7 折叠屏与平板主从双栏分屏骨架：
- * - 半折叠悬停态（`TABLETOP` / 水平铰链分离）：上下分栏，上屏展示详情，按 `hinge.boundsTopDp` 避让物理铰链；
- * - 有垂直分离铰链（`BOOK` 态）：优先按真实物理铰链坐标（兼容 RTL 镜像）对齐左右栏；
- * - 宽屏平板（`>= 900dp` 无垂直铰链）：主栏上限封顶 [maxMasterWidth]（默认 `360.dp`），右侧详情铺满剩余办公区域；
- * - 折叠屏展开态（`600–899dp`）：按 `40% / 60%` 左右分栏；
- * - 外屏/紧凑容器（`< 600dp`）：单栏切换主栏或详情栏，支持 [onCompactBack] 拦截返回键并用 `SaveableStateHolder` 保活状态。
+ * - 半折叠悬停态（`TABLETOP` / 水平铰链分离）：默认 [OrangeTabletopMode.Ignore] 不主动翻转；按需 opt-in `DetailTop` / `MasterTop` 后按 `hinge.boundsTopDp` 上下避让物理铰链；
+ * - 有垂直分离铰链（`BOOK` 态）：优先按真实物理铰链坐标（兼容 RTL 镜像）对齐左右栏，并校验两侧最小内容宽度；
+ * - 宽屏平板（`>= 900dp` 无垂直铰链）：默认按 [maxMasterWidth]（`360.dp`）封顶主栏，开启 [resizable] 时支持拖拽调节与双击重置；
+ * - 折叠屏展开态（按 [minMasterWidth] + [minDetailWidth] + 间隙动态判断）：按 [state.splitFraction]（默认 `40% / 60%`）左右分栏；
+ * - 外屏/紧凑容器或 [OrangeTwoPaneState.isDetailExpanded] 聚焦态：单栏切换主栏或详情栏，经 `movableContentOf` 与 `SaveableStateHolder` 保活状态。
  */
 @Composable
 fun OrangeTwoPaneLayout(
@@ -108,18 +250,47 @@ fun OrangeTwoPaneLayout(
     maxMasterWidth: Dp = 360.dp,
     useContainerWidth: Boolean = true,
     onCompactBack: (() -> Unit)? = null,
+    state: OrangeTwoPaneState = rememberOrangeTwoPaneState(),
+    strategy: OrangeTwoPaneStrategy = OrangeTwoPaneStrategy.Auto,
+    tabletopMode: OrangeTabletopMode = OrangeTabletopMode.Ignore,
+    minMasterWidth: Dp = 280.dp,
+    minDetailWidth: Dp = 360.dp,
+    resizable: Boolean = false,
+    minSplitFraction: Float = 0.28f,
+    maxSplitFraction: Float = 0.55f,
 ) {
     val windowInfo = OrangeTheme.windowInfo
     val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val stateHolder = rememberSaveableStateHolder()
     var containerWindowLeftPx by remember { mutableFloatStateOf(0f) }
     var containerWindowTopPx by remember { mutableFloatStateOf(0f) }
     var containerPositioned by remember { mutableStateOf(false) }
+    var userResized by remember { mutableStateOf(false) }
 
-    val rawIsTabletop = windowInfo.posture == OrangeFoldPosture.TABLETOP ||
-        (windowInfo.hinge.isSeparating && windowInfo.hinge.orientation == OrangeHingeOrientation.HORIZONTAL)
+    val latestMasterPane by rememberUpdatedState(masterPane)
+    val latestDetailPane by rememberUpdatedState(detailPane)
+    val movableMaster = remember(stateHolder) {
+        movableContentOf {
+            stateHolder.SaveableStateProvider("master") { latestMasterPane() }
+        }
+    }
+    val movableDetail = remember(stateHolder) {
+        movableContentOf {
+            stateHolder.SaveableStateProvider("detail") { latestDetailPane() }
+        }
+    }
+
+    val safeMinSplit = if (minSplitFraction.isFinite()) minSplitFraction.coerceIn(0.15f, 0.7f) else 0.28f
+    val safeMaxSplit = if (maxSplitFraction.isFinite()) maxSplitFraction.coerceIn(safeMinSplit, 0.8f) else maxOf(safeMinSplit, 0.55f)
+    val effectiveSplit = state.splitFraction.coerceIn(safeMinSplit, safeMaxSplit)
+
+    val rawIsTabletop = tabletopMode != OrangeTabletopMode.Ignore && (
+        windowInfo.posture == OrangeFoldPosture.TABLETOP ||
+            (windowInfo.hinge.isSeparating && windowInfo.hinge.orientation == OrangeHingeOrientation.HORIZONTAL)
+        )
     val hasVerticalHinge = windowInfo.hinge.isSeparating &&
         windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
 
@@ -153,15 +324,32 @@ fun OrangeTwoPaneLayout(
         } else {
             null
         }
-        val useHorizontalTwoPane = if (useContainerWidth) {
-            localWidth >= 600.dp || hingeAlignedMasterWidth != null
-        } else {
-            windowInfo.useHorizontalTwoPane && (localWidth >= 600.dp || hingeAlignedMasterWidth != null)
-        }
+        val naturalCanSplit = resolveShouldUseHorizontalTwoPane(
+            localWidth = localWidth,
+            verticalGap = verticalGap,
+            minMasterWidth = minMasterWidth,
+            minDetailWidth = minDetailWidth,
+            hingeAlignedMasterWidth = hingeAlignedMasterWidth,
+            strategy = strategy,
+            isDetailExpanded = false,
+            useContainerWidth = useContainerWidth,
+            windowAllowsHorizontalTwoPane = windowInfo.useHorizontalTwoPane,
+        )
+        val useHorizontalTwoPane = resolveShouldUseHorizontalTwoPane(
+            localWidth = localWidth,
+            verticalGap = verticalGap,
+            minMasterWidth = minMasterWidth,
+            minDetailWidth = minDetailWidth,
+            hingeAlignedMasterWidth = hingeAlignedMasterWidth,
+            strategy = strategy,
+            isDetailExpanded = state.isDetailExpanded,
+            useContainerWidth = useContainerWidth,
+            windowAllowsHorizontalTwoPane = windowInfo.useHorizontalTwoPane,
+        )
 
         if (isTabletop) {
             val hingeGap = windowInfo.hinge.hingeHeightDp.coerceAtLeast(OrangeSpacing.HairlineDivider)
-            val tabletopDetailHeight = if (containerPositioned) {
+            val tabletopTopHeight = if (containerPositioned) {
                 val containerTopDp = with(density) { containerWindowTopPx.toDp() }
                 resolveTabletopDetailHeight(
                     localHeight = localHeight,
@@ -172,11 +360,12 @@ fun OrangeTwoPaneLayout(
             } else {
                 null
             }
+            val topPaneIsDetail = tabletopMode == OrangeTabletopMode.DetailTop
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(
-                    modifier = if (tabletopDetailHeight != null) {
+                    modifier = if (tabletopTopHeight != null) {
                         Modifier
-                            .height(tabletopDetailHeight)
+                            .height(tabletopTopHeight)
                             .fillMaxWidth()
                     } else {
                         Modifier
@@ -184,7 +373,7 @@ fun OrangeTwoPaneLayout(
                             .fillMaxWidth()
                     },
                 ) {
-                    stateHolder.SaveableStateProvider("detail") { detailPane() }
+                    if (topPaneIsDetail) movableDetail() else movableMaster()
                 }
                 Box(
                     modifier = Modifier
@@ -201,57 +390,188 @@ fun OrangeTwoPaneLayout(
                         .fillMaxWidth(),
                 ) {
                     CompositionLocalProvider(LocalOrangeSuppressStatusBarsPadding provides true) {
-                        stateHolder.SaveableStateProvider("master") { masterPane() }
+                        if (topPaneIsDetail) movableMaster() else movableDetail()
                     }
                 }
             }
         } else if (useHorizontalTwoPane) {
-            val cappedMasterWidth = hingeAlignedMasterWidth ?: resolveExpandedMasterWidth(
-                availableWidth = localWidth,
-                leftWeight = windowInfo.twoPaneLeftWeight,
-                maxMasterWidth = maxMasterWidth,
-                useExpandedCap = windowInfo.usePermanentSidebar,
-                hasVerticalHinge = hasVerticalHinge && containerPositioned,
-            )
+            val usableWidth = (localWidth - verticalGap).coerceAtLeast(0.dp)
+            val safeMinMaster = minMasterWidth.coerceAtLeast(0.dp)
+            val safeMinDetail = minDetailWidth.coerceAtLeast(0.dp)
+            val cappedMasterWidth = when {
+                hingeAlignedMasterWidth != null -> hingeAlignedMasterWidth
+                resizable && userResized -> {
+                    val minBound = safeMinMaster.coerceAtMost(usableWidth)
+                    val maxBound = (usableWidth - safeMinDetail).coerceAtLeast(minBound)
+                    (usableWidth * effectiveSplit).coerceIn(minBound, maxBound)
+                }
+                else -> resolveExpandedMasterWidth(
+                    availableWidth = localWidth,
+                    leftWeight = effectiveSplit,
+                    maxMasterWidth = maxMasterWidth,
+                    useExpandedCap = windowInfo.usePermanentSidebar,
+                    hasVerticalHinge = hasVerticalHinge && containerPositioned,
+                )
+            }
+            val resolvedMasterWidth = cappedMasterWidth ?: (usableWidth * effectiveSplit)
+            val showResizeHandle = resizable && !hasVerticalHinge
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = if (cappedMasterWidth != null) {
-                        Modifier
-                            .width(cappedMasterWidth)
-                            .fillMaxHeight()
+            Box(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = if (cappedMasterWidth != null) {
+                            Modifier
+                                .width(cappedMasterWidth)
+                                .fillMaxHeight()
+                        } else {
+                            Modifier
+                                .weight(effectiveSplit)
+                                .fillMaxHeight()
+                        },
+                    ) {
+                        movableMaster()
+                    }
+                    if (verticalGap > 1.dp) {
+                        Spacer(Modifier.width(verticalGap))
                     } else {
-                        Modifier
-                            .weight(windowInfo.twoPaneLeftWeight)
+                        OrangeVerticalDivider()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight((1f - effectiveSplit).coerceAtLeast(0.01f))
+                            .fillMaxHeight(),
+                    ) {
+                        movableDetail()
+                    }
+                }
+
+                if (showResizeHandle && usableWidth > 0.dp) {
+                    val handleWidth = 16.dp
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isHovered by interactionSource.collectIsHoveredAsState()
+                    var isDragging by remember { mutableStateOf(false) }
+                    var dragRawFraction by remember { mutableFloatStateOf(effectiveSplit) }
+                    var lastSnappedPoint by remember { mutableStateOf<Float?>(null) }
+                    val pillAlpha by animateFloatAsState(
+                        targetValue = when {
+                            isDragging -> 0.92f
+                            isHovered -> 0.55f
+                            else -> 0f
+                        },
+                        animationSpec = tween(durationMillis = 120),
+                        label = "twoPaneResizePillAlpha",
+                    )
+
+                    val usableWidthPx = with(density) { usableWidth.toPx() }.coerceAtLeast(1f)
+                    val resolvedMasterPx = with(density) { resolvedMasterWidth.toPx() }
+                    val halfHandlePx = with(density) { (handleWidth / 2).toPx() }
+                    val latestUsablePx by rememberUpdatedState(usableWidthPx)
+                    val latestResolvedMasterPx by rememberUpdatedState(resolvedMasterPx)
+                    val latestIsRtl by rememberUpdatedState(isRtl)
+                    val latestMinSplit by rememberUpdatedState(safeMinSplit)
+                    val latestMaxSplit by rememberUpdatedState(safeMaxSplit)
+                    val snapPoints = remember(safeMinSplit, safeMaxSplit) {
+                        TwoPaneSnapPoints.filter { it in safeMinSplit..safeMaxSplit }
+                    }
+                    val latestSnapPoints by rememberUpdatedState(snapPoints)
+
+                    val dragState = rememberDraggableState { delta ->
+                        val signedDelta = if (latestIsRtl) -delta else delta
+                        val nextRaw = (dragRawFraction + signedDelta / latestUsablePx)
+                            .coerceIn(latestMinSplit, latestMaxSplit)
+                        dragRawFraction = nextRaw
+                        val matchedSnap = latestSnapPoints.firstOrNull { abs(nextRaw - it) < 0.012f }
+                        val targetFraction = if (matchedSnap != null) {
+                            if (lastSnappedPoint != matchedSnap) {
+                                lastSnappedPoint = matchedSnap
+                                haptics.perform(OrangeHapticType.SegmentTick)
+                            }
+                            matchedSnap
+                        } else {
+                            if (lastSnappedPoint != null && abs(nextRaw - lastSnappedPoint!!) > 0.018f) {
+                                lastSnappedPoint = null
+                            }
+                            nextRaw
+                        }
+                        userResized = true
+                        state.updateSplitFraction(targetFraction, latestMinSplit, latestMaxSplit)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset { IntOffset((resolvedMasterPx - halfHandlePx).roundToInt(), 0) }
+                            .width(handleWidth)
                             .fillMaxHeight()
-                    },
-                ) {
-                    stateHolder.SaveableStateProvider("master") { masterPane() }
-                }
-                if (verticalGap > 1.dp) {
-                    Spacer(Modifier.width(verticalGap))
-                } else {
-                    OrangeVerticalDivider()
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(windowInfo.twoPaneRightWeight)
-                        .fillMaxHeight(),
-                ) {
-                    stateHolder.SaveableStateProvider("detail") { detailPane() }
+                            .hoverable(interactionSource)
+                            .pointerInput(state) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        userResized = false
+                                        lastSnappedPoint = null
+                                        state.resetSplitFraction()
+                                        haptics.perform(OrangeHapticType.Tick)
+                                    },
+                                )
+                            }
+                            .draggable(
+                                state = dragState,
+                                orientation = Orientation.Horizontal,
+                                onDragStarted = {
+                                    isDragging = true
+                                    dragRawFraction = (latestResolvedMasterPx / latestUsablePx)
+                                        .coerceIn(latestMinSplit, latestMaxSplit)
+                                    lastSnappedPoint = null
+                                },
+                                onDragStopped = {
+                                    isDragging = false
+                                    lastSnappedPoint = null
+                                },
+                            )
+                            .semantics {
+                                contentDescription = "调整分栏比例"
+                                stateDescription = "${(effectiveSplit * 100).roundToInt()}%"
+                                onClick(label = "重置分栏比例") {
+                                    userResized = false
+                                    state.resetSplitFraction()
+                                    true
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(36.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary.copy(alpha = pillAlpha)),
+                        )
+                    }
                 }
             }
         } else {
-            BackHandler(enabled = showDetailOnCompact && onCompactBack != null) {
-                onCompactBack?.invoke()
+            val showDetailSingle = state.isDetailExpanded || showDetailOnCompact
+            val canHandleBack = state.isDetailExpanded || (showDetailOnCompact && onCompactBack != null)
+            BackHandler(enabled = canHandleBack) {
+                when {
+                    state.isDetailExpanded && naturalCanSplit -> state.restoreSplit()
+                    !naturalCanSplit && showDetailOnCompact && onCompactBack != null -> {
+                        if (state.isDetailExpanded) state.restoreSplit()
+                        onCompactBack()
+                    }
+                    state.isDetailExpanded -> state.restoreSplit()
+                    else -> onCompactBack?.invoke()
+                }
             }
             Box(modifier = Modifier.fillMaxSize()) {
-                if (showDetailOnCompact) {
-                    stateHolder.SaveableStateProvider("detail") { detailPane() }
+                if (showDetailSingle) {
+                    movableDetail()
                 } else {
-                    stateHolder.SaveableStateProvider("master") { masterPane() }
+                    movableMaster()
                 }
             }
         }
     }
 }
+
+private val TwoPaneSnapPoints = floatArrayOf(0.33f, 0.40f, 0.50f)
