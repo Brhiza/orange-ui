@@ -20,10 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -31,7 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,11 +47,14 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal fun resolveWheelCenterIndex(
     firstVisibleIndex: Int,
@@ -72,6 +81,7 @@ fun OrangeWheelPicker(
     visibleCount: Int = 5,
     itemHeight: Dp = 40.dp,
     enabled: Boolean = true,
+    label: String? = null,
 ) {
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
@@ -127,19 +137,38 @@ fun OrangeWheelPicker(
     }
 
     val lensShape = remember { G2RoundedCornerShape(12.dp) }
+    val effectiveItemHeight = itemHeight.coerceAtLeast(OrangeSpacing.MinTouchTarget * 0.8f)
 
     Box(
         modifier = modifier
-            .height(itemHeight * effectiveVisibleCount)
+            .height(effectiveItemHeight * effectiveVisibleCount)
             .clip(lensShape)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-            .semantics { stateDescription = items[centerIndex] },
+            .graphicsLayer { alpha = if (enabled) 1f else ORANGE_DISABLED_ALPHA }
+            .semantics {
+                if (!label.isNullOrEmpty()) contentDescription = label
+                stateDescription = items[centerIndex]
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = centerIndex.toFloat(),
+                    range = 0f..items.lastIndex.toFloat(),
+                    steps = (items.size - 2).coerceAtLeast(0),
+                )
+                setProgress { target ->
+                    if (!enabled) return@setProgress false
+                    val targetIdx = target.roundToInt().coerceIn(0, items.lastIndex)
+                    if (targetIdx != centerIndex) {
+                        haptics.perform(OrangeHapticType.Tick)
+                        latestCallback(targetIdx)
+                        scope.launch { listState.animateScrollToItem(targetIdx) }
+                    }
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(itemHeight)
+                .height(effectiveItemHeight)
                 .clip(lensShape)
                 .background(colors.inputSurface),
         )
@@ -152,31 +181,33 @@ fun OrangeWheelPicker(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             items(halfVisible) {
-                Spacer(Modifier.height(itemHeight))
+                Spacer(Modifier.height(effectiveItemHeight))
             }
             items(items.size) { index ->
-                val dist = abs(index - centerIndex)
-                val alpha = when (dist) {
-                    0 -> 1f
-                    1 -> 0.52f
-                    else -> 0.24f
-                }
-                val scale = when (dist) {
-                    0 -> 1.06f
-                    1 -> 0.94f
-                    else -> 0.86f
+                val isCentered by remember(index) {
+                    derivedStateOf { centerIndex == index }
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(itemHeight)
+                        .height(effectiveItemHeight)
                         .graphicsLayer {
-                            this.alpha = alpha
-                            scaleX = scale
-                            scaleY = scale
+                            val dist = abs(index - centerIndex)
+                            alpha = when (dist) {
+                                0 -> 1f
+                                1 -> 0.52f
+                                else -> 0.24f
+                            }
+                            val s = when (dist) {
+                                0 -> 1.06f
+                                1 -> 0.94f
+                                else -> 0.86f
+                            }
+                            scaleX = s
+                            scaleY = s
                         }
                         .clickable(
-                            enabled = enabled && index != centerIndex,
+                            enabled = enabled && !isCentered,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
@@ -192,15 +223,15 @@ fun OrangeWheelPicker(
                         overflow = TextOverflow.Ellipsis,
                         style = OrangeTheme.typography.toolbarTitleCompact.merge(
                             TextStyle(
-                                color = if (dist == 0) colors.primary else colors.textPrimary,
-                                fontWeight = if (dist == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isCentered) colors.primary else colors.textPrimary,
+                                fontWeight = if (isCentered) FontWeight.SemiBold else FontWeight.Normal,
                             ),
                         ),
                     )
                 }
             }
             items(halfVisible) {
-                Spacer(Modifier.height(itemHeight))
+                Spacer(Modifier.height(effectiveItemHeight))
             }
         }
     }
@@ -219,9 +250,9 @@ fun OrangeTimePicker(
 ) {
     val colors = OrangeTheme.colors
     val safeStep = minuteStep.coerceIn(1, 30)
-    val hours = remember { (0..23).map { "%02d".format(it) } }
+    val hours = remember { (0..23).map { String.format(Locale.ROOT, "%02d", it) } }
     val minuteValues = remember(safeStep) { (0..59 step safeStep).toList() }
-    val minuteLabels = remember(minuteValues) { minuteValues.map { "%02d".format(it) } }
+    val minuteLabels = remember(minuteValues) { minuteValues.map { String.format(Locale.ROOT, "%02d", it) } }
     val safeHour = hour.coerceIn(0, 23)
     val safeMinuteIndex = remember(minute, minuteValues) {
         val clamped = minute.coerceIn(0, 59)
@@ -242,6 +273,7 @@ fun OrangeTimePicker(
             selectedIndex = safeHour,
             onSelectedIndexChange = { newHour -> onTimeChange(newHour, latestMinute) },
             modifier = Modifier.weight(1f),
+            label = "小时",
         )
         Spacer(Modifier.width(12.dp))
         BasicText(
@@ -258,6 +290,7 @@ fun OrangeTimePicker(
                 onTimeChange(latestHour, minuteValues[idx.coerceIn(0, minuteValues.lastIndex)])
             },
             modifier = Modifier.weight(1f),
+            label = "分钟",
         )
     }
 }
@@ -277,8 +310,8 @@ fun OrangeTimePickerDialog(
     dismissText: String = "取消",
     minuteStep: Int = 1,
 ) {
-    var draftHour by remember(visible, hour) { androidx.compose.runtime.mutableIntStateOf(hour.coerceIn(0, 23)) }
-    var draftMinute by remember(visible, minute) { androidx.compose.runtime.mutableIntStateOf(minute.coerceIn(0, 59)) }
+    var draftHour by rememberSaveable(visible, hour) { mutableIntStateOf(hour.coerceIn(0, 23)) }
+    var draftMinute by rememberSaveable(visible, minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
 
     OrangeDialog(
         visible = visible,

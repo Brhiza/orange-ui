@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,17 +32,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -70,12 +75,14 @@ fun OrangeOtpField(
     errorText: String? = null,
     enabled: Boolean = true,
     onComplete: ((String) -> Unit)? = null,
+    imeAction: ImeAction = ImeAction.Done,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val keyboardController = LocalSoftwareKeyboardController.current
     val latestOnComplete by rememberUpdatedState(onComplete)
-    val cellCount = length.coerceIn(4, 8)
+    val cellCount = length.coerceIn(1, 12)
     val sanitized = remember(value, cellCount, digitsOnly) { sanitizeOtpInput(value, cellCount, digitsOnly) }
     val focusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
@@ -85,7 +92,7 @@ fun OrangeOtpField(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
                 if (isError) error(errorText ?: "验证码有误")
             },
@@ -121,8 +128,10 @@ fun OrangeOtpField(
                 enabled = enabled,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (digitsOnly) KeyboardType.NumberPassword else KeyboardType.Ascii,
+                    keyboardType = orangeResolveOtpKeyboardType(digitsOnly, masked),
+                    imeAction = imeAction,
                 ),
+                keyboardActions = keyboardActions,
                 visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
                 textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
                 cursorBrush = SolidColor(Color.Transparent),
@@ -132,66 +141,69 @@ fun OrangeOtpField(
                     .focusRequester(focusRequester)
                     .semantics {
                         contentDescription = if (masked) "密码输入框" else "验证码输入框"
+                        stateDescription = "已输入 ${sanitized.length}/$cellCount 位"
                         if (masked) password()
                     },
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clearAndSetSemantics {},
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (index in 0 until cellCount) {
-                    val ch = sanitized.getOrNull(index)
-                    val isCurrent = focused && index == sanitized.length.coerceAtMost(cellCount - 1)
-                    val borderColor by animateColorAsState(
-                        targetValue = when {
-                            isError -> colors.destructive
-                            isCurrent -> colors.primary
-                            ch != null -> colors.divider
-                            else -> Color.Transparent
-                        },
-                        animationSpec = OrangeMotion.snappySpring(),
-                        label = "otp_cell_border_$index",
-                    )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics {},
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (index in 0 until cellCount) {
+                        val ch = sanitized.getOrNull(index)
+                        val isCurrent = focused && index == sanitized.length.coerceAtMost(cellCount - 1)
+                        val borderColor by animateColorAsState(
+                            targetValue = when {
+                                isError -> colors.destructive
+                                isCurrent -> colors.primary
+                                ch != null -> colors.divider
+                                else -> Color.Transparent
+                            },
+                            animationSpec = OrangeMotion.snappySpring(),
+                            label = "otp_cell_border_$index",
+                        )
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .clip(cellShape)
-                            .background(colors.inputSurface)
-                            .border(width = 1.5.dp, color = borderColor, shape = cellShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (ch != null) {
-                            if (masked) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .clip(cellShape)
+                                .background(colors.inputSurface)
+                                .border(width = 1.5.dp, color = borderColor, shape = cellShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (ch != null) {
+                                if (masked) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.textPrimary),
+                                    )
+                                } else {
+                                    BasicText(
+                                        text = ch.toString(),
+                                        style = OrangeTheme.typography.largeTitle.merge(
+                                            TextStyle(
+                                                color = colors.textPrimary,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                        ),
+                                    )
+                                }
+                            } else if (isCurrent) {
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.textPrimary),
-                                )
-                            } else {
-                                BasicText(
-                                    text = ch.toString(),
-                                    style = OrangeTheme.typography.largeTitle.merge(
-                                        TextStyle(
-                                            color = colors.textPrimary,
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                    ),
+                                        .width(2.dp)
+                                        .height(20.dp)
+                                        .background(colors.primary),
                                 )
                             }
-                        } else if (isCurrent) {
-                            Box(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .height(20.dp)
-                                    .background(colors.primary),
-                            )
                         }
                     }
                 }

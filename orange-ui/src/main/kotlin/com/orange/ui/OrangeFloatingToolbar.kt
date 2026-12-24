@@ -29,10 +29,12 @@ import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.LocalOrangeContentColor
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -40,8 +42,6 @@ import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
 
-private val FloatingToolbarMinHeight = 54.dp
-private val FloatingToolbarRadius = 27.dp
 private val FloatingToolbarItemRadius = 20.dp
 
 @Immutable
@@ -66,14 +66,15 @@ fun OrangeFloatingToolbar(
     if (actions.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val barShape = remember { G2RoundedCornerShape(FloatingToolbarRadius) }
+    val barShape = remember { G2RoundedCornerShape(OrangeSpacing.FloatingBarRadius) }
     val itemShape = remember { G2RoundedCornerShape(FloatingToolbarItemRadius) }
+    val scrollState = rememberScrollState()
 
     val bgMod = if (useGlass) {
         Modifier.orangeGlass(
             level = OrangeGlassLevel.L2,
             shape = barShape,
-            cornerRadius = FloatingToolbarRadius,
+            cornerRadius = OrangeSpacing.FloatingBarRadius,
             backdropState = backdropState,
         )
     } else {
@@ -84,9 +85,14 @@ fun OrangeFloatingToolbar(
 
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = FloatingToolbarMinHeight)
+            .defaultMinSize(minHeight = OrangeSpacing.FloatingBarHeight)
             .then(bgMod)
-            .horizontalScroll(rememberScrollState())
+            .orangeEdgeFade(
+                fadeStart = scrollState.canScrollBackward,
+                fadeEnd = scrollState.canScrollForward,
+                fadeWidth = 20.dp,
+            )
+            .horizontalScroll(scrollState)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -96,7 +102,7 @@ fun OrangeFloatingToolbar(
             val itemContentColor = if (itemEnabled) colors.textPrimary else colors.textDisabled
             Column(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 56.dp, minHeight = 44.dp)
+                    .defaultMinSize(minWidth = 56.dp, minHeight = OrangeSpacing.MinTouchTarget)
                     .orangeLiquidPress(spec = OrangeLiquidSpec.Toolbar, enabled = itemEnabled)
                     .clip(itemShape)
                     .orangeHoverFocus(
@@ -105,12 +111,10 @@ fun OrangeFloatingToolbar(
                         focusRingColor = colors.focusRing,
                         enabled = itemEnabled,
                     )
-                    .then(
-                        if (itemEnabled) {
-                            Modifier.orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = itemShape)
-                        } else {
-                            Modifier
-                        },
+                    .orangeTouchLight(
+                        scene = OrangeTouchLightScene.BOTTOM_NAV,
+                        shape = itemShape,
+                        enabled = if (itemEnabled) null else false,
                     )
                     .clickable(
                         enabled = itemEnabled,

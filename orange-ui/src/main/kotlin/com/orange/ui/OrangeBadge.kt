@@ -12,8 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +41,7 @@ fun OrangeBadge(
                 .size(8.dp)
                 .then(
                     if (!contentDescription.isNullOrEmpty()) {
-                        Modifier.semantics { this.contentDescription = contentDescription }
+                        Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
                     } else {
                         Modifier
                     },
@@ -59,7 +59,7 @@ fun OrangeBadge(
                 .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
                 .then(
                     if (!contentDescription.isNullOrEmpty()) {
-                        Modifier.semantics { this.contentDescription = contentDescription }
+                        Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
                     } else {
                         Modifier
                     },

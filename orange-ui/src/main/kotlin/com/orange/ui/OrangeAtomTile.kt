@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -82,6 +84,7 @@ fun OrangeAtomTile(
         Modifier
             .orangeTouchLight(scene = OrangeTouchLightScene.PANEL, shape = shape, enabled = if (enabled) null else false)
             .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
+            .semantics { this.selected = active }
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -99,7 +102,7 @@ fun OrangeAtomTile(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .then(pressScaleMod)
             .clip(shape)
             .background(bg)

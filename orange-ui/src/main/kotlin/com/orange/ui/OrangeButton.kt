@@ -1,6 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +28,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
+import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
@@ -72,6 +76,8 @@ fun OrangeButton(
     disabledContainerColor: Color? = null,
     border: BorderStroke? = null,
     loading: Boolean = false,
+    contentColor: Color? = null,
+    disabledContentColor: Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -85,7 +91,7 @@ fun OrangeButton(
         OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined, OrangeButtonStyle.Ghost -> Color.Transparent
     }
     val useDisabledOverride = !enabled && !loading && disabledContainerColor != null
-    val bgColor = if (useDisabledOverride) disabledContainerColor!! else activeBgColor
+    val bgColor = if (useDisabledOverride) disabledContainerColor ?: activeBgColor else activeBgColor
     val glassModifier = if (style == OrangeButtonStyle.Glass && containerColor == null && !useDisabledOverride) {
         Modifier.orangeGlass(level = OrangeGlassLevel.L1, shape = shape, cornerRadius = cornerRadius)
     } else {
@@ -97,24 +103,24 @@ fun OrangeButton(
         null
     }
     val borderMod = if (resolvedBorder != null) Modifier.border(resolvedBorder, shape) else Modifier
-    val alphaMod = if (enabled || loading || disabledContainerColor != null) 1f else 0.42f
-    val defaultContentColor = when (style) {
+    val hasDisabledVisualOverride = disabledContainerColor != null || disabledContentColor != null
+    val alphaMod = if (enabled || loading || hasDisabledVisualOverride) 1f else ORANGE_DISABLED_ALPHA
+    val activeContentColor = contentColor ?: when (style) {
         OrangeButtonStyle.Primary -> colors.onPrimary
         OrangeButtonStyle.Secondary -> colors.buttonGrayText
         OrangeButtonStyle.Destructive -> colors.destructive
         OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined -> colors.textPrimary
         OrangeButtonStyle.Ghost -> colors.primary
     }
+    val defaultContentColor = if (!enabled && !loading && disabledContentColor != null) {
+        disabledContentColor
+    } else {
+        activeContentColor
+    }
 
-    Row(
+    Box(
         modifier = modifier
-            .alpha(alphaMod)
-            .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
-            .orangeLiquidPress(enabled = clickable, spec = OrangeLiquidSpec.Button)
-            .clip(shape)
-            .then(glassModifier)
-            .then(borderMod)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (clickable) null else false)
+            .orangeMinTouchTarget(minHeight = OrangeSpacing.MinTouchTarget)
             .orangeHoverFocus(cornerRadius = cornerRadius, enabled = clickable)
             .clickable(
                 enabled = clickable,
@@ -125,22 +131,39 @@ fun OrangeButton(
                     haptics.perform(OrangeHapticType.Click)
                     onClick()
                 },
-            )
-            .padding(contentPadding),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            ),
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
     ) {
-        CompositionLocalProvider(LocalOrangeContentColor provides defaultContentColor) {
-            if (loading) {
-                OrangeCircularProgressIndicator(
-                    size = 15.dp,
-                    strokeWidth = 1.6.dp,
-                    color = defaultContentColor,
-                    trackColor = defaultContentColor.copy(alpha = 0.25f),
+        Row(
+            modifier = Modifier
+                .alpha(alphaMod)
+                .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
+                .orangeLiquidPress(enabled = clickable, spec = OrangeLiquidSpec.Button)
+                .clip(shape)
+                .then(glassModifier)
+                .then(borderMod)
+                .orangeTouchLight(
+                    scene = OrangeTouchLightScene.BUTTON,
+                    shape = shape,
+                    enabled = if (clickable) null else false,
                 )
-                Spacer(Modifier.width(6.dp))
+                .padding(contentPadding),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalOrangeContentColor provides defaultContentColor) {
+                if (loading) {
+                    OrangeCircularProgressIndicator(
+                        size = 15.dp,
+                        strokeWidth = 1.6.dp,
+                        color = defaultContentColor,
+                        trackColor = defaultContentColor.copy(alpha = 0.25f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                content()
             }
-            content()
         }
     }
 }
@@ -158,6 +181,10 @@ fun OrangeButton(
     containerColor: Color? = null,
     contentColor: Color? = null,
     loading: Boolean = false,
+    minWidth: Dp = 0.dp,
+    disabledContainerColor: Color? = null,
+    disabledContentColor: Color? = null,
+    border: BorderStroke? = null,
 ) {
     val colors = OrangeTheme.colors
     val textColor = contentColor ?: when (style) {
@@ -175,8 +202,13 @@ fun OrangeButton(
         cornerRadius = cornerRadius,
         contentPadding = contentPadding,
         minHeight = minHeight,
+        minWidth = minWidth,
         containerColor = containerColor,
+        disabledContainerColor = disabledContainerColor,
+        border = border,
         loading = loading,
+        contentColor = textColor,
+        disabledContentColor = disabledContentColor,
     ) {
         OrangeText(
             text = text,
@@ -229,14 +261,8 @@ fun OrangeIconButton(
 
     Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.42f)
-            .size(size)
-            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
-            .clip(shape)
-            .then(bgMod)
-            .then(borderMod)
+            .orangeMinTouchTarget()
             .then(selectedSem)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (enabled) null else false)
             .orangeHoverFocus(cornerRadius = size / 2f, enabled = enabled)
             .clickable(
                 enabled = enabled,
@@ -250,23 +276,39 @@ fun OrangeIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalOrangeContentColor provides resolvedContentColor) {
-            content()
-        }
-        if (badgeColor != null) {
-            val dotBorder = if (badgeBorderColor != null) {
-                Modifier.border(0.8.dp, badgeBorderColor, CircleShape)
-            } else {
-                Modifier
+        Box(
+            modifier = Modifier
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+                .size(size)
+                .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
+                .clip(shape)
+                .then(bgMod)
+                .then(borderMod)
+                .orangeTouchLight(
+                    scene = OrangeTouchLightScene.BUTTON,
+                    shape = shape,
+                    enabled = if (enabled) null else false,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalOrangeContentColor provides resolvedContentColor) {
+                content()
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(5.dp)
-                    .size(6.dp)
-                    .background(badgeColor, CircleShape)
-                    .then(dotBorder),
-            )
+            if (badgeColor != null) {
+                val dotBorder = if (badgeBorderColor != null) {
+                    Modifier.border(0.8.dp, badgeBorderColor, CircleShape)
+                } else {
+                    Modifier
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(6.dp)
+                        .background(badgeColor, CircleShape)
+                        .then(dotBorder),
+                )
+            }
         }
     }
 }
@@ -353,16 +395,24 @@ fun OrangeExtendedFloatingActionButton(
     } else {
         colors.onPrimary
     }
+    val horizontalPad by animateDpAsState(
+        targetValue = if (expanded && text.isNotEmpty()) 18.dp else 0.dp,
+        animationSpec = OrangeMotion.snappySpring(),
+        label = "efab_hpad",
+    )
 
     Row(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .defaultMinSize(minWidth = height, minHeight = height)
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Fab)
             .clip(shape)
             .then(bgMod)
             .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (enabled) null else false)
             .orangeHoverFocus(cornerRadius = height / 2f, enabled = enabled)
+            .semantics {
+                if (!expanded && text.isNotEmpty()) contentDescription = text
+            }
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -373,7 +423,7 @@ fun OrangeExtendedFloatingActionButton(
                     onClick()
                 },
             )
-            .padding(horizontal = if (expanded) 18.dp else 0.dp),
+            .padding(horizontal = horizontalPad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

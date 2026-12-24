@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,8 +39,12 @@ import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
+import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import com.orange.glass.OrangeTouchLightScene
+import com.orange.glass.orangeTouchLight
 
 /**
  * OriginOS 7 可折叠分组卡片（支持平滑高度展开与箭头旋转动效）。
@@ -58,6 +62,7 @@ fun OrangeExpandableCard(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val arrowPath = remember { Path() }
+    val headerShape = remember { G2RoundedCornerShape(OrangeSpacing.CardCornerRadius) }
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = OrangeMotion.snappySpring(),
@@ -65,12 +70,19 @@ fun OrangeExpandableCard(
     )
 
     OrangeCard(
-        modifier = modifier.alpha(if (enabled) 1f else 0.48f),
+        modifier = modifier.alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA),
         contentPadding = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
+                .orangeTouchLight(
+                    scene = OrangeTouchLightScene.PANEL,
+                    shape = headerShape,
+                    enabled = if (enabled) null else false,
+                )
+                .orangeHoverFocus(cornerRadius = OrangeSpacing.CardCornerRadius, enabled = enabled)
                 .semantics {
                     role = Role.Button
                     stateDescription = if (expanded) "已展开" else "已收起"
@@ -129,8 +141,8 @@ fun OrangeExpandableCard(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(OrangeMotion.snappySpring()) + fadeIn(),
-            exit = shrinkVertically(OrangeMotion.snappySpring()) + fadeOut(),
+            enter = expandVertically(OrangeMotion.snappySpring()) + fadeIn(OrangeMotion.snappySpring()),
+            exit = shrinkVertically(OrangeMotion.snappySpring()) + fadeOut(OrangeMotion.snappySpring()),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 OrangeDivider(startIndent = 14.dp, endIndent = 14.dp)

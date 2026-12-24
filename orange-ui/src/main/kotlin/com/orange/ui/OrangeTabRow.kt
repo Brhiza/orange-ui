@@ -23,10 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,7 +59,6 @@ import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /**
  * OriginOS 7 锁定高度分段页签栏（高度固定 `40.dp`，切换零跳动，支持横向滑动扫选与弹性微拉伸）。
@@ -102,149 +101,166 @@ fun OrangeSegmentedTabRow(
         Modifier
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
-            .height(height)
-            .clip(outerShape)
-            .background(trackColor ?: colors.inputSurface)
-            .then(outerBorderMod)
-            .selectableGroup()
-            .padding(OrangeSpacing.SegmentedTabPadding),
+    Box(
+        modifier = modifier.orangeMinTouchTarget(minHeight = OrangeSpacing.MinTouchTarget),
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
     ) {
-        val tabWidth = maxWidth / tabs.size
-        val tabWidthPx = with(density) { tabWidth.toPx().coerceAtLeast(1f) }
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val targetOffsetPx = tabWidthPx * clampedIdx
-        val scope = rememberCoroutineScope()
-        var isDragging by remember { mutableStateOf(false) }
-        val indicatorOffset = remember { Animatable(targetOffsetPx) }
-        var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
-
-        DisposableEffect(tabs.size, tabWidthPx) {
-            onDispose { isDragging = false }
-        }
-
-        LaunchedEffect(targetOffsetPx, isDragging) {
-            if (!isDragging) {
-                indicatorOffset.animateTo(targetOffsetPx, OrangeMotion.defaultSpring())
-            }
-        }
-
-        val pillScaleX by animateFloatAsState(
-            targetValue = if (isDragging) 1.04f else 1f,
-            animationSpec = OrangeMotion.snappySpring(),
-            label = "tab_pill_sx",
-        )
-        val pillScaleY by animateFloatAsState(
-            targetValue = if (isDragging) 1.02f else 1f,
-            animationSpec = OrangeMotion.snappySpring(),
-            label = "tab_pill_sy",
-        )
-
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(tabs.size, tabWidthPx, rtl, enabled) {
-                    if (!enabled) return@pointerInput
-                    fun logicalX(x: Float) = if (rtl) size.width - x else x
-                    try {
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                isDragging = true
-                                lastHoveredIdx = latestIdx
-                                val maxOffset = (tabs.size - 1) * tabWidthPx
-                                val nextPx = (logicalX(offset.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
-                                scope.launch { indicatorOffset.snapTo(nextPx) }
-                                val idx = floor(logicalX(offset.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
-                                if (idx != lastHoveredIdx) {
-                                    lastHoveredIdx = idx
-                                    haptics.perform(OrangeHapticType.SegmentTick)
-                                    latestOnSelect(idx)
-                                }
-                            },
-                            onDragEnd = { isDragging = false },
-                            onDragCancel = { isDragging = false },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val maxOffset = (tabs.size - 1) * tabWidthPx
-                                val nextPx = (logicalX(change.position.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
-                                scope.launch { indicatorOffset.snapTo(nextPx) }
-                                val hovered = floor(logicalX(change.position.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
-                                if (hovered != lastHoveredIdx) {
-                                    lastHoveredIdx = hovered
-                                    haptics.perform(OrangeHapticType.SegmentTick)
-                                    latestOnSelect(hovered)
-                                }
-                            },
-                        )
-                    } finally {
-                        isDragging = false
-                    }
-                },
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+                .height(height)
+                .clip(outerShape)
+                .background(trackColor ?: colors.inputSurface)
+                .then(outerBorderMod)
+                .selectableGroup()
+                .padding(OrangeSpacing.SegmentedTabPadding),
         ) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indicatorOffset.value.roundToInt(), 0) }
-                    .width(tabWidth)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        scaleX = pillScaleX
-                        scaleY = pillScaleY
+            val tabWidth = maxWidth / tabs.size
+            val tabWidthPx = with(density) { tabWidth.toPx().coerceAtLeast(1f) }
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val targetOffsetPx = tabWidthPx * clampedIdx
+            var isDragging by remember { mutableStateOf(false) }
+            var dragOffsetPx by remember { mutableFloatStateOf(targetOffsetPx) }
+            val indicatorOffset = remember { Animatable(targetOffsetPx) }
+            var lastLayoutSignature by remember { mutableStateOf(tabs.size to tabWidthPx) }
+            var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
+
+            DisposableEffect(tabs.size, tabWidthPx) {
+                onDispose { isDragging = false }
+            }
+
+            LaunchedEffect(targetOffsetPx, isDragging, tabs.size, tabWidthPx) {
+                val layoutSignature = tabs.size to tabWidthPx
+                if (layoutSignature != lastLayoutSignature) {
+                    lastLayoutSignature = layoutSignature
+                    dragOffsetPx = targetOffsetPx
+                    indicatorOffset.snapTo(targetOffsetPx)
+                } else if (!isDragging) {
+                    if (indicatorOffset.value != dragOffsetPx && dragOffsetPx != targetOffsetPx) {
+                        indicatorOffset.snapTo(dragOffsetPx)
                     }
-                    .clip(pillShape)
-                    .background(resolvedThumbBg)
-                    .then(resolvedThumbBorder),
+                    indicatorOffset.animateTo(targetOffsetPx, OrangeMotion.defaultSpring())
+                    dragOffsetPx = targetOffsetPx
+                }
+            }
+
+            val pillScaleX by animateFloatAsState(
+                targetValue = if (isDragging) 1.04f else 1f,
+                animationSpec = OrangeMotion.snappySpring(),
+                label = "tab_pill_sx",
+            )
+            val pillScaleY by animateFloatAsState(
+                targetValue = if (isDragging) 1.02f else 1f,
+                animationSpec = OrangeMotion.snappySpring(),
+                label = "tab_pill_sy",
             )
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { index, label ->
-                    val selected = index == clampedIdx
-                    val textColor = when {
-                        !selected -> colors.textSecondary
-                        accentSelected -> colors.primary
-                        else -> colors.textPrimary
-                    }
-                    val fontSize = when {
-                        height <= 32.dp && tabs.size >= 4 -> 11.sp
-                        height <= 32.dp -> 12.sp
-                        else -> TextStyle.Default.fontSize
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(pillShape)
-                            .orangeHoverFocus(cornerRadius = resolvedPillCorner, enabled = enabled)
-                            .semantics {
-                                role = Role.Tab
-                                this.selected = selected
-                            }
-                            .clickable(
-                                enabled = enabled,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    if (!selected) haptics.perform(OrangeHapticType.SegmentTick)
-                                    onTabSelected(index)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(tabs.size, tabWidthPx, rtl, enabled) {
+                        if (!enabled) return@pointerInput
+                        fun logicalX(x: Float) = if (rtl) size.width - x else x
+                        try {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    isDragging = true
+                                    lastHoveredIdx = latestIdx
+                                    val maxOffset = (tabs.size - 1) * tabWidthPx
+                                    dragOffsetPx = (logicalX(offset.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
+                                    val idx = floor(logicalX(offset.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
+                                    if (idx != lastHoveredIdx) {
+                                        lastHoveredIdx = idx
+                                        haptics.perform(OrangeHapticType.SegmentTick)
+                                        latestOnSelect(idx)
+                                    }
                                 },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OrangeText(
-                            text = label,
-                            color = textColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            style = OrangeTheme.typography.button.merge(
-                                TextStyle(
-                                    fontSize = fontSize,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                onDragEnd = { isDragging = false },
+                                onDragCancel = { isDragging = false },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    val maxOffset = (tabs.size - 1) * tabWidthPx
+                                    dragOffsetPx = (logicalX(change.position.x) - tabWidthPx * 0.5f).coerceIn(0f, maxOffset)
+                                    val hovered = floor(logicalX(change.position.x) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
+                                    if (hovered != lastHoveredIdx) {
+                                        lastHoveredIdx = hovered
+                                        haptics.perform(OrangeHapticType.SegmentTick)
+                                        latestOnSelect(hovered)
+                                    }
+                                },
+                            )
+                        } finally {
+                            isDragging = false
+                        }
+                    },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            val currentPx = if (isDragging) dragOffsetPx else indicatorOffset.value
+                            IntOffset(currentPx.roundToInt(), 0)
+                        }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = pillScaleX
+                            scaleY = pillScaleY
+                        }
+                        .clip(pillShape)
+                        .background(resolvedThumbBg)
+                        .then(resolvedThumbBorder),
+                )
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    tabs.forEachIndexed { index, label ->
+                        val selected = index == clampedIdx
+                        val textColor = when {
+                            !selected -> colors.textSecondary
+                            accentSelected -> colors.primary
+                            else -> colors.textPrimary
+                        }
+                        val fontSize = when {
+                            height <= 32.dp && tabs.size >= 4 -> 11.sp
+                            height <= 32.dp -> 12.sp
+                            else -> TextStyle.Default.fontSize
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(pillShape)
+                                .orangeHoverFocus(cornerRadius = resolvedPillCorner, enabled = enabled)
+                                .semantics {
+                                    role = Role.Tab
+                                    this.selected = selected
+                                }
+                                .clickable(
+                                    enabled = enabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        if (!selected) haptics.perform(OrangeHapticType.SegmentTick)
+                                        onTabSelected(index)
+                                    },
                                 ),
-                            ),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OrangeText(
+                                text = label,
+                                color = textColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = OrangeTheme.typography.button.merge(
+                                    TextStyle(
+                                        fontSize = fontSize,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                ),
+                            )
+                        }
                     }
                 }
             }

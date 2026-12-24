@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -16,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +37,8 @@ private val AvatarPalette = listOf(
     Color(0xFF3F51B5),
 )
 
+private val AvatarWhitespaceRegex = Regex("\\s+")
+
 private fun firstCodePoint(text: String): Int =
     if (text.isEmpty()) 0 else text.codePointAt(0)
 
@@ -47,7 +48,7 @@ private fun codePointString(cp: Int): String =
 internal fun resolveAvatarMonogram(name: String): String {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "?"
-    val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = trimmed.split(AvatarWhitespaceRegex).filter { it.isNotEmpty() }
     val firstCp = firstCodePoint(words[0])
     val isAsciiFirst = firstCp in 0x21..0x7E
     return if (words.size >= 2 && isAsciiFirst) {
@@ -91,7 +92,10 @@ fun OrangeAvatar(
         if (cornerRadius == null) CircleShape else G2RoundedCornerShape(cornerRadius)
     }
     val resolvedBg = backgroundColor ?: remember(name) { resolveAvatarColor(name) }
-    val monogram = remember(name) { resolveAvatarMonogram(name) }
+    val needsMonogram = content == null
+    val monogram = remember(name, needsMonogram) {
+        if (needsMonogram) resolveAvatarMonogram(name) else ""
+    }
     val dotSize = (size * 0.26f).coerceIn(8.dp, 13.dp)
 
     Box(
@@ -99,7 +103,7 @@ fun OrangeAvatar(
             .size(size)
             .then(
                 if (!contentDescription.isNullOrEmpty()) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
+                    Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
                 } else {
                     Modifier
                 },
@@ -184,7 +188,6 @@ fun OrangeAvatarGroup(
         if (overflow > 0) {
             Box(
                 modifier = Modifier
-                    .offset(x = 0.dp)
                     .size(size)
                     .clip(CircleShape)
                     .background(colors.buttonGrayFill)

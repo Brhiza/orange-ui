@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -76,8 +78,8 @@ fun OrangeListItem(
     val bgColor = if (selected) colors.primary.copy(alpha = 0.09f) else Color.Transparent
 
     val clickModifier = when {
-        !enabled -> Modifier
         onLongClick != null -> Modifier.combinedClickable(
+            enabled = enabled,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = {
@@ -92,6 +94,7 @@ fun OrangeListItem(
             },
         )
         onClick != null -> Modifier.clickable(
+            enabled = enabled,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = {
@@ -250,8 +253,9 @@ fun OrangeSectionHeader(
         } else if (!actionText.isNullOrEmpty() && onActionClick != null) {
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
+                    .orangeMinTouchTarget(minHeight = OrangeSpacing.MinTouchTarget)
                     .clip(actionShape)
+                    .orangeHoverFocus(cornerRadius = 10.dp, enabled = true)
                     .semantics { role = Role.Button }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -276,14 +280,15 @@ fun OrangeSectionHeader(
 
 @Composable
 private fun OrangeListChevron(tint: Color) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier = Modifier.size(14.dp)) {
         val stroke = 1.6.dp.toPx()
-        val xLeft = size.width * 0.34f
-        val xRight = size.width * 0.68f
+        val xStart = if (isRtl) size.width * 0.66f else size.width * 0.34f
+        val xTip = if (isRtl) size.width * 0.32f else size.width * 0.68f
         val yTop = size.height * 0.22f
         val yMid = size.height * 0.5f
         val yBot = size.height * 0.78f
-        drawLine(tint, Offset(xLeft, yTop), Offset(xRight, yMid), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(tint, Offset(xRight, yMid), Offset(xLeft, yBot), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(tint, Offset(xStart, yTop), Offset(xTip, yMid), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(tint, Offset(xTip, yMid), Offset(xStart, yBot), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }

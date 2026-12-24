@@ -13,17 +13,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -59,66 +61,75 @@ fun OrangeNumberPad(
     val cardShape = remember { G2RoundedCornerShape(20.dp) }
     val leftBottomLabel = if (allowDecimal) "." else "清空"
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(colors.cardSurface)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        KEYPAD_ROWS.forEach { rowDigits ->
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(colors.cardSurface)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KEYPAD_ROWS.forEach { rowDigits ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowDigits.forEach { digit ->
+                        PadKey(
+                            label = digit,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onDigitClick(digit) },
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                rowDigits.forEach { digit ->
+                val leftEnabled = allowDecimal || onClearClick != null
+                if (leftEnabled) {
                     PadKey(
-                        label = digit,
+                        label = leftBottomLabel,
+                        description = if (allowDecimal) "小数点" else "清空",
                         modifier = Modifier.weight(1f),
-                        onClick = { onDigitClick(digit) },
+                        isSecondary = true,
+                        onClick = {
+                            if (allowDecimal) onDigitClick(".") else onClearClick?.invoke()
+                        },
+                    )
+                } else {
+                    Spacer(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
                     )
                 }
+                PadKey(
+                    label = "0",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onDigitClick("0") },
+                )
+                PadKey(
+                    label = "⌫",
+                    description = "退格",
+                    modifier = Modifier.weight(1f),
+                    isSecondary = true,
+                    onClick = onBackspaceClick,
+                )
             }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val leftEnabled = allowDecimal || onClearClick != null
-            PadKey(
-                label = if (leftEnabled) leftBottomLabel else "",
-                description = if (allowDecimal) "小数点" else "清空",
-                enabled = leftEnabled,
-                modifier = Modifier.weight(1f),
-                isSecondary = true,
-                onClick = {
-                    if (allowDecimal) onDigitClick(".") else onClearClick?.invoke()
-                },
-            )
-            PadKey(
-                label = "0",
-                modifier = Modifier.weight(1f),
-                onClick = { onDigitClick("0") },
-            )
-            PadKey(
-                label = "⌫",
-                description = "退格",
-                modifier = Modifier.weight(1f),
-                isSecondary = true,
-                onClick = onBackspaceClick,
-            )
-        }
-
-        if (!confirmText.isNullOrEmpty() && onConfirmClick != null) {
-            Spacer(Modifier.height(2.dp))
-            OrangeButton(
-                text = confirmText,
-                style = OrangeButtonStyle.Primary,
-                onClick = onConfirmClick,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (!confirmText.isNullOrEmpty() && onConfirmClick != null) {
+                Spacer(Modifier.height(2.dp))
+                OrangeButton(
+                    text = confirmText,
+                    style = OrangeButtonStyle.Primary,
+                    onClick = onConfirmClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -157,7 +168,6 @@ private fun PadKey(
             )
             .semantics {
                 if (enabled) {
-                    role = Role.Button
                     contentDescription = description
                 }
             },

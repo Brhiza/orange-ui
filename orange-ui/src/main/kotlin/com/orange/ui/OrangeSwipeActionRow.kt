@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -33,28 +33,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
+import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
-import kotlin.math.roundToInt
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -99,6 +103,7 @@ fun OrangeSwipeActionRow(
     content: @Composable () -> Unit,
 ) {
     if (actions.isEmpty()) {
+        LaunchedEffect(state) { state.isRevealed = false }
         content()
         return
     }
@@ -108,14 +113,16 @@ fun OrangeSwipeActionRow(
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val actionShape = remember { G2RoundedCornerShape(14.dp) }
 
-    val safeBtnWidth = actionWidth.coerceAtLeast(36.dp)
+    val safeBtnWidth = actionWidth.coerceAtLeast(OrangeSpacing.MinTouchTarget)
     val gapDp = 6.dp
     val endPadDp = 6.dp
     val totalRevealDp = safeBtnWidth * actions.size + gapDp * (actions.size - 1) + endPadDp + 4.dp
     val totalRevealPx = with(density) { totalRevealDp.toPx().coerceAtLeast(1f) }
 
-    var logicalOffsetPx by remember { mutableFloatStateOf(0f) } // 0f = 关闭，-totalRevealPx = 完全展开
-    val anim = remember { Animatable(0f) }
+    var logicalOffsetPx by remember {
+        mutableFloatStateOf(orangeResolveInitialSwipeOffset(state.isRevealed, totalRevealPx))
+    } // 0f = 关闭，-totalRevealPx = 完全展开
+    val anim = remember { Animatable(logicalOffsetPx) }
     val scope = rememberCoroutineScope()
     var animJob by remember { mutableStateOf<Job?>(null) }
 
@@ -131,10 +138,32 @@ fun OrangeSwipeActionRow(
         }
     }
 
+    DisposableEffect(state, totalRevealPx) {
+        val trigger = { animateTo(0f) }
+        state.closeTrigger = trigger
+        onDispose {
+            animJob?.cancel()
+            if (state.closeTrigger === trigger) {
+                state.closeTrigger = null
+            }
+        }
+    }
+
     LaunchedEffect(totalRevealPx) {
-        state.closeTrigger = { animateTo(0f) }
-        if (logicalOffsetPx < -totalRevealPx) {
+        if (state.isRevealed && logicalOffsetPx == 0f) {
+            logicalOffsetPx = orangeResolveInitialSwipeOffset(true, totalRevealPx)
+        } else if (logicalOffsetPx < -totalRevealPx) {
             logicalOffsetPx = -totalRevealPx
+        }
+    }
+
+    val customA11yActions = remember(actions) {
+        actions.filter { it.enabled }.map { action ->
+            CustomAccessibilityAction(label = action.label) {
+                animateTo(0f)
+                action.onClick()
+                true
+            }
         }
     }
 
@@ -148,11 +177,13 @@ fun OrangeSwipeActionRow(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .padding(end = endPadDp, top = 4.dp, bottom = 4.dp),
+                .padding(end = endPadDp, top = 4.dp, bottom = 4.dp)
+                .then(if (!state.isRevealed) Modifier.clearAndSetSemantics {} else Modifier),
             horizontalArrangement = Arrangement.spacedBy(gapDp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             actions.forEach { action ->
+                val actionInteractive = action.enabled && state.isRevealed
                 val fgColor = if (action.contentColor != Color.Unspecified) {
                     action.contentColor
                 } else if (action.backgroundColor.luminance() > 0.5f) {
@@ -164,12 +195,13 @@ fun OrangeSwipeActionRow(
                     modifier = Modifier
                         .width(safeBtnWidth)
                         .fillMaxHeight()
-                        .alpha(if (action.enabled) 1f else 0.45f)
+                        .alpha(if (action.enabled) 1f else ORANGE_DISABLED_ALPHA)
                         .clip(actionShape)
                         .background(action.backgroundColor)
+                        .orangeHoverFocus(cornerRadius = 14.dp, enabled = actionInteractive)
                         .semantics { role = Role.Button }
                         .clickable(
-                            enabled = action.enabled,
+                            enabled = actionInteractive,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {
@@ -192,11 +224,17 @@ fun OrangeSwipeActionRow(
             }
         }
 
-        val physicalOffsetPx = if (isRtl) -logicalOffsetPx else logicalOffsetPx
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(physicalOffsetPx.roundToInt(), 0) }
+                .graphicsLayer {
+                    translationX = if (isRtl) -logicalOffsetPx else logicalOffsetPx
+                }
+                .semantics {
+                    if (customA11yActions.isNotEmpty()) {
+                        customActions = customA11yActions
+                    }
+                }
                 .pointerInput(totalRevealPx, isRtl) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -221,7 +259,7 @@ fun OrangeSwipeActionRow(
                                 val open = logicalOffsetPx < -totalRevealPx * 0.45f
                                 if (open) haptics.perform(OrangeHapticType.Tick)
                                 animateTo(if (open) -totalRevealPx else 0f)
-                            } else {
+                            } else if (logicalOffsetPx < -0.5f) {
                                 animateTo(0f)
                             }
                         }
@@ -233,11 +271,36 @@ fun OrangeSwipeActionRow(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .pointerInput(Unit) {
+                        .pointerInput(totalRevealPx, isRtl) {
+                            val slop = viewConfiguration.touchSlop
                             awaitEachGesture {
-                                val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                                down.consume()
-                                animateTo(0f)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var dragged = false
+                                while (true) {
+                                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        if (!dragged) {
+                                            // Tap closes revealed row without firing child click handlers.
+                                            change.consume()
+                                            animateTo(0f)
+                                        }
+                                        break
+                                    }
+                                    val delta = change.positionChange()
+                                    totalDx += delta.x
+                                    totalDy += delta.y
+                                    if (!dragged && abs(totalDx) > slop && abs(totalDx) >= abs(totalDy)) {
+                                        // Hand off to horizontal swipe-to-close on foreground gesture detector.
+                                        dragged = true
+                                    } else if (!dragged && abs(totalDy) > slop) {
+                                        // Yield to vertical scroll and close smoothly.
+                                        animateTo(0f)
+                                        break
+                                    }
+                                }
                             }
                         },
                 )

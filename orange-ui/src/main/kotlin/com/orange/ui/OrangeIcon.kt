@@ -72,7 +72,9 @@ fun OrangeIcon(
     tint: Color = Color.Unspecified,
 ) {
     val resolvedTint = tint.takeOrElse { OrangeTheme.contentColor }
-    val colorFilter = if (resolvedTint == Color.Unspecified) null else ColorFilter.tint(resolvedTint)
+    val colorFilter = remember(resolvedTint) {
+        if (resolvedTint == Color.Unspecified) null else ColorFilter.tint(resolvedTint)
+    }
     val semanticsMod = if (contentDescription != null) {
         Modifier.semantics {
             this.contentDescription = contentDescription
@@ -96,7 +98,7 @@ fun OrangeIcon(
 
 private fun Modifier.defaultIconSizeFor(painter: Painter): Modifier {
     val intrinsic = painter.intrinsicSize
-    return if (intrinsic == Size.Unspecified || (intrinsic.width.isInfinite() && intrinsic.height.isInfinite())) {
+    return if (intrinsic == Size.Unspecified || intrinsic.width.isInfinite() || intrinsic.height.isInfinite()) {
         this.size(24.dp)
     } else {
         this

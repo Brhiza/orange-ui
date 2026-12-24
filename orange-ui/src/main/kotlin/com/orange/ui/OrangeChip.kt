@@ -69,10 +69,17 @@ fun OrangeChip(
     containerColor: Color? = null,
     selectedContainerColor: Color? = null,
     borderColor: Color? = null,
+    contentColor: Color? = null,
+    selectedContentColor: Color? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val resolvedContentColor = if (selected) {
+        selectedContentColor ?: colors.primary
+    } else {
+        contentColor ?: colors.textPrimary
+    }
 
     val bg by animateColorAsState(
         targetValue = if (selected) {
@@ -100,14 +107,9 @@ fun OrangeChip(
         }
     }
 
-    OrangeAdaptiveLabelRow(
+    Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .defaultMinSize(minHeight = minHeight)
-            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
-            .clip(shape)
-            .background(bg)
-            .border(width = 1.dp, color = border, shape = shape)
+            .orangeMinTouchTarget()
             .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
             .then(semMod)
             .clickable(
@@ -118,34 +120,46 @@ fun OrangeChip(
                     haptics.perform(OrangeHapticType.Tick)
                     onClick()
                 },
-            )
-            .padding(contentPadding),
-        horizontalSpacing = 4.dp,
-        centerContentHorizontally = true,
-    ) {
-        if (leadingIcon != null) {
-            Box(contentAlignment = Alignment.Center) {
-                leadingIcon()
-            }
-        }
-        OrangeText(
-            text = label,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            color = if (selected) colors.primary else colors.textPrimary,
-            modifier = Modifier
-                .layoutId(ORANGE_FLEX_LABEL_ID)
-                .then(if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier),
-            style = OrangeTheme.typography.listSummary.merge(
-                TextStyle(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
             ),
-        )
-        if (modifiedDot) {
-            Box(Modifier.size(5.dp).background(colors.primary, CircleShape))
-        }
-        if (trailingContent != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, content = trailingContent)
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
+    ) {
+        OrangeAdaptiveLabelRow(
+            modifier = Modifier
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+                .defaultMinSize(minHeight = minHeight)
+                .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
+                .clip(shape)
+                .background(bg)
+                .border(width = 1.dp, color = border, shape = shape)
+                .padding(contentPadding),
+            horizontalSpacing = 4.dp,
+            centerContentHorizontally = true,
+        ) {
+            if (leadingIcon != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    leadingIcon()
+                }
+            }
+            OrangeText(
+                text = label,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                color = resolvedContentColor,
+                modifier = Modifier
+                    .layoutId(ORANGE_FLEX_LABEL_ID)
+                    .then(if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier),
+                style = OrangeTheme.typography.listSummary.merge(
+                    TextStyle(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                ),
+            )
+            if (modifiedDot) {
+                Box(Modifier.size(5.dp).background(colors.primary, CircleShape))
+            }
+            if (trailingContent != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, content = trailingContent)
+            }
         }
     }
 }

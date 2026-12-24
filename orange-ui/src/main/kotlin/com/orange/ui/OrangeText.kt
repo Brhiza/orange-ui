@@ -42,19 +42,31 @@ fun OrangeText(
     style: TextStyle = TextStyle.Default,
 ) {
     val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.contentColor } }
-    val mergedStyle = style.merge(
-        TextStyle(
-            color = resolvedColor,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            fontStyle = fontStyle,
-            fontFamily = fontFamily,
-            letterSpacing = letterSpacing,
-            textDecoration = textDecoration,
-            textAlign = textAlign ?: TextAlign.Unspecified,
-            lineHeight = lineHeight,
-        ),
-    )
+    val hasOverrides = fontSize != TextUnit.Unspecified ||
+        fontStyle != null ||
+        fontWeight != null ||
+        fontFamily != null ||
+        letterSpacing != TextUnit.Unspecified ||
+        textDecoration != null ||
+        textAlign != null ||
+        lineHeight != TextUnit.Unspecified
+    val mergedStyle = if (!hasOverrides && style.color == resolvedColor) {
+        style
+    } else {
+        style.merge(
+            TextStyle(
+                color = resolvedColor,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                fontStyle = fontStyle,
+                fontFamily = fontFamily,
+                letterSpacing = letterSpacing,
+                textDecoration = textDecoration,
+                textAlign = textAlign ?: TextAlign.Unspecified,
+                lineHeight = lineHeight,
+            ),
+        )
+    }
     BasicText(
         text = text,
         modifier = modifier,
@@ -92,19 +104,31 @@ fun OrangeText(
     style: TextStyle = TextStyle.Default,
 ) {
     val resolvedColor = color.takeOrElse { style.color.takeOrElse { OrangeTheme.contentColor } }
-    val mergedStyle = style.merge(
-        TextStyle(
-            color = resolvedColor,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            fontStyle = fontStyle,
-            fontFamily = fontFamily,
-            letterSpacing = letterSpacing,
-            textDecoration = textDecoration,
-            textAlign = textAlign ?: TextAlign.Unspecified,
-            lineHeight = lineHeight,
-        ),
-    )
+    val hasOverrides = fontSize != TextUnit.Unspecified ||
+        fontStyle != null ||
+        fontWeight != null ||
+        fontFamily != null ||
+        letterSpacing != TextUnit.Unspecified ||
+        textDecoration != null ||
+        textAlign != null ||
+        lineHeight != TextUnit.Unspecified
+    val mergedStyle = if (!hasOverrides && style.color == resolvedColor) {
+        style
+    } else {
+        style.merge(
+            TextStyle(
+                color = resolvedColor,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                fontStyle = fontStyle,
+                fontFamily = fontFamily,
+                letterSpacing = letterSpacing,
+                textDecoration = textDecoration,
+                textAlign = textAlign ?: TextAlign.Unspecified,
+                lineHeight = lineHeight,
+            ),
+        )
+    }
     BasicText(
         text = text,
         modifier = modifier,

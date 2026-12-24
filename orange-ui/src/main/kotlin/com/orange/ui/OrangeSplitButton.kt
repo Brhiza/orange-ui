@@ -1,7 +1,9 @@
 package com.orange.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,100 +96,115 @@ fun OrangeSplitButton(
     } else {
         Modifier.background(bg)
     }
+    val borderMod = if (style == OrangeButtonStyle.Outlined) {
+        Modifier.border(BorderStroke(1.dp, colors.divider), shape)
+    } else {
+        Modifier
+    }
     val displayText = if (loading) loadingText.orEmpty().ifEmpty { text } else text
 
-    OrangeAdaptiveLabelRow(
-        modifier = modifier
-            .height(height)
-            .orangeLiquidPress(enabled = active, spec = OrangeLiquidSpec.Button)
-            .clip(shape)
-            .then(bgMod)
-            .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (active) null else false),
-        fillFlexWhenBounded = true,
+    Box(
+        modifier = modifier.orangeMinTouchTarget(minHeight = com.orange.core.theme.OrangeSpacing.MinTouchTarget),
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
     ) {
         OrangeAdaptiveLabelRow(
             modifier = Modifier
-                .layoutId(ORANGE_FLEX_LABEL_ID)
-                .fillMaxHeight()
-                .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
-                .clickable(
-                    enabled = active,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = {
-                        haptics.perform(OrangeHapticType.Click)
-                        onPrimaryClick()
-                    },
-                )
-                .padding(start = 12.dp, end = 8.dp),
-            horizontalSpacing = 5.dp,
-            centerContentHorizontally = true,
+                .height(height)
+                .orangeLiquidPress(enabled = active, spec = OrangeLiquidSpec.Button)
+                .clip(shape)
+                .then(bgMod)
+                .then(borderMod)
+                .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = shape, enabled = if (active) null else false),
+            fillFlexWhenBounded = true,
         ) {
-            if (loading) {
-                OrangeCircularProgressIndicator(
-                    size = 13.dp,
-                    strokeWidth = 1.6.dp,
+            OrangeAdaptiveLabelRow(
+                modifier = Modifier
+                    .layoutId(ORANGE_FLEX_LABEL_ID)
+                    .fillMaxHeight()
+                    .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
+                    .semantics {
+                        if (loading && loadingText.isNullOrEmpty()) stateDescription = "加载中"
+                    }
+                    .clickable(
+                        enabled = active,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            haptics.perform(OrangeHapticType.Click)
+                            onPrimaryClick()
+                        },
+                    )
+                    .padding(start = 12.dp, end = 8.dp),
+                horizontalSpacing = 5.dp,
+                centerContentHorizontally = true,
+            ) {
+                if (loading) {
+                    OrangeCircularProgressIndicator(
+                        size = 13.dp,
+                        strokeWidth = 1.6.dp,
+                        color = fg,
+                        trackColor = fg.copy(alpha = 0.25f),
+                    )
+                }
+                OrangeText(
+                    text = displayText,
+                    modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                    overflow = TextOverflow.Ellipsis,
                     color = fg,
-                    trackColor = fg.copy(alpha = 0.25f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
-            OrangeText(
-                text = displayText,
-                modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
-                overflow = TextOverflow.Ellipsis,
-                color = fg,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
+            OrangeVerticalDivider(
+                topIndent = 10.dp,
+                bottomIndent = 10.dp,
+                thickness = 0.8.dp,
+                color = fg.copy(alpha = if (active) 0.34f else 0.18f),
             )
-        }
-        OrangeVerticalDivider(
-            topIndent = 10.dp,
-            bottomIndent = 10.dp,
-            thickness = 0.8.dp,
-            color = fg.copy(alpha = if (active) 0.34f else 0.18f),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .widthIn(min = 34.dp)
-                .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = secondaryContentDescription
-                }
-                .clickable(
-                    enabled = active,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
-                        haptics.perform(OrangeHapticType.Tick)
-                        onSecondaryClick()
-                    },
-                )
-                .padding(start = 6.dp, end = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (secondaryIcon != null) {
-                secondaryIcon(fg)
-            } else {
-                val chevronPath = remember { Path() }
-                Canvas(modifier = Modifier.size(12.dp)) {
-                    chevronPath.reset()
-                    chevronPath.moveTo(size.width * 0.20f, size.height * 0.36f)
-                    chevronPath.lineTo(size.width * 0.50f, size.height * 0.66f)
-                    chevronPath.lineTo(size.width * 0.80f, size.height * 0.36f)
-                    drawPath(
-                        path = chevronPath,
-                        color = fg,
-                        style = Stroke(
-                            width = 1.6.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                        ),
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(min = com.orange.core.theme.OrangeSpacing.MinTouchTarget)
+                    .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = secondaryContentDescription
+                    }
+                    .clickable(
+                        enabled = active,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.perform(OrangeHapticType.Tick)
+                            onSecondaryClick()
+                        },
                     )
+                    .padding(start = 6.dp, end = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (secondaryIcon != null) {
+                    secondaryIcon(fg)
+                } else {
+                    val chevronPath = remember { Path() }
+                    Canvas(modifier = Modifier.size(12.dp)) {
+                        chevronPath.reset()
+                        chevronPath.moveTo(size.width * 0.20f, size.height * 0.36f)
+                        chevronPath.lineTo(size.width * 0.50f, size.height * 0.66f)
+                        chevronPath.lineTo(size.width * 0.80f, size.height * 0.36f)
+                        drawPath(
+                            path = chevronPath,
+                            color = fg,
+                            style = Stroke(
+                                width = 1.6.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
+                        )
+                    }
                 }
             }
         }

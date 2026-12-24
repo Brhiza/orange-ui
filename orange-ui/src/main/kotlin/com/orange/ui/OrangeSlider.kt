@@ -2,6 +2,7 @@ package com.orange.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -25,12 +26,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -77,6 +85,8 @@ fun OrangeSlider(
     inactiveTrackColor: Color? = null,
 ) {
     val colors = OrangeTheme.colors
+    val isDark = OrangeTheme.isDark
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = rememberOrangeHaptics()
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnDragStart by rememberUpdatedState(onDragStart)
@@ -104,15 +114,16 @@ fun OrangeSlider(
     val maxVal = max(safeStart, safeEnd)
     val safeRange = minVal..maxVal
     val safeSteps = steps.coerceAtLeast(0)
-    val span = (maxVal - minVal).coerceAtLeast(1e-6f)
     val safeValue = value.coerceFiniteIn(minVal, maxVal, fallback = minVal)
-    val centerFraction = bipolarCenter?.let { ((it - minVal) / span).coerceFiniteIn(0f, 1f) }
+    val centerFraction = bipolarCenter?.let { orangeNormalizeFraction(it, minVal, maxVal) }
     val activeColor = activeTrackColor ?: colors.sliderActive
     val inactiveColor = inactiveTrackColor ?: colors.sliderTrack
+    val thumbShadowColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
 
     fun mapOffsetToFraction(x: Float, width: Float, thumbPx: Float): Float {
         val usable = (width - thumbPx).coerceAtLeast(1f)
-        val raw = ((x - thumbPx / 2f) / usable).coerceFiniteIn(0f, 1f)
+        val visualRaw = ((x - thumbPx / 2f) / usable).coerceFiniteIn(0f, 1f)
+        val raw = orangeMirrorFractionIfRtl(visualRaw, isRtl)
         val stepped = if (safeSteps > 0) {
             val segments = safeSteps + 1
             (raw * segments).roundToInt().toFloat() / segments
@@ -128,7 +139,7 @@ fun OrangeSlider(
 
     fun emitAndHaptic(snappedFraction: Float, fromTap: Boolean) {
         val clampedFrac = snappedFraction.coerceFiniteIn(0f, 1f)
-        val mapped = (minVal + span * clampedFrac).coerceIn(minVal, maxVal)
+        val mapped = orangeInterpolateValue(clampedFrac, minVal, maxVal)
         if (safeSteps > 0) {
             val stepIdx = (clampedFrac * (safeSteps + 1)).roundToInt()
             if (fromTap || stepIdx != lastHapticStep) {
@@ -147,14 +158,30 @@ fun OrangeSlider(
         latestOnValueChange(mapped)
     }
 
-    val fraction = ((safeValue - minVal) / span).coerceFiniteIn(0f, 1f)
+    val fraction = orangeNormalizeFraction(safeValue, minVal, maxVal)
+    val visualFraction = orangeMirrorFractionIfRtl(fraction, isRtl)
+    val visualCenterFraction = centerFraction?.let { orangeMirrorFractionIfRtl(it, isRtl) }
 
     Canvas(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.42f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .fillMaxWidth()
-            .height(34.dp)
-            .orangeHoverFocus(cornerRadius = 17.dp, enabled = enabled)
+            .height(OrangeSpacing.MinTouchTarget)
+            .orangeHoverFocus(cornerRadius = OrangeSpacing.MinTouchTarget / 2f, enabled = enabled)
+            .onKeyEvent { keyEvent ->
+                if (!enabled || keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val dir = when (keyEvent.key) {
+                    Key.DirectionRight -> if (isRtl) -1f else 1f
+                    Key.DirectionLeft -> if (isRtl) 1f else -1f
+                    else -> return@onKeyEvent false
+                }
+                val stepDelta = if (safeSteps > 0) 1f / (safeSteps + 1) else 0.05f
+                val targetFrac = (fraction + dir * stepDelta).coerceFiniteIn(0f, 1f)
+                emitAndHaptic(targetFrac, fromTap = true)
+                latestOnFinished?.invoke()
+                true
+            }
+            .focusable(enabled = enabled)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = safeValue,
@@ -163,8 +190,7 @@ fun OrangeSlider(
                 )
                 setProgress { targetValue ->
                     if (!enabled) return@setProgress false
-                    val clamped = targetValue.coerceFiniteIn(minVal, maxVal, fallback = safeValue)
-                    val targetFrac = ((clamped - minVal) / span).coerceFiniteIn(0f, 1f)
+                    val targetFrac = orangeNormalizeFraction(targetValue, minVal, maxVal)
                     val snappedFrac = if (safeSteps > 0) {
                         val segments = safeSteps + 1
                         (targetFrac * segments).roundToInt().toFloat() / segments
@@ -176,7 +202,7 @@ fun OrangeSlider(
                     true
                 }
             }
-            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, hasDoubleTapReset) {
+            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, hasDoubleTapReset, isRtl) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
@@ -195,7 +221,7 @@ fun OrangeSlider(
                     } else null,
                 )
             }
-            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, scrollSafe) {
+            .pointerInput(enabled, safeRange, safeSteps, bipolarCenter, detentFraction, scrollSafe, isRtl) {
                 if (!enabled) return@pointerInput
                 if (scrollSafe) {
                     val slop = viewConfiguration.touchSlop
@@ -272,9 +298,10 @@ fun OrangeSlider(
             },
     ) {
         val trackH = trackHeight.toPx()
+        val thumbBasePx = OrangeSpacing.SliderThumbSize.toPx()
         val thumbPx = thumbSize.toPx()
-        val pad = thumbPx / 2f
-        val trackWidth = (size.width - thumbPx).coerceAtLeast(1f)
+        val pad = thumbBasePx / 2f
+        val trackWidth = (size.width - thumbBasePx).coerceAtLeast(1f)
         val centerY = size.height / 2f
         val trackTop = centerY - trackH / 2f
 
@@ -295,9 +322,9 @@ fun OrangeSlider(
         }
 
         if (trackBrush == null) {
-            if (centerFraction != null) {
-                val cX = pad + trackWidth * centerFraction
-                val vX = pad + trackWidth * fraction
+            if (visualCenterFraction != null) {
+                val cX = pad + trackWidth * visualCenterFraction
+                val vX = pad + trackWidth * visualFraction
                 val fillLeft = min(cX, vX)
                 val fillWidth = (max(cX, vX) - fillLeft).coerceAtLeast(0f)
                 if (fillWidth > 0.5f) {
@@ -309,18 +336,20 @@ fun OrangeSlider(
                     )
                 }
             } else {
-                val activeW = trackWidth * fraction
+                val vX = pad + trackWidth * visualFraction
+                val fillLeft = if (isRtl) vX else pad
+                val fillW = if (isRtl) (pad + trackWidth - vX) else (trackWidth * visualFraction)
                 drawRoundRect(
                     color = activeColor,
-                    topLeft = Offset(pad, trackTop),
-                    size = Size(activeW.coerceAtLeast(0f), trackH),
+                    topLeft = Offset(fillLeft, trackTop),
+                    size = Size(fillW.coerceAtLeast(0f), trackH),
                     cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
                 )
             }
         }
 
-        if (centerFraction != null) {
-            val zeroX = pad + trackWidth * centerFraction
+        if (visualCenterFraction != null) {
+            val zeroX = pad + trackWidth * visualCenterFraction
             drawRoundRect(
                 color = colors.textSecondary.copy(alpha = 0.65f),
                 topLeft = Offset(zeroX - 1.dp.toPx(), centerY - trackH * 0.72f),
@@ -329,11 +358,12 @@ fun OrangeSlider(
             )
         }
 
-        if (safeSteps > 0) {
-            val segments = safeSteps + 1
-            for (i in 0..segments) {
-                val dotFrac = i.toFloat() / segments
-                val dotX = pad + trackWidth * dotFrac
+        val visibleSegments = orangeVisibleStepSegments(safeSteps, trackWidth)
+        if (visibleSegments > 0) {
+            for (i in 0..visibleSegments) {
+                val dotFrac = i.toFloat() / visibleSegments
+                val dotVisualFrac = orangeMirrorFractionIfRtl(dotFrac, isRtl)
+                val dotX = pad + trackWidth * dotVisualFrac
                 drawCircle(
                     color = if (dotFrac <= fraction) colors.onPrimary.copy(alpha = 0.72f) else colors.textTertiary,
                     radius = 2.dp.toPx(),
@@ -342,12 +372,12 @@ fun OrangeSlider(
             }
         }
 
-        val activeW = trackWidth * fraction
+        val activeW = trackWidth * visualFraction
         val thumbCenter = Offset(pad + activeW, centerY)
         drawCircle(
-            color = Color.Black.copy(alpha = 0.10f),
+            color = thumbShadowColor,
             radius = thumbPx / 2f + 1.dp.toPx(),
-            center = thumbCenter + Offset(0f, 1.dp.toPx()),
+            center = thumbCenter + if (isDark) Offset.Zero else Offset(0f, 1.dp.toPx()),
         )
         drawCircle(
             color = colors.sliderThumb,

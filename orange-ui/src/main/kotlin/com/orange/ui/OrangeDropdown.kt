@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,14 +32,17 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,13 +100,19 @@ fun OrangeDropdown(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
+    val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
     var anchorBounds by remember { mutableStateOf<Rect?>(null) }
+    val coordsRef = remember { object { var value: LayoutCoordinates? = null } }
     val hasOptions = options.isNotEmpty()
+    LaunchedEffect(hasOptions) {
+        if (!hasOptions) expanded = false
+    }
     val interactive = enabled && hasOptions
     val clampedIndex = if (hasOptions) selectedIndex.coerceIn(0, options.lastIndex) else -1
     val triggerText = if (hasOptions) options[clampedIndex].label else placeholder
     val triggerShape = remember { G2RoundedCornerShape(14.dp) }
+    val fallbackOffsetPx = with(density) { IntOffset(0, 44.dp.roundToPx()) }
 
     Column(
         modifier = modifier,
@@ -116,19 +126,16 @@ fun OrangeDropdown(
             )
         }
         Box(propagateMinConstraints = true) {
-            OrangeAdaptiveLabelRow(
+            Box(
                 modifier = Modifier
                     .onGloballyPositioned { coords ->
-                        anchorBounds = coords.boundsInWindow()
+                        coordsRef.value = coords
                     }
-                    .alpha(if (interactive) 1f else 0.45f)
-                    .defaultMinSize(minHeight = 42.dp)
-                    .orangeLiquidPress(enabled = interactive, spec = OrangeLiquidSpec.Toolbar)
-                    .clip(triggerShape)
-                    .background(colors.inputSurface)
+                    .orangeMinTouchTarget(minHeight = OrangeSpacing.MinTouchTarget)
                     .orangeHoverFocus(cornerRadius = 14.dp, enabled = interactive)
                     .semantics {
                         role = Role.DropdownList
+                        stateDescription = if (expanded) "已展开" else "已收起"
                         if (!label.isNullOrEmpty()) contentDescription = "$label: $triggerText"
                     }
                     .clickable(
@@ -136,24 +143,36 @@ fun OrangeDropdown(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
+                            anchorBounds = coordsRef.value?.takeIf { it.isAttached }?.boundsInWindow()
                             haptics.perform(OrangeHapticType.Click)
                             expanded = true
                         },
-                    )
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                horizontalSpacing = 8.dp,
-                fillFlexWhenBounded = true,
+                    ),
+                contentAlignment = Alignment.Center,
+                propagateMinConstraints = true,
             ) {
-                OrangeText(
-                    text = triggerText,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (hasOptions) colors.textPrimary else colors.textHint,
-                    style = OrangeTheme.typography.button,
-                    modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
-                )
-                OrangeUpDownChevron(color = colors.textSecondary)
+                OrangeAdaptiveLabelRow(
+                    modifier = Modifier
+                        .alpha(if (interactive) 1f else ORANGE_DISABLED_ALPHA)
+                        .defaultMinSize(minHeight = 42.dp)
+                        .orangeLiquidPress(enabled = interactive, spec = OrangeLiquidSpec.Toolbar)
+                        .clip(triggerShape)
+                        .background(colors.inputSurface)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    horizontalSpacing = 8.dp,
+                    fillFlexWhenBounded = true,
+                ) {
+                    OrangeText(
+                        text = triggerText,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (hasOptions) colors.textPrimary else colors.textHint,
+                        style = OrangeTheme.typography.button,
+                        modifier = Modifier.layoutId(ORANGE_FLEX_LABEL_ID),
+                    )
+                    OrangeUpDownChevron(color = colors.textSecondary)
+                }
             }
 
             if (hasOptions) {
@@ -161,7 +180,7 @@ fun OrangeDropdown(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
                     anchorBoundsInWindow = anchorBounds,
-                    fallbackOffset = IntOffset(0, 110),
+                    fallbackOffset = fallbackOffsetPx,
                     preferEndAlignment = true,
                     minWidth = 188.dp,
                     maxWidth = 280.dp,
@@ -177,7 +196,11 @@ fun OrangeDropdown(
                                     shape = RectangleShape,
                                     enabled = if (option.enabled) null else false,
                                 )
-                                .semantics { selected = isSelected }
+                                .orangeHoverFocus(cornerRadius = 0.dp, enabled = option.enabled)
+                                .semantics {
+                                    role = Role.Button
+                                    selected = isSelected
+                                }
                                 .clickable(
                                     enabled = option.enabled,
                                     interactionSource = remember { MutableInteractionSource() },

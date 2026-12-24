@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -38,10 +38,11 @@ import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 
 /**
- * 多标签芯片输入组件：展示已添加标签（点 `×` 删除），并支持输入新增且自动去重。
+ * 多标签芯片输入组件：展示已添加标签（点击芯片或 `×` 移除），并支持输入新增且自动去重。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -69,7 +70,6 @@ fun OrangeTagInput(
         }
         if (tags.size >= maxTags || clean in tags) {
             onRejected?.invoke(clean)
-            draft = ""
             return
         }
         haptics.perform(OrangeHapticType.Click)
@@ -89,13 +89,12 @@ fun OrangeTagInput(
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 tags.forEach { tag ->
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .clip(chipShape)
-                            .background(colors.primary.copy(alpha = 0.12f))
+                            .orangeMinTouchTarget()
                             .orangeHoverFocus(cornerRadius = 14.dp, enabled = enabled)
                             .semantics {
                                 role = Role.Button
@@ -109,25 +108,32 @@ fun OrangeTagInput(
                                     haptics.perform(OrangeHapticType.Tick)
                                     onTagsChange(tags.filterNot { it == tag })
                                 },
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        OrangeText(
-                            text = tag,
-                            color = colors.primary,
-                            style = OrangeTheme.typography.label,
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        OrangeText(
-                            text = "×",
-                            color = colors.primary.copy(alpha = 0.8f),
-                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(chipShape)
+                                .background(colors.primary.copy(alpha = 0.12f))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OrangeText(
+                                text = tag,
+                                color = colors.primary,
+                                style = OrangeTheme.typography.label,
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            OrangeText(
+                                text = "×",
+                                color = colors.primary.copy(alpha = 0.8f),
+                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            )
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
         }
 
         Row(
@@ -151,7 +157,7 @@ fun OrangeTagInput(
                 style = if (canAdd) OrangeButtonStyle.Primary else OrangeButtonStyle.Secondary,
                 enabled = canAdd,
                 cornerRadius = 14.dp,
-                minHeight = 46.dp,
+                minHeight = OrangeSpacing.MinTouchTarget,
                 onClick = ::tryAddTag,
             )
         }

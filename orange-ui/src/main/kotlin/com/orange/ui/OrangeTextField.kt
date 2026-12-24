@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -55,6 +56,7 @@ import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.OrangeTouchLightScene
@@ -106,12 +108,15 @@ fun OrangeTextField(
         isPassword && !passwordVisible -> PasswordVisualTransformation()
         else -> visualTransformation
     }
+    val effectiveKeyboardOptions = remember(isPassword, passwordVisible, keyboardOptions) {
+        orangeResolvePasswordKeyboardOptions(isPassword, passwordVisible, keyboardOptions)
+    }
     val textStyle = OrangeTheme.typography.body.merge(TextStyle(color = colors.textPrimary))
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
                 if (isError) {
                     error(errorText ?: "输入格式有误")
@@ -131,7 +136,7 @@ fun OrangeTextField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 46.dp)
+                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                 .clip(shape)
                 .background(colors.inputSurface)
                 .border(width = 1.4.dp, color = borderColor, shape = shape)
@@ -154,15 +159,16 @@ fun OrangeTextField(
                 singleLine = singleLine,
                 textStyle = textStyle,
                 cursorBrush = SolidColor(if (isError) colors.destructive else colors.primary),
-                keyboardOptions = keyboardOptions,
+                keyboardOptions = effectiveKeyboardOptions,
                 keyboardActions = keyboardActions,
                 visualTransformation = effectiveVisual,
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 46.dp)
+                    .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                     .semantics {
                         if (fieldDesc != null) contentDescription = fieldDesc
+                        if (isPassword && !passwordVisible) password()
                     },
                 decorationBox = { innerTextField ->
                     Box(
@@ -185,12 +191,10 @@ fun OrangeTextField(
                 },
             )
             if (isPassword) {
-                Spacer(Modifier.width(8.dp))
-                OrangeEyeToggleIcon(
-                    visible = passwordVisible,
-                    tint = colors.textSecondary,
+                Spacer(Modifier.width(4.dp))
+                Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .orangeMinTouchTarget()
                         .clip(CircleShape)
                         .orangeHoverFocus(cornerRadius = 16.dp, enabled = enabled)
                         .clickable(
@@ -205,9 +209,17 @@ fun OrangeTextField(
                         )
                         .semantics {
                             contentDescription = if (passwordVisible) "隐藏密码" else "显示密码"
-                        }
-                        .padding(6.dp),
-                )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrangeEyeToggleIcon(
+                        visible = passwordVisible,
+                        tint = colors.textSecondary,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .padding(6.dp),
+                    )
+                }
             }
             if (trailingContent != null) {
                 Spacer(Modifier.width(8.dp))
@@ -230,7 +242,7 @@ fun OrangeTextField(
                 )
                 if (maxLength != null) {
                     BasicText(
-                        text = "${value.length}/$maxLength",
+                        text = "${orangeCodePointCount(value)}/$maxLength",
                         style = OrangeTheme.typography.caption.merge(
                             TextStyle(color = if (isError) colors.destructive else colors.textTertiary),
                         ),
@@ -247,14 +259,14 @@ private fun OrangeEyeToggleIcon(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
+    val path = remember { Path() }
     Canvas(modifier = modifier) {
         val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
         val midY = size.height * 0.5f
-        val path = Path().apply {
-            moveTo(size.width * 0.1f, midY)
-            quadraticTo(size.width * 0.5f, size.height * 0.12f, size.width * 0.9f, midY)
-            quadraticTo(size.width * 0.5f, size.height * 0.88f, size.width * 0.1f, midY)
-        }
+        path.reset()
+        path.moveTo(size.width * 0.1f, midY)
+        path.quadraticTo(size.width * 0.5f, size.height * 0.12f, size.width * 0.9f, midY)
+        path.quadraticTo(size.width * 0.5f, size.height * 0.88f, size.width * 0.1f, midY)
         drawPath(path = path, color = tint, style = stroke)
         drawCircle(
             color = tint,
@@ -313,7 +325,7 @@ fun OrangeSearchBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 44.dp)
+                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                 .clip(shape)
                 .then(bgMod)
                 .orangeTouchLight(scene = OrangeTouchLightScene.SEARCH_VIEW, shape = shape, enabled = if (enabled) null else false)
@@ -335,7 +347,7 @@ fun OrangeSearchBar(
                 cursorBrush = SolidColor(colors.primary),
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                     .semantics { contentDescription = placeholder },
                 decorationBox = { innerTextField ->
                     Box(
@@ -358,8 +370,9 @@ fun OrangeSearchBar(
             if (query.isNotEmpty() && enabled) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .orangeMinTouchTarget()
                         .clip(CircleShape)
+                        .orangeHoverFocus(cornerRadius = 14.dp, enabled = true)
                         .semantics {
                             role = Role.Button
                             contentDescription = "清除搜索内容"
@@ -394,9 +407,10 @@ fun OrangeSearchBar(
         AnimatedVisibility(visible = showCancel) {
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 44.dp)
+                    .orangeMinTouchTarget()
                     .padding(start = 8.dp)
                     .clip(CircleShape)
+                    .orangeHoverFocus(cornerRadius = 22.dp, enabled = enabled)
                     .semantics { role = Role.Button }
                     .clickable(
                         enabled = enabled,

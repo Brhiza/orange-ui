@@ -1,6 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
@@ -16,22 +17,29 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.orangeHoverFocus
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
-import kotlin.math.PI
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 internal fun resolveRatingValue(
     xPx: Float,
@@ -52,12 +60,10 @@ internal fun resolveRatingValue(
 
 private fun fillStarPath(path: Path, cx: Float, cy: Float, outerR: Float) {
     path.reset()
-    val innerR = outerR * 0.43f
+    val verts = ORANGE_UNIT_STAR_VERTICES
     for (i in 0 until 10) {
-        val angleRad = (-90.0 + i * 36.0) * PI / 180.0
-        val r = if (i % 2 == 0) outerR else innerR
-        val x = cx + (r * cos(angleRad)).toFloat()
-        val y = cy + (r * sin(angleRad)).toFloat()
+        val x = cx + verts[i * 2] * outerR
+        val y = cy + verts[i * 2 + 1] * outerR
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     path.close()
@@ -81,6 +87,7 @@ fun OrangeRatingBar(
     readOnly: Boolean = false,
 ) {
     val haptics = rememberOrangeHaptics()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val safeMaxStars = maxStars.coerceAtLeast(1)
     val safeRating = rating.coerceFiniteIn(0f, safeMaxStars.toFloat())
     val latestRating by rememberUpdatedState(safeRating)
@@ -88,10 +95,14 @@ fun OrangeRatingBar(
     val interactive = enabled && !readOnly
     var widthPx by remember { mutableFloatStateOf(0f) }
     val starPath = remember { Path() }
-    val totalWidth = starSize * safeMaxStars + spacing * (safeMaxStars - 1).coerceAtLeast(0)
+    val totalWidth = (starSize * safeMaxStars + spacing * (safeMaxStars - 1).coerceAtLeast(0))
+        .coerceAtLeast(OrangeSpacing.MinTouchTarget)
+    val touchHeight = starSize.coerceAtLeast(OrangeSpacing.MinTouchTarget)
+    val progressSteps = if (allowHalf) safeMaxStars * 2 - 1 else (safeMaxStars - 1).coerceAtLeast(0)
 
     fun updateFromPointer(x: Float) {
-        val next = resolveRatingValue(x, widthPx, safeMaxStars, allowHalf)
+        val logicalX = if (isRtl) (widthPx - x) else x
+        val next = resolveRatingValue(logicalX, widthPx, safeMaxStars, allowHalf)
         if (next != latestRating) {
             haptics.perform(OrangeHapticType.SegmentTick)
             latestOnRatingChange(next)
@@ -100,10 +111,10 @@ fun OrangeRatingBar(
 
     val gestureMod = if (interactive) {
         Modifier
-            .pointerInput(safeMaxStars, allowHalf) {
+            .pointerInput(safeMaxStars, allowHalf, isRtl) {
                 detectTapGestures { pos -> updateFromPointer(pos.x) }
             }
-            .pointerInput(safeMaxStars, allowHalf) {
+            .pointerInput(safeMaxStars, allowHalf, isRtl) {
                 detectHorizontalDragGestures(
                     onDragStart = { pos -> updateFromPointer(pos.x) },
                     onHorizontalDrag = { change, _ ->
@@ -118,24 +129,38 @@ fun OrangeRatingBar(
 
     Canvas(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .width(totalWidth)
-            .height(starSize)
+            .height(touchHeight)
+            .orangeHoverFocus(cornerRadius = 10.dp, enabled = interactive)
+            .onKeyEvent { keyEvent ->
+                if (!interactive || keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val dir = when (keyEvent.key) {
+                    Key.DirectionRight -> if (isRtl) -1f else 1f
+                    Key.DirectionLeft -> if (isRtl) 1f else -1f
+                    else -> return@onKeyEvent false
+                }
+                val step = if (allowHalf) 0.5f else 1f
+                val next = (latestRating + dir * step).coerceFiniteIn(0f, safeMaxStars.toFloat())
+                if (next != latestRating) {
+                    haptics.perform(OrangeHapticType.SegmentTick)
+                    latestOnRatingChange(next)
+                }
+                true
+            }
+            .focusable(enabled = interactive)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .then(gestureMod)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = safeRating,
                     range = 0f..safeMaxStars.toFloat(),
+                    steps = progressSteps,
                 )
+                stateDescription = "${safeRating} 星（满分 ${safeMaxStars} 星）"
                 setProgress { target ->
                     if (!interactive) return@setProgress false
-                    val clamped = target.coerceFiniteIn(0f, safeMaxStars.toFloat())
-                    val snapped = if (allowHalf) {
-                        (clamped * 2f).roundToInt() / 2f
-                    } else {
-                        clamped.roundToInt().toFloat()
-                    }
+                    val snapped = orangeSnapRatingProgress(target, safeMaxStars, allowHalf)
                     haptics.perform(OrangeHapticType.SegmentTick)
                     latestOnRatingChange(snapped)
                     true
@@ -146,19 +171,24 @@ fun OrangeRatingBar(
         val gapPx = spacing.toPx()
         val radius = starPx * 0.48f
         val cy = size.height / 2f
+        val contentWidth = starPx * safeMaxStars + gapPx * (safeMaxStars - 1).coerceAtLeast(0)
+        val startOffset = ((size.width - contentWidth) / 2f).coerceAtLeast(0f)
 
         for (i in 0 until safeMaxStars) {
-            val left = i * (starPx + gapPx)
+            val visualIdx = if (isRtl) (safeMaxStars - 1 - i) else i
+            val left = startOffset + visualIdx * (starPx + gapPx)
             val cx = left + starPx / 2f
             fillStarPath(starPath, cx, cy, radius)
             drawPath(path = starPath, color = inactiveColor)
 
             val fillFraction = (safeRating - i).coerceIn(0f, 1f)
             if (fillFraction > 0f) {
+                val clipLeft = if (isRtl) left + starPx * (1f - fillFraction) else left
+                val clipRight = if (isRtl) left + starPx else left + starPx * fillFraction
                 clipRect(
-                    left = left,
+                    left = clipLeft,
                     top = 0f,
-                    right = left + starPx * fillFraction,
+                    right = clipRight,
                     bottom = size.height,
                 ) {
                     drawPath(path = starPath, color = activeColor)

@@ -1,7 +1,7 @@
 package com.orange.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,14 +25,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -40,6 +47,7 @@ import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeTouchLight
@@ -64,7 +72,7 @@ fun OrangeScrollableTabRow(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val listState = rememberLazyListState()
-    val pillShape = remember { G2RoundedCornerShape(18.dp) }
+    val pillShape = remember(height) { G2RoundedCornerShape(height / 2f) }
     val clamped = selectedIndex.coerceIn(0, tabs.lastIndex)
 
     LaunchedEffect(clamped, tabs.size) {
@@ -82,6 +90,14 @@ fun OrangeScrollableTabRow(
             }
         } else {
             listState.animateScrollToItem(index = clamped)
+            val afterInfo = listState.layoutInfo
+            val afterItem = afterInfo.visibleItemsInfo.firstOrNull { it.index == clamped }
+            if (afterItem != null && afterInfo.viewportSize.width > 0) {
+                listState.animateScrollToItem(
+                    index = clamped,
+                    scrollOffset = -(afterInfo.viewportSize.width - afterItem.size) / 2,
+                )
+            }
         }
     }
 
@@ -94,7 +110,7 @@ fun OrangeScrollableTabRow(
                     fadeEnd = listState.canScrollForward,
                     fadeWidth = 24.dp,
                 )
-                .alpha(if (enabled) 1f else 0.48f)
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
                 .selectableGroup(),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
@@ -118,10 +134,7 @@ fun OrangeScrollableTabRow(
 
                 Box(
                     modifier = Modifier
-                        .height(height)
-                        .clip(pillShape)
-                        .background(bgColor)
-                        .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = pillShape, enabled = if (enabled) null else false)
+                        .orangeMinTouchTarget(minHeight = OrangeSpacing.MinTouchTarget)
                         .orangeHoverFocus(cornerRadius = height / 2f, enabled = enabled)
                         .semantics {
                             role = Role.Tab
@@ -135,20 +148,33 @@ fun OrangeScrollableTabRow(
                                 if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
                                 onTabSelected(index)
                             },
-                        )
-                        .padding(horizontal = if (height <= 30.dp) 10.dp else 14.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    OrangeText(
-                        text = label,
-                        color = textColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        style = OrangeTheme.typography.button.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .height(height)
+                            .clip(pillShape)
+                            .background(bgColor)
+                            .orangeTouchLight(
+                                scene = OrangeTouchLightScene.BUTTON,
+                                shape = pillShape,
+                                enabled = if (enabled) null else false,
+                            )
+                            .padding(horizontal = if (height <= 30.dp) 10.dp else 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OrangeText(
+                            text = label,
+                            color = textColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            style = OrangeTheme.typography.button.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -170,7 +196,7 @@ fun OrangeScrollableTabRow(
 }
 
 /**
- * 液态胶囊分页指示器：当前页平滑拉长为 `20.dp` 主色胶囊，支持配合 `PagerState` 偏移 [pageOffsetFraction] 实时插值。
+ * 液态胶囊分页指示器：当前页平滑拉长为 `20.dp` 主色胶囊，支持配合 `PagerState` 偏移 [pageOffsetFraction] 在绘制阶段零重组实时插值。
  */
 @Composable
 fun OrangePagerIndicator(
@@ -182,35 +208,42 @@ fun OrangePagerIndicator(
     inactiveColor: Color = OrangeTheme.colors.divider,
 ) {
     if (pageCount <= 1) return
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val clamped = currentPage.coerceIn(0, pageCount - 1)
     val safeOffset = pageOffsetFraction.coerceFiniteIn(-1f, 1f, fallback = 0f)
     val position = (clamped + safeOffset).coerceIn(0f, (pageCount - 1).toFloat())
-    val dotShape = remember { G2RoundedCornerShape(3.dp) }
+    val dotHeight = 6.dp
+    val dotGap = 6.dp
+    val activeExtraWidth = 14.dp
+    // Total width is invariant regardless of active page fraction (no layout jumps during swipe).
+    val totalWidth = dotHeight * pageCount + activeExtraWidth + dotGap * (pageCount - 1)
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Canvas(
+        modifier = modifier
+            .width(totalWidth)
+            .height(dotHeight)
+            .semantics {
+                contentDescription = "第 ${clamped + 1} 页，共 $pageCount 页"
+            },
     ) {
+        val hPx = dotHeight.toPx()
+        val gapPx = dotGap.toPx()
+        val extraPx = activeExtraWidth.toPx()
+        val rPx = hPx / 2f
+        val corner = CornerRadius(rPx, rPx)
+        var cursor = 0f
         for (i in 0 until pageCount) {
-            val proximity = (1f - abs(position - i)).coerceIn(0f, 1f)
-            val width by animateDpAsState(
-                targetValue = 6.dp + 14.dp * proximity,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "pager_dot_w_$i",
+            val logicalIndex = if (isRtl) (pageCount - 1 - i) else i
+            val proximity = (1f - abs(position - logicalIndex)).coerceIn(0f, 1f)
+            val wPx = hPx + extraPx * proximity
+            val dotColor = lerp(inactiveColor, activeColor, proximity)
+            drawRoundRect(
+                color = dotColor,
+                topLeft = Offset(cursor, 0f),
+                size = Size(wPx, hPx),
+                cornerRadius = corner,
             )
-            val color by animateColorAsState(
-                targetValue = if (proximity > 0.35f) activeColor else inactiveColor,
-                animationSpec = OrangeMotion.snappySpring(),
-                label = "pager_dot_c_$i",
-            )
-            Box(
-                modifier = Modifier
-                    .width(width)
-                    .height(6.dp)
-                    .clip(dotShape)
-                    .background(color),
-            )
+            cursor += wPx + gapPx
         }
     }
 }

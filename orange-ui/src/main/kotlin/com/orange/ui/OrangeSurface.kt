@@ -6,17 +6,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,13 +39,30 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeTouchLight
 
+private val DefaultOrangeSurfaceShape: Shape = G2RoundedCornerShape(OrangeSpacing.CardCornerRadius)
+
+private fun resolveSurfaceContentColor(
+    color: Color,
+    explicitContentColor: Color,
+    primaryColor: Color,
+    onPrimaryColor: Color,
+    isDark: Boolean,
+    fallbackContentColor: Color,
+): Color = explicitContentColor.takeOrElse {
+    when {
+        color.alpha > 0.5f && color == primaryColor -> onPrimaryColor
+        color.alpha > 0.8f && color.luminance() < 0.25f && !isDark -> Color.White
+        else -> fallbackContentColor
+    }
+}
+
 /**
  * OriginOS 7 通用容器平面（支持 G2 连续圆角、细描边、投影与 `LocalOrangeContentColor` 传播）。
  */
 @Composable
 fun OrangeSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = G2RoundedCornerShape(OrangeSpacing.CardCornerRadius),
+    shape: Shape = DefaultOrangeSurfaceShape,
     color: Color = OrangeTheme.colors.cardSurface,
     contentColor: Color = Color.Unspecified,
     border: BorderStroke? = null,
@@ -46,9 +70,14 @@ fun OrangeSurface(
     content: @Composable () -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val resolvedContentColor = contentColor.takeOrElse {
-        if (color.alpha > 0.5f && color == colors.primary) colors.onPrimary else OrangeTheme.contentColor
-    }
+    val resolvedContentColor = resolveSurfaceContentColor(
+        color = color,
+        explicitContentColor = contentColor,
+        primaryColor = colors.primary,
+        onPrimaryColor = colors.onPrimary,
+        isDark = OrangeTheme.isDark,
+        fallbackContentColor = OrangeTheme.contentColor,
+    )
     val shadowMod = if (shadowElevation > 0.dp) {
         Modifier.shadow(elevation = shadowElevation, shape = shape, clip = false)
     } else {
@@ -75,22 +104,42 @@ fun OrangeSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = G2RoundedCornerShape(OrangeSpacing.CardCornerRadius),
+    shape: Shape = DefaultOrangeSurfaceShape,
     color: Color = OrangeTheme.colors.cardSurface,
     contentColor: Color = Color.Unspecified,
     border: BorderStroke? = null,
     shadowElevation: Dp = 0.dp,
     useLiquidPress: Boolean = false,
+    focusCornerRadius: Dp? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val resolvedContentColor = contentColor.takeOrElse {
-        when {
-            color == colors.primary -> colors.onPrimary
-            color.alpha > 0.8f && color.luminance() < 0.25f && !OrangeTheme.isDark -> Color.White
-            else -> OrangeTheme.contentColor
+    val density = LocalDensity.current
+    val resolvedContentColor = resolveSurfaceContentColor(
+        color = color,
+        explicitContentColor = contentColor,
+        primaryColor = colors.primary,
+        onPrimaryColor = colors.onPrimary,
+        isDark = OrangeTheme.isDark,
+        fallbackContentColor = OrangeTheme.contentColor,
+    )
+    val isPercentCorner = remember(shape, density) {
+        shape is CornerBasedShape &&
+            shape.topStart.toPx(Size(100f, 100f), density) != shape.topStart.toPx(Size(200f, 200f), density)
+    }
+    var minSidePx by remember { mutableFloatStateOf(0f) }
+    val resolvedFocusRadius = focusCornerRadius ?: when (shape) {
+        is CornerBasedShape -> with(density) {
+            val refSize = if (isPercentCorner) Size(minSidePx, minSidePx) else Size.Zero
+            shape.topStart.toPx(refSize, density).toDp()
         }
+        else -> 0.dp
+    }
+    val sizeMod = if (focusCornerRadius == null && isPercentCorner) {
+        Modifier.onSizeChanged { minSidePx = minOf(it.width, it.height).toFloat() }
+    } else {
+        Modifier
     }
     val shadowMod = if (shadowElevation > 0.dp) {
         Modifier.shadow(elevation = shadowElevation, shape = shape, clip = false)
@@ -110,14 +159,15 @@ fun OrangeSurface(
     }
     Box(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.48f)
+            .then(sizeMod)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .then(pressScaleMod)
             .then(shadowMod)
             .clip(shape)
             .background(color, shape)
             .then(borderMod)
             .then(lightMod)
-            .orangeHoverFocus(cornerRadius = OrangeSpacing.CardCornerRadius, enabled = enabled)
+            .orangeHoverFocus(cornerRadius = resolvedFocusRadius, enabled = enabled)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,

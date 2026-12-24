@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
@@ -23,8 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.invisibleToUser
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.OrangeMotion
@@ -51,11 +53,14 @@ fun OrangeScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     var snackbarHeightPx by remember { mutableIntStateOf(0) }
     val insetPadding = contentWindowInsets.asPaddingValues()
+    val startInset = insetPadding.calculateStartPadding(layoutDirection)
+    val endInset = insetPadding.calculateEndPadding(layoutDirection)
 
     val hideBehindOverlay = if (overlayHostState.hasActiveOverlays) {
-        Modifier.semantics { invisibleToUser() }
+        Modifier.clearAndSetSemantics {}
     } else {
         Modifier
     }
@@ -88,7 +93,12 @@ fun OrangeScaffold(
                     with(density) { bottomPlaceable.height.toDp() },
                     insetPadding.calculateBottomPadding(),
                 )
-                val contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding)
+                val contentPadding = PaddingValues(
+                    start = startInset,
+                    top = topPadding,
+                    end = endInset,
+                    bottom = bottomPadding,
+                )
 
                 val bodyConstraints = if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
                     Constraints.fixed(constraints.maxWidth, constraints.maxHeight)
@@ -110,6 +120,8 @@ fun OrangeScaffold(
                 val chromePlaceable = subcompose("chrome") {
                     CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
                         Box(modifier = Modifier.fillMaxSize()) {
+                            val imeBottomDp = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                            val effectiveBottom = maxOf(bottomPadding, imeBottomDp)
                             val snackbarDodge by animateDpAsState(
                                 targetValue = if (snackbarHostState.currentData != null) {
                                     with(density) { snackbarHeightPx.toDp() } + 12.dp
@@ -122,10 +134,9 @@ fun OrangeScaffold(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .imePadding()
                                     .padding(
-                                        bottom = bottomPadding + 16.dp + snackbarDodge,
-                                        end = 16.dp,
+                                        bottom = effectiveBottom + 16.dp + snackbarDodge,
+                                        end = endInset + 16.dp,
                                     )
                                     .then(hideBehindOverlay),
                             ) {
@@ -136,8 +147,11 @@ fun OrangeScaffold(
                                 hostState = snackbarHostState,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .imePadding()
-                                    .padding(bottom = bottomPadding + 12.dp)
+                                    .padding(
+                                        start = startInset,
+                                        end = endInset,
+                                        bottom = effectiveBottom + 12.dp,
+                                    )
                                     .onSizeChanged { snackbarHeightPx = it.height },
                             )
                         }

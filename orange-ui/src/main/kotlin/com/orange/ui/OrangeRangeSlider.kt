@@ -21,10 +21,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -67,6 +70,8 @@ fun OrangeRangeSlider(
     inactiveTrackColor: Color? = null,
 ) {
     val colors = OrangeTheme.colors
+    val isDark = OrangeTheme.isDark
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = rememberOrangeHaptics()
     val safeStartBound = if (valueRange.start.isFinite()) valueRange.start else 0f
     val safeEndBound = if (valueRange.endInclusive.isFinite()) valueRange.endInclusive else 1f
@@ -74,7 +79,6 @@ fun OrangeRangeSlider(
     val maxVal = max(safeStartBound, safeEndBound)
     val safeRange = minVal..maxVal
     val safeSteps = steps.coerceAtLeast(0)
-    val span = (maxVal - minVal).coerceAtLeast(1e-6f)
 
     val safeValuesStart = values.start.coerceFiniteIn(minVal, maxVal, fallback = minVal)
     val safeValuesEnd = values.endInclusive.coerceFiniteIn(safeValuesStart, maxVal, fallback = safeValuesStart)
@@ -102,14 +106,16 @@ fun OrangeRangeSlider(
         label = "range_end_thumb",
     )
 
-    val startFrac = ((safeValuesStart - minVal) / span).coerceFiniteIn(0f, 1f)
-    val endFrac = ((safeValuesEnd - minVal) / span).coerceFiniteIn(startFrac, 1f)
+    val startFrac = orangeNormalizeFraction(safeValuesStart, minVal, maxVal)
+    val endFrac = orangeNormalizeFraction(safeValuesEnd, minVal, maxVal).coerceAtLeast(startFrac)
     val activeColor = activeTrackColor ?: colors.sliderActive
     val inactiveColor = inactiveTrackColor ?: colors.sliderTrack
+    val thumbShadowColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
 
     fun mapOffsetToFraction(x: Float, width: Float, thumbPx: Float): Float {
         val usable = (width - thumbPx).coerceAtLeast(1f)
-        val raw = ((x - thumbPx / 2f) / usable).coerceFiniteIn(0f, 1f)
+        val visualRaw = ((x - thumbPx / 2f) / usable).coerceFiniteIn(0f, 1f)
+        val raw = orangeMirrorFractionIfRtl(visualRaw, isRtl)
         return if (safeSteps > 0) {
             val segments = safeSteps + 1
             (raw * segments).roundToInt().toFloat() / segments
@@ -121,8 +127,8 @@ fun OrangeRangeSlider(
     fun emitRange(nextStartFrac: Float, nextEndFrac: Float, forceHaptic: Boolean, thumb: Int) {
         val clampedS = nextStartFrac.coerceFiniteIn(0f, 1f)
         val clampedE = nextEndFrac.coerceFiniteIn(clampedS, 1f)
-        val sVal = (minVal + span * clampedS).coerceIn(minVal, maxVal)
-        val eVal = (minVal + span * clampedE).coerceIn(sVal, maxVal)
+        val sVal = orangeInterpolateValue(clampedS, minVal, maxVal)
+        val eVal = orangeInterpolateValue(clampedE, minVal, maxVal).coerceAtLeast(sVal)
         if (safeSteps > 0) {
             val segments = safeSteps + 1
             val bucket = ((if (thumb == 1) clampedS else clampedE) * segments).roundToInt()
@@ -138,23 +144,43 @@ fun OrangeRangeSlider(
 
     Canvas(
         modifier = modifier
-            .alpha(if (enabled) 1f else 0.42f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .fillMaxWidth()
-            .height(34.dp)
-            .orangeHoverFocus(cornerRadius = 17.dp, enabled = enabled)
+            .height(OrangeSpacing.MinTouchTarget)
+            .orangeHoverFocus(cornerRadius = OrangeSpacing.MinTouchTarget / 2f, enabled = enabled)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = (safeValuesStart + safeValuesEnd) * 0.5f,
                     range = safeRange,
                     steps = safeSteps,
                 )
+                setProgress { target ->
+                    if (!enabled) return@setProgress false
+                    val targetFrac = orangeNormalizeFraction(target, minVal, maxVal)
+                    val curS = orangeNormalizeFraction(latestValues.start, minVal, maxVal)
+                    val curE = orangeNormalizeFraction(latestValues.endInclusive, minVal, maxVal).coerceAtLeast(curS)
+                    val snapped = if (safeSteps > 0) {
+                        val segments = safeSteps + 1
+                        (targetFrac * segments).roundToInt().toFloat() / segments
+                    } else {
+                        targetFrac
+                    }
+                    val picked = resolveRangeThumbSelection(snapped, curS, curE)
+                    if (picked == 1) {
+                        emitRange(snapped.coerceAtMost(curE), curE, forceHaptic = true, thumb = 1)
+                    } else {
+                        emitRange(curS, snapped.coerceAtLeast(curS), forceHaptic = true, thumb = 2)
+                    }
+                    latestOnFinished?.invoke()
+                    true
+                }
             }
-            .pointerInput(enabled, safeRange, safeSteps) {
+            .pointerInput(enabled, safeRange, safeSteps, isRtl) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { offset ->
                     val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                    val curS = ((latestValues.start - minVal) / span).coerceFiniteIn(0f, 1f)
-                    val curE = ((latestValues.endInclusive - minVal) / span).coerceFiniteIn(curS, 1f)
+                    val curS = orangeNormalizeFraction(latestValues.start, minVal, maxVal)
+                    val curE = orangeNormalizeFraction(latestValues.endInclusive, minVal, maxVal).coerceAtLeast(curS)
                     val picked = resolveRangeThumbSelection(f, curS, curE)
                     if (picked == 1) {
                         emitRange(f.coerceAtMost(curE), curE, forceHaptic = true, thumb = 1)
@@ -164,14 +190,14 @@ fun OrangeRangeSlider(
                     latestOnFinished?.invoke()
                 }
             }
-            .pointerInput(enabled, safeRange, safeSteps) {
+            .pointerInput(enabled, safeRange, safeSteps, isRtl) {
                 if (!enabled) return@pointerInput
                 try {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
                             val f = mapOffsetToFraction(offset.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                            val curS = ((latestValues.start - minVal) / span).coerceFiniteIn(0f, 1f)
-                            val curE = ((latestValues.endInclusive - minVal) / span).coerceFiniteIn(curS, 1f)
+                            val curS = orangeNormalizeFraction(latestValues.start, minVal, maxVal)
+                            val curE = orangeNormalizeFraction(latestValues.endInclusive, minVal, maxVal).coerceAtLeast(curS)
                             activeThumb = resolveRangeThumbSelection(f, curS, curE)
                             if (activeThumb == 1) {
                                 emitRange(f.coerceAtMost(curE), curE, forceHaptic = true, thumb = 1)
@@ -190,8 +216,8 @@ fun OrangeRangeSlider(
                         onHorizontalDrag = { change, _ ->
                             change.consume()
                             val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                            val curS = ((latestValues.start - minVal) / span).coerceFiniteIn(0f, 1f)
-                            val curE = ((latestValues.endInclusive - minVal) / span).coerceFiniteIn(curS, 1f)
+                            val curS = orangeNormalizeFraction(latestValues.start, minVal, maxVal)
+                            val curE = orangeNormalizeFraction(latestValues.endInclusive, minVal, maxVal).coerceAtLeast(curS)
                             if (activeThumb == 1) {
                                 emitRange(f.coerceAtMost(curE), curE, forceHaptic = false, thumb = 1)
                             } else if (activeThumb == 2) {
@@ -218,37 +244,41 @@ fun OrangeRangeSlider(
             cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
         )
 
-        val startX = pad + trackWidth * startFrac
-        val endX = pad + trackWidth * endFrac
-        val activeW = (endX - startX).coerceAtLeast(0f)
+        val startVisualFrac = orangeMirrorFractionIfRtl(startFrac, isRtl)
+        val endVisualFrac = orangeMirrorFractionIfRtl(endFrac, isRtl)
+        val startX = pad + trackWidth * startVisualFrac
+        val endX = pad + trackWidth * endVisualFrac
+        val activeLeft = min(startX, endX)
+        val activeW = (max(startX, endX) - activeLeft).coerceAtLeast(0f)
         if (activeW > 0.5f) {
             drawRoundRect(
                 color = activeColor,
-                topLeft = Offset(startX, trackTop),
+                topLeft = Offset(activeLeft, trackTop),
                 size = Size(activeW, trackH),
                 cornerRadius = CornerRadius(trackH / 2f, trackH / 2f),
             )
         }
 
-        if (safeSteps > 0) {
-            val segments = safeSteps + 1
-            for (i in 0..segments) {
-                val dotFrac = i.toFloat() / segments
+        val visibleSegments = orangeVisibleStepSegments(safeSteps, trackWidth)
+        if (visibleSegments > 0) {
+            for (i in 0..visibleSegments) {
+                val dotFrac = i.toFloat() / visibleSegments
+                val dotVisualFrac = orangeMirrorFractionIfRtl(dotFrac, isRtl)
                 val inRange = dotFrac in startFrac..endFrac
                 drawCircle(
                     color = if (inRange) colors.onPrimary.copy(alpha = 0.72f) else colors.textTertiary,
                     radius = 2.dp.toPx(),
-                    center = Offset(pad + trackWidth * dotFrac, centerY),
+                    center = Offset(pad + trackWidth * dotVisualFrac, centerY),
                 )
             }
         }
 
-        listOf(startX to startThumbSize.toPx(), endX to endThumbSize.toPx()).forEach { (cx, tPx) ->
+        val drawThumb = { cx: Float, tPx: Float ->
             val center = Offset(cx, centerY)
             drawCircle(
-                color = Color.Black.copy(alpha = 0.10f),
+                color = thumbShadowColor,
                 radius = tPx / 2f + 1.dp.toPx(),
-                center = center + Offset(0f, 1.dp.toPx()),
+                center = center + if (isDark) Offset.Zero else Offset(0f, 1.dp.toPx()),
             )
             drawCircle(
                 color = colors.sliderThumb,
@@ -262,5 +292,7 @@ fun OrangeRangeSlider(
                 style = Stroke(width = 2.dp.toPx()),
             )
         }
+        drawThumb(startX, startThumbSize.toPx())
+        drawThumb(endX, endThumbSize.toPx())
     }
 }

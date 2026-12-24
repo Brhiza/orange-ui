@@ -55,22 +55,37 @@ fun OrangeCard(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
     val interactive = onClick != null && enabled
-    val animatedBg by animateColorAsState(
-        targetValue = if (interactive && isPressed) pressedColor else containerColor,
-        animationSpec = OrangeMotion.snappySpring(),
-        label = "orange_card_bg",
-    )
+    val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
+    val isPressed = if (interactionSource != null) {
+        val pressedState by interactionSource.collectIsPressedAsState()
+        pressedState
+    } else {
+        false
+    }
+    val bgModifier = if (onClick != null) {
+        val animatedBg by animateColorAsState(
+            targetValue = if (interactive && isPressed) pressedColor else containerColor,
+            animationSpec = OrangeMotion.snappySpring(),
+            label = "orange_card_bg",
+        )
+        Modifier.background(animatedBg)
+    } else {
+        Modifier.background(containerColor)
+    }
 
     val pressScaleMod = if (interactive) {
         Modifier.orangeLiquidPress(enabled = true, spec = OrangeLiquidSpec.Card)
     } else {
         Modifier
     }
-    val innerInteractMod = if (onClick != null) {
+    val innerInteractMod = if (onClick != null && interactionSource != null) {
         Modifier
+            .orangeTouchLight(
+                scene = OrangeTouchLightScene.PANEL,
+                shape = shape,
+                enabled = if (enabled) null else false,
+            )
             .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
             .clickable(
                 enabled = enabled,
@@ -88,10 +103,10 @@ fun OrangeCard(
 
     Column(
         modifier = modifier
-            .alpha(if (enabled || onClick == null) 1f else 0.48f)
+            .alpha(if (enabled || onClick == null) 1f else ORANGE_DISABLED_ALPHA)
             .then(pressScaleMod)
             .clip(shape)
-            .background(animatedBg)
+            .then(bgModifier)
             .then(innerInteractMod)
             .padding(contentPadding),
     ) {

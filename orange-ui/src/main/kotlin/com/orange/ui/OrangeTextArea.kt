@@ -79,7 +79,7 @@ fun OrangeTextArea(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.48f)
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
                 if (isError) error(errorText ?: "输入内容无效")
             },
@@ -122,7 +122,7 @@ fun OrangeTextArea(
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = (safeMinLines.coerceAtLeast(2) * 22).dp)
+                    .defaultMinSize(minHeight = (safeMinLines * 22).dp)
                     .semantics {
                         if (desc != null) contentDescription = desc
                     },
@@ -148,6 +148,7 @@ fun OrangeTextArea(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -155,7 +156,7 @@ fun OrangeTextArea(
                     }
                     if (maxLength != null) {
                         BasicText(
-                            text = "${value.length}/$maxLength",
+                            text = "${orangeCodePointCount(value)}/$maxLength",
                             style = OrangeTheme.typography.caption.merge(
                                 TextStyle(color = if (isError) colors.destructive else colors.textTertiary),
                             ),
