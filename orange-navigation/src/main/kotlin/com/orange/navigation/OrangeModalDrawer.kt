@@ -108,8 +108,8 @@ fun OrangeModalDrawer(
     side: OrangeRailSide = OrangeRailSide.Start,
     gesturesEnabled: Boolean = true,
     scrimDismissable: Boolean = true,
-    drawerContent: @Composable ColumnScope.() -> Unit,
     dismissOnBackPress: Boolean = scrimDismissable,
+    drawerContent: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val isStart = side == OrangeRailSide.Start
