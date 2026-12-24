@@ -58,8 +58,9 @@ fun OrangeNumberPad(
     onConfirmClick: (() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val cardShape = remember { G2RoundedCornerShape(20.dp) }
-    val leftBottomLabel = if (allowDecimal) "." else "清空"
+    val leftBottomLabel = if (allowDecimal) "." else strings.clear
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
@@ -93,7 +94,7 @@ fun OrangeNumberPad(
                 if (leftEnabled) {
                     PadKey(
                         label = leftBottomLabel,
-                        description = if (allowDecimal) "小数点" else "清空",
+                        description = if (allowDecimal) "小数点" else strings.clear,
                         modifier = Modifier.weight(1f),
                         isSecondary = true,
                         onClick = {

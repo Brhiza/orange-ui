@@ -88,6 +88,7 @@ fun OrangeTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2RoundedCornerShape(14.dp) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -208,7 +209,7 @@ fun OrangeTextField(
                             },
                         )
                         .semantics {
-                            contentDescription = if (passwordVisible) "隐藏密码" else "显示密码"
+                            contentDescription = if (passwordVisible) strings.hidePassword else strings.showPassword
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -293,11 +294,11 @@ fun OrangeSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "搜索",
+    placeholder: String? = null,
     enabled: Boolean = true,
     useGlass: Boolean = true,
     showCancel: Boolean = query.isNotEmpty(),
-    cancelText: String = "取消",
+    cancelText: String? = null,
     onCancel: (() -> Unit)? = null,
     onSearch: ((String) -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -306,6 +307,9 @@ fun OrangeSearchBar(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedPlaceholder = placeholder ?: strings.search
+    val resolvedCancelText = cancelText ?: strings.cancel
     val shape = remember { G2RoundedCornerShape(22.dp) }
     val bgMod = if (useGlass) {
         Modifier.orangeGlass(level = OrangeGlassLevel.L1, shape = shape, cornerRadius = 22.dp)
@@ -348,7 +352,7 @@ fun OrangeSearchBar(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-                    .semantics { contentDescription = placeholder },
+                    .semantics { contentDescription = resolvedPlaceholder },
                 decorationBox = { innerTextField ->
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
@@ -356,7 +360,7 @@ fun OrangeSearchBar(
                     ) {
                         if (query.isEmpty()) {
                             OrangeText(
-                                text = placeholder,
+                                text = resolvedPlaceholder,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 color = colors.textHint,
@@ -375,7 +379,7 @@ fun OrangeSearchBar(
                         .orangeHoverFocus(cornerRadius = 14.dp, enabled = true)
                         .semantics {
                             role = Role.Button
-                            contentDescription = "清除搜索内容"
+                            contentDescription = strings.clear
                         }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -425,7 +429,7 @@ fun OrangeSearchBar(
                 contentAlignment = Alignment.Center,
             ) {
                 OrangeText(
-                    text = cancelText,
+                    text = resolvedCancelText,
                     color = colors.primary,
                     maxLines = 1,
                     softWrap = false,

@@ -56,6 +56,7 @@ fun OrangeTagInput(
     onRejected: ((String) -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     var draft by remember { mutableStateOf("") }
     val cardShape = remember { G2RoundedCornerShape(16.dp) }
@@ -98,7 +99,7 @@ fun OrangeTagInput(
                             .orangeHoverFocus(cornerRadius = 14.dp, enabled = enabled)
                             .semantics {
                                 role = Role.Button
-                                contentDescription = "移除标签 $tag"
+                                contentDescription = "${strings.deleteTag} $tag"
                             }
                             .clickable(
                                 enabled = enabled,

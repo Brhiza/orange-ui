@@ -120,6 +120,7 @@ fun OrangeCalendar(
     fixedSixRows: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val safeMonth = month.coerceIn(1, 12)
     val cells = remember(year, safeMonth, firstDayOfWeekMonday, fixedSixRows) {
@@ -146,7 +147,7 @@ fun OrangeCalendar(
         ) {
             CalendarArrowButton(
                 pointingRight = false,
-                contentDescription = "上个月",
+                contentDescription = strings.previousMonth,
                 onClick = {
                     val prevMonth = if (safeMonth <= 1) 12 else safeMonth - 1
                     val prevYear = if (safeMonth <= 1) year - 1 else year
@@ -163,7 +164,7 @@ fun OrangeCalendar(
             )
             CalendarArrowButton(
                 pointingRight = true,
-                contentDescription = "下个月",
+                contentDescription = strings.nextMonth,
                 onClick = {
                     val nextMonth = if (safeMonth >= 12) 1 else safeMonth + 1
                     val nextYear = if (safeMonth >= 12) year + 1 else year
@@ -228,7 +229,7 @@ fun OrangeCalendar(
                             val dayDescription = buildString {
                                 append("${cell.year}年${cell.month}月${cell.day}日")
                                 if (isToday) append("，今天")
-                                if (isSingleSelected) append("，已选中")
+                                if (isSingleSelected) append("，${strings.selected}")
                                 if (normStart == cell && normEnd != null) append("，开始日期")
                                 if (normEnd == cell && normStart != null) append("，结束日期")
                                 if (inRange) append("，在区间内")
@@ -312,6 +313,7 @@ private fun CalendarArrowButton(
     onClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val visualPointingRight = if (isRtl) !pointingRight else pointingRight

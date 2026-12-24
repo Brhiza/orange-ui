@@ -201,6 +201,7 @@ fun OrangeCodeBlock(
     onCopy: (() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     @Suppress("DEPRECATION")
@@ -244,7 +245,7 @@ fun OrangeCodeBlock(
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics {
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = if (copied) "已复制" else "复制代码"
+                        contentDescription = if (copied) strings.copied else strings.copy
                     }
                     .clickable(
                         role = Role.Button,
@@ -270,7 +271,7 @@ fun OrangeCodeBlock(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     BasicText(
-                        text = if (copied) "已复制" else "复制",
+                        text = if (copied) strings.copied else strings.copy,
                         style = typography.listSummary.copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,

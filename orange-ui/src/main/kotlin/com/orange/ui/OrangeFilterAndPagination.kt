@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import java.util.Locale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -84,6 +85,7 @@ fun OrangeFilterBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val chipShape = remember { G2RoundedCornerShape(14.dp) }
@@ -150,6 +152,7 @@ fun OrangeMultiFilterBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val chipShape = remember { G2RoundedCornerShape(14.dp) }
@@ -216,6 +219,7 @@ fun OrangePagination(
     modifier: Modifier = Modifier,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val safeTotal = totalPages.coerceAtLeast(1)
@@ -233,7 +237,7 @@ fun OrangePagination(
     ) {
         PaginationArrowButton(
             glyph = if (isRtl) "›" else "‹",
-            label = "上一页",
+            label = strings.previousPage,
             enabled = safeCurrent > 1,
             onClick = {
                 haptics.perform(OrangeHapticType.Tick)
@@ -258,7 +262,7 @@ fun OrangePagination(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .semantics {
-                                contentDescription = "第 ${token.number} 页"
+                                contentDescription = String.format(Locale.ROOT, strings.pageIndicator, token.number, safeTotal)
                                 selected = active
                             }
                             .clickable(
@@ -300,7 +304,7 @@ fun OrangePagination(
 
         PaginationArrowButton(
             glyph = if (isRtl) "‹" else "›",
-            label = "下一页",
+            label = strings.nextPage,
             enabled = safeCurrent < safeTotal,
             onClick = {
                 haptics.perform(OrangeHapticType.Tick)
@@ -318,6 +322,7 @@ private fun PaginationArrowButton(
     onClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val arrowShape = remember { G2RoundedCornerShape(10.dp) }
     Box(

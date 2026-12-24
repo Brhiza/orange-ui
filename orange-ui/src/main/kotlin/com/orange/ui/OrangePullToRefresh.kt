@@ -213,6 +213,7 @@ private fun PullToRefreshIndicatorPill(
     progress: Float,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val trackColor = colors.sliderTrack
     val primaryColor = colors.primary
     Box(
@@ -220,7 +221,7 @@ private fun PullToRefreshIndicatorPill(
             .size(38.dp)
             .semantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = if (isRefreshing) "正在刷新" else "下拉刷新"
+                contentDescription = if (isRefreshing) strings.refreshing else strings.pullToRefresh
             }
             .orangeGlass(
                 level = OrangeGlassLevel.L2,

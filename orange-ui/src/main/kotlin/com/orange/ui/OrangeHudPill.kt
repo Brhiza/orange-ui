@@ -189,9 +189,11 @@ fun OrangeLoadingPill(
     borderColor: Color? = null,
     indicatorColor: Color? = null,
     onCancel: (() -> Unit)? = null,
-    cancelText: String = "取消",
+    cancelText: String? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedCancelText = cancelText ?: strings.cancel
     val haptics = rememberOrangeHaptics()
     val bgColor = containerColor ?: colors.toastSurface.copy(alpha = 0.92f)
     val fgColor = contentColor ?: if (enabled) colors.textPrimary else colors.textDisabled
@@ -256,7 +258,7 @@ fun OrangeLoadingPill(
                     contentAlignment = Alignment.Center,
                 ) {
                     OrangeText(
-                        text = cancelText,
+                        text = resolvedCancelText,
                         color = if (enabled) colors.primary else colors.textDisabled,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,

@@ -53,6 +53,40 @@ data class OrangeTableColumn(
 )
 
 /**
+ * 按容器可用宽度等比扩展列宽，避免折叠屏或平板上表格右侧留白。
+ * 窄屏、空列表或非正列宽总和时原样保留 [columnMinWidths] 并交由横向滚动处理。
+ */
+internal fun resolveTableColumnWidths(
+    availableWidth: Dp,
+    columnMinWidths: List<Dp>,
+    horizontalPadding: Dp = 16.dp,
+): List<Dp> {
+    if (columnMinWidths.isEmpty()) return emptyList()
+    if (!availableWidth.value.isFinite() || !horizontalPadding.value.isFinite()) return columnMinWidths
+    val minSum = columnMinWidths.sumOf { if (it.value.isFinite() && it.value > 0f) it.value.toDouble() else 0.0 }
+    if (minSum <= 0.0 || !minSum.isFinite()) return columnMinWidths
+    val safePadding = horizontalPadding.value.coerceAtLeast(0f).toDouble()
+    val minTableWidth = minSum + safePadding
+    if (availableWidth.value.toDouble() <= minTableWidth) return columnMinWidths
+    val targetSum = availableWidth.value.toDouble() - safePadding
+    val scale = targetSum / minSum
+    val lastPositiveIndex = columnMinWidths.indexOfLast { it.value.isFinite() && it.value > 0f }
+    var allocated = 0.0
+    return columnMinWidths.mapIndexed { index, width ->
+        val w = width.value
+        if (!w.isFinite() || w <= 0f) {
+            width
+        } else if (index == lastPositiveIndex) {
+            (targetSum - allocated).coerceAtLeast(w.toDouble()).toFloat().dp
+        } else {
+            val expanded = (w.toDouble() * scale).toFloat()
+            allocated += expanded.toDouble()
+            expanded.dp
+        }
+    }
+}
+
+/**
  * 轻量横向可滚动数据表，支持列对齐、表头排序指示、行点击与空态插槽。
  */
 @Composable
@@ -68,10 +102,12 @@ fun OrangeDataTable(
 ) {
     if (columns.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(16.dp) }
-    val minTableWidth = remember(columns) {
-        columns.fold(16.dp) { acc, col -> acc + col.width }
+    val columnMinWidths = remember(columns) { columns.map { it.width } }
+    val minTableWidth = remember(columnMinWidths) {
+        columnMinWidths.fold(16.dp) { acc, w -> acc + w }
     }
 
     BoxWithConstraints(
@@ -80,7 +116,14 @@ fun OrangeDataTable(
             .clip(cardShape)
             .background(colors.cardSurface),
     ) {
-        val resolvedTableWidth = maxOf(maxWidth, minTableWidth)
+        val resolvedColumnWidths = remember(maxWidth, columnMinWidths) {
+            resolveTableColumnWidths(
+                availableWidth = maxWidth,
+                columnMinWidths = columnMinWidths,
+                horizontalPadding = 16.dp,
+            )
+        }
+        val resolvedTableWidth = if (maxWidth.value.isFinite()) maxOf(maxWidth, minTableWidth) else minTableWidth
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -109,9 +152,9 @@ fun OrangeDataTable(
                         }
                         val sortStateLabel = when {
                             !col.sortable -> null
-                            isSorted && sortDirection == OrangeTableSortDirection.Ascending -> "升序"
-                            isSorted && sortDirection == OrangeTableSortDirection.Descending -> "降序"
-                            else -> "可排序"
+                            isSorted && sortDirection == OrangeTableSortDirection.Ascending -> strings.sortAscending
+                            isSorted && sortDirection == OrangeTableSortDirection.Descending -> strings.sortDescending
+                            else -> strings.sortable
                         }
                         val clickMod = if (col.sortable && onColumnClick != null) {
                             Modifier
@@ -137,7 +180,7 @@ fun OrangeDataTable(
                         }
                         Box(
                             modifier = Modifier
-                                .width(col.width)
+                                .width(resolvedColumnWidths[colIdx])
                                 .then(clickMod)
                                 .padding(horizontal = 8.dp),
                             contentAlignment = cellAlign,
@@ -174,7 +217,7 @@ fun OrangeDataTable(
                             contentAlignment = Alignment.Center,
                         ) {
                             BasicText(
-                                text = "暂无数据",
+                                text = strings.emptyDefault,
                                 style = OrangeTheme.typography.listSummary.copy(color = colors.textTertiary),
                             )
                         }
@@ -218,7 +261,7 @@ fun OrangeDataTable(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .width(col.width)
+                                        .width(resolvedColumnWidths[colIdx])
                                         .padding(horizontal = 8.dp),
                                     contentAlignment = cellAlign,
                                 ) {

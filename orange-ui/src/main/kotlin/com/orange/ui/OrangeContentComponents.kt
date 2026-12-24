@@ -115,9 +115,11 @@ fun OrangeReadMoreText(
     modifier: Modifier = Modifier,
     collapsedMaxLines: Int = 3,
     expandLabel: String = "展开全文",
-    collapseLabel: String = "收起",
+    collapseLabel: String? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedCollapseLabel = collapseLabel ?: strings.collapse
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val safeMaxLines = collapsedMaxLines.coerceAtLeast(1)
@@ -167,7 +169,7 @@ fun OrangeReadMoreText(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 BasicText(
-                    text = if (expanded) collapseLabel else expandLabel,
+                    text = if (expanded) resolvedCollapseLabel else expandLabel,
                     style = typography.listSummary.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,

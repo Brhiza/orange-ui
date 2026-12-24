@@ -88,9 +88,11 @@ fun OrangeNoticeBar(
     marquee: Boolean = true,
     onActionClick: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
-    dismissContentDescription: String = "关闭公告",
+    dismissContentDescription: String? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedDismissDescription = dismissContentDescription ?: strings.closeNotice
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val accent = toneColor ?: colors.warning
@@ -192,7 +194,7 @@ fun OrangeNoticeBar(
                         focusRingColor = accent,
                     )
                     .clearAndSetSemantics {
-                        contentDescription = dismissContentDescription
+                        contentDescription = resolvedDismissDescription
                         role = Role.Button
                     }
                     .clickable(
@@ -207,7 +209,7 @@ fun OrangeNoticeBar(
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
-                    text = "关闭",
+                    text = strings.close,
                     maxLines = 1,
                     softWrap = false,
                     style = typography.listSummary.copy(

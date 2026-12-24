@@ -47,6 +47,7 @@ fun OrangeSwitch(
     enabled: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val interactionSource = if (onCheckedChange != null) remember { MutableInteractionSource() } else null
@@ -77,7 +78,7 @@ fun OrangeSwitch(
         animationSpec = OrangeMotion.snappySpring(),
         label = "switch_stretch",
     )
-    val stateDesc = if (checked) "已开启" else "已关闭"
+    val stateDesc = if (checked) strings.on else strings.off
 
     val drawSwitch: @Composable (Modifier) -> Unit = { canvasMod ->
         Canvas(modifier = canvasMod.size(OrangeSpacing.SwitchWidth, OrangeSpacing.SwitchHeight)) {

@@ -76,6 +76,7 @@ fun OrangeStepper(
     formatter: (Int) -> String = Int::toString,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val safeStep = step.coerceAtLeast(1)
     val canDecrease = enabled && !range.isEmpty() && value > range.first
     val canIncrease = enabled && !range.isEmpty() && value < range.last
@@ -102,7 +103,7 @@ fun OrangeStepper(
         StepperActionButton(
             isPlus = false,
             enabled = canDecrease,
-            description = "减少",
+            description = strings.decrease,
             currentValue = value,
             delta = -safeStep,
             range = range,
@@ -126,7 +127,7 @@ fun OrangeStepper(
         StepperActionButton(
             isPlus = true,
             enabled = canIncrease,
-            description = "增加",
+            description = strings.increase,
             currentValue = value,
             delta = safeStep,
             range = range,

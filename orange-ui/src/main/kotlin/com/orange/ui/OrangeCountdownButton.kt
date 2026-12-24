@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeTheme
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -28,12 +30,16 @@ fun OrangeCountdownButton(
     totalSeconds: Int = 60,
     enabled: Boolean = true,
     idleText: String = "获取验证码",
-    countingTextTemplate: (Int) -> String = { "${it}s 后重发" },
+    countingTextTemplate: ((Int) -> String)? = null,
     style: OrangeButtonStyle = OrangeButtonStyle.Secondary,
     cornerRadius: Dp = 20.dp,
     containerColor: Color? = null,
     contentColor: Color? = null,
 ) {
+    val strings = OrangeTheme.strings
+    val resolvedCountingTemplate = countingTextTemplate ?: { seconds ->
+        String.format(Locale.ROOT, strings.resendAfterSeconds, seconds)
+    }
     val latestOnFinished by rememberUpdatedState(onFinished)
     var endElapsedMs by rememberSaveable(counting, totalSeconds) {
         mutableLongStateOf(
@@ -78,7 +84,7 @@ fun OrangeCountdownButton(
     }
 
     OrangeButton(
-        text = if (counting && remaining > 0) countingTextTemplate(remaining) else idleText,
+        text = if (counting && remaining > 0) resolvedCountingTemplate(remaining) else idleText,
         onClick = onClick,
         modifier = modifier,
         style = style,

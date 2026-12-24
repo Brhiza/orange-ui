@@ -270,6 +270,7 @@ private fun OrangeBottomSheetBody(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2TopRoundedCornerShape(OrangeSpacing.SheetTopCornerRadius) }
@@ -355,7 +356,7 @@ private fun OrangeBottomSheetBody(
                             .align(Alignment.CenterHorizontally)
                             .semantics {
                                 contentDescription = "向下滑动关闭面板"
-                                onClick(label = "关闭面板") {
+                                onClick(label = strings.closePanel) {
                                     if (latestVisible) {
                                         dismissingByDrag = true
                                         latestDismiss()

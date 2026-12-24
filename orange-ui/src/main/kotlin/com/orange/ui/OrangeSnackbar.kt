@@ -288,6 +288,7 @@ private fun OrangeSnackbarPill(
     onDismiss: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2RoundedCornerShape(18.dp) }
     val dismissThresholdPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -312,7 +313,7 @@ private fun OrangeSnackbarPill(
             .semantics {
                 liveRegion = LiveRegionMode.Polite
                 customActions = listOf(
-                    CustomAccessibilityAction(label = "关闭") {
+                    CustomAccessibilityAction(label = strings.close) {
                         latestDismiss()
                         true
                     },

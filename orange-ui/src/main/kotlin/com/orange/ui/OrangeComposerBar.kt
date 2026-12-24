@@ -68,6 +68,7 @@ fun OrangeComposerBar(
     leadingAction: (@Composable () -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val pillShape = remember { G2RoundedCornerShape(24.dp) }
     val arrowPath = remember { Path() }
@@ -143,7 +144,7 @@ fun OrangeComposerBar(
                 .size(48.dp)
                 .semantics {
                     role = Role.Button
-                    contentDescription = if (isGenerating) "停止生成" else "发送"
+                    contentDescription = if (isGenerating) strings.stop else strings.send
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

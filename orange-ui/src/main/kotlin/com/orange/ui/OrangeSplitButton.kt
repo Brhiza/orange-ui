@@ -64,10 +64,12 @@ fun OrangeSplitButton(
     contentColor: Color? = null,
     disabledContainerColor: Color? = null,
     disabledContentColor: Color? = null,
-    secondaryContentDescription: String = "更多选项",
+    secondaryContentDescription: String? = null,
     secondaryIcon: (@Composable (Color) -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedSecondaryDescription = secondaryContentDescription ?: strings.moreOptions
     val haptics = rememberOrangeHaptics()
     val active = enabled && !loading
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
@@ -124,7 +126,7 @@ fun OrangeSplitButton(
                     .fillMaxHeight()
                     .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
                     .semantics {
-                        if (loading && loadingText.isNullOrEmpty()) stateDescription = "加载中"
+                        if (loading && loadingText.isNullOrEmpty()) stateDescription = strings.loadingDefault
                     }
                     .clickable(
                         enabled = active,
@@ -172,7 +174,7 @@ fun OrangeSplitButton(
                     .orangeHoverFocus(cornerRadius = cornerRadius, enabled = active)
                     .semantics {
                         role = Role.Button
-                        contentDescription = secondaryContentDescription
+                        contentDescription = resolvedSecondaryDescription
                     }
                     .clickable(
                         enabled = active,

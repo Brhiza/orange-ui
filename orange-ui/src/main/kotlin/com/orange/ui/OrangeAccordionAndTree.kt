@@ -220,6 +220,7 @@ fun OrangeTreeView(
 ) {
     if (nodes.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val containerShape = remember { G2RoundedCornerShape(18.dp) }
@@ -286,7 +287,7 @@ fun OrangeTreeView(
                                         role = Role.Button,
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
-                                        onClickLabel = if (row.isExpanded) "收起" else "展开",
+                                        onClickLabel = if (row.isExpanded) strings.collapse else strings.expand,
                                     ) {
                                         haptics.perform(OrangeHapticType.Tick)
                                         onToggleExpand(row.node.id)

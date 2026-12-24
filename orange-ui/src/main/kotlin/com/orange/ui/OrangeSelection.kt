@@ -69,6 +69,7 @@ fun OrangeTriStateCheckbox(
     enabled: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val isActive = state != ToggleableState.Off
     val fill by animateColorAsState(
@@ -89,9 +90,9 @@ fun OrangeTriStateCheckbox(
     val tickPath = remember { Path() }
 
     val stateDesc = when (state) {
-        ToggleableState.On -> "已选中"
+        ToggleableState.On -> strings.selected
         ToggleableState.Indeterminate -> "部分选中"
-        ToggleableState.Off -> "未选中"
+        ToggleableState.Off -> strings.unselected
     }
     val drawCheckbox: @Composable (Modifier) -> Unit = { canvasMod ->
         Canvas(modifier = canvasMod.size(22.dp)) {
@@ -200,6 +201,7 @@ fun OrangeRadioButton(
     enabled: Boolean = true,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val ringColor by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.checkboxFrame,
@@ -212,7 +214,7 @@ fun OrangeRadioButton(
         label = "radio_dot",
     )
 
-    val stateDesc = if (selected) "已选中" else "未选中"
+    val stateDesc = if (selected) strings.selected else strings.unselected
     val drawRadio: @Composable (Modifier) -> Unit = { canvasMod ->
         Canvas(modifier = canvasMod.size(22.dp)) {
             val stroke = 1.8.dp.toPx()

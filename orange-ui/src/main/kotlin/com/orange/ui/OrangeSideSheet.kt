@@ -118,6 +118,7 @@ fun OrangeSideSheet(
     val windowInfo = OrangeTheme.windowInfo
 
     val isVisualLeft = (edge == OrangeSideSheetEdge.Start) == (layoutDirection == LayoutDirection.Ltr)
+    val strings = OrangeTheme.strings
     val panelAlignment = if (edge == OrangeSideSheetEdge.Start) Alignment.CenterStart else Alignment.CenterEnd
     val panelShape = remember(edge) {
         if (edge == OrangeSideSheetEdge.Start) {
@@ -302,7 +303,7 @@ fun OrangeSideSheet(
                                                 if (transitionState.targetState) latestOnDismiss()
                                             },
                                         )
-                                        .semantics { contentDescription = "关闭" },
+                                        .semantics { contentDescription = strings.close },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Canvas(modifier = Modifier.size(12.dp)) {

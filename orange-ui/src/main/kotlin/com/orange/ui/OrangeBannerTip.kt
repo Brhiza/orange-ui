@@ -58,9 +58,11 @@ fun OrangeBannerTip(
     onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
-    dismissContentDescription: String = "关闭",
+    dismissContentDescription: String? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val resolvedDismissDescription = dismissContentDescription ?: strings.close
     val haptics = rememberOrangeHaptics()
     val shape = remember { G2RoundedCornerShape(16.dp) }
     val actionShape = remember { G2RoundedCornerShape(10.dp) }
@@ -144,7 +146,7 @@ fun OrangeBannerTip(
                     .size(48.dp)
                     .clip(CircleShape)
                     .semantics {
-                        contentDescription = dismissContentDescription
+                        contentDescription = resolvedDismissDescription
                         role = Role.Button
                     }
                     .clickable(

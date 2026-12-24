@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeTheme
 import java.util.Locale
 
 internal fun clampDateTuple(
@@ -133,9 +134,9 @@ fun OrangeDatePickerDialog(
     day: Int,
     onDismissRequest: () -> Unit,
     onConfirm: (year: Int, month: Int, day: Int) -> Unit,
-    title: String = "选择日期",
-    confirmText: String = "确定",
-    dismissText: String = "取消",
+    title: String? = null,
+    confirmText: String? = null,
+    dismissText: String? = null,
     yearRange: IntRange = 1970..2050,
     minDate: Triple<Int, Int, Int>? = null,
     maxDate: Triple<Int, Int, Int>? = null,
@@ -143,6 +144,7 @@ fun OrangeDatePickerDialog(
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
 ) {
+    val strings = OrangeTheme.strings
     val latestYear by rememberUpdatedState(year)
     val latestMonth by rememberUpdatedState(month)
     val latestDay by rememberUpdatedState(day)
@@ -162,9 +164,9 @@ fun OrangeDatePickerDialog(
         visible = visible,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        title = title,
-        confirmText = confirmText,
-        dismissText = dismissText,
+        title = title ?: strings.selectDate,
+        confirmText = confirmText ?: strings.confirm,
+        dismissText = dismissText ?: strings.cancel,
         dismissOnClickOutside = dismissOnClickOutside,
         dismissOnBackPress = dismissOnBackPress,
         onConfirm = {

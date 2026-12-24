@@ -141,6 +141,7 @@ fun OrangeImageViewer(
     dismissOnBackPress: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val headerPillShape = remember { G2RoundedCornerShape(20.dp) }
     val darkViewerColors = remember { darkOrangeColorScheme() }
@@ -378,7 +379,7 @@ fun OrangeImageViewer(
                                 .border(1.dp, hudBorderColor, CircleShape)
                                 .semantics {
                                     role = Role.Button
-                                    contentDescription = "关闭预览"
+                                    contentDescription = strings.closePreview
                                 }
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },

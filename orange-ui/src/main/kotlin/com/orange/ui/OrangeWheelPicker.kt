@@ -305,20 +305,21 @@ fun OrangeTimePickerDialog(
     minute: Int,
     onDismissRequest: () -> Unit,
     onConfirm: (hour: Int, minute: Int) -> Unit,
-    title: String = "选择时间",
-    confirmText: String = "确定",
-    dismissText: String = "取消",
+    title: String? = null,
+    confirmText: String? = null,
+    dismissText: String? = null,
     minuteStep: Int = 1,
 ) {
+    val strings = OrangeTheme.strings
     var draftHour by rememberSaveable(visible, hour) { mutableIntStateOf(hour.coerceIn(0, 23)) }
     var draftMinute by rememberSaveable(visible, minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
 
     OrangeDialog(
         visible = visible,
         onDismissRequest = onDismissRequest,
-        title = title,
-        confirmText = confirmText,
-        dismissText = dismissText,
+        title = title ?: strings.selectTime,
+        confirmText = confirmText ?: strings.confirm,
+        dismissText = dismissText ?: strings.cancel,
         onConfirm = {
             onConfirm(draftHour, draftMinute)
             onDismissRequest()
