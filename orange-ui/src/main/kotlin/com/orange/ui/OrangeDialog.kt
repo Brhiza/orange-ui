@@ -189,7 +189,7 @@ fun OrangeDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     val safeRegion = resolveOrangeVerticalHingeSafeRegion(
-                        containerWidthDp = maxWidth,
+                        containerWidthDp = this@BoxWithConstraints.maxWidth,
                         containerLeftDp = with(density) { hostLeftPx.toDp() },
                         hinge = dialogWindowInfo.hinge,
                     )
@@ -332,7 +332,7 @@ fun OrangeDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     val safeRegion = resolveOrangeVerticalHingeSafeRegion(
-                        containerWidthDp = maxWidth,
+                        containerWidthDp = this@BoxWithConstraints.maxWidth,
                         containerLeftDp = with(density) { hostLeftPx.toDp() },
                         hinge = windowInfo.hinge,
                     )
