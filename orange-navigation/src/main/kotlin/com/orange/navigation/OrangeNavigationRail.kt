@@ -16,15 +16,19 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -79,9 +85,11 @@ enum class OrangeRailSide {
     End,
 }
 
+internal const val OrangeCompactRailWidthDp = 58
+
 /**
  * 对标 iPhone Duo（iOS 27 HIG）的紧凑竖向悬浮玻璃导航胶囊：
- * - 支持垂直拖拽扫选（Scrubbing）与液态透镜形变随指滑移；
+ * - 支持垂直拖拽扫选（Scrubbing）与液态透镜形变随指滑移；内容超出可用高度时自动切换为可纵向滚动；
  * - [compactIconOnly] 开启后收窄为 `58.dp` 纯图标胶囊，长按会在内侧浮出玻璃文字标签防盲猜；
  * - [minimized] 收起态平滑形变为单枚 `54.dp` 悬浮玻璃圆钮，点击后展开完整侧栏。
  */
@@ -103,9 +111,11 @@ fun OrangeNavigationRail(
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
+    val accessibilityManager = LocalAccessibilityManager.current
     val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestIdx by rememberUpdatedState(clampedIdx)
+    val latestItems by rememberUpdatedState(items)
     var tooltipIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(tooltipIndex, compactIconOnly, minimized) {
@@ -114,7 +124,11 @@ fun OrangeNavigationRail(
             return@LaunchedEffect
         }
         if (tooltipIndex != null) {
-            delay(1400)
+            val timeoutMs = accessibilityManager?.calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis = 1400L,
+                containsText = true,
+            ) ?: 1400L
+            delay(timeoutMs)
             tooltipIndex = null
         }
     }
@@ -132,7 +146,13 @@ fun OrangeNavigationRail(
     ) { isMinimized ->
         if (isMinimized) {
             val activeItem = items[clampedIdx]
+            val canExpand = onExpandRequest != null
             val miniShape = remember { G2RoundedCornerShape(OrangeSpacing.FloatingBarRadius) }
+            val expandDesc = if (canExpand) {
+                "展开导航栏（当前：${buildNavItemSemanticsDescription(activeItem)}）"
+            } else {
+                buildNavItemSemanticsDescription(activeItem)
+            }
             Box(
                 modifier = Modifier
                     .size(OrangeSpacing.FloatingBarHeight)
@@ -143,13 +163,17 @@ fun OrangeNavigationRail(
                         backdropState = backdropState,
                         interactiveSpecular = interactiveSpecular,
                     )
-                    .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = miniShape)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = "展开导航栏（当前：${activeItem.label}）"
+                    .orangeTouchLight(
+                        scene = OrangeTouchLightScene.BOTTOM_NAV,
+                        shape = miniShape,
+                        enabled = if (canExpand) null else false,
+                    )
+                    .semantics(mergeDescendants = true) {
+                        if (canExpand) role = Role.Button
+                        contentDescription = expandDesc
                     }
                     .clickable(
-                        enabled = onExpandRequest != null,
+                        enabled = canExpand,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
@@ -159,7 +183,7 @@ fun OrangeNavigationRail(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Box {
+                Box(modifier = Modifier.clearAndSetSemantics {}) {
                     activeItem.icon(true)
                     if (activeItem.badgeCount > 0 || activeItem.showBadgeDot) {
                         OrangeBadge(
@@ -173,10 +197,9 @@ fun OrangeNavigationRail(
             }
         } else {
             val compactHeight = OrangeTheme.windowInfo.isCompactHeight
-            val railWidth = if (compactIconOnly) 58.dp else OrangeSpacing.NavigationRailWidth
+            val railWidth = if (compactIconOnly) OrangeCompactRailWidthDp.dp else OrangeSpacing.NavigationRailWidth
             val itemHeight = when {
-                compactIconOnly && compactHeight -> 42.dp
-                compactIconOnly -> 48.dp
+                compactIconOnly -> OrangeSpacing.MinTouchTarget
                 compactHeight -> 50.dp
                 else -> OrangeSpacing.NavigationRailItemHeight
             }
@@ -191,22 +214,22 @@ fun OrangeNavigationRail(
             val itemGapPx = with(density) { itemGap.toPx() }
             val tooltipGapPx = with(density) { 10.dp.roundToPx() }
             val targetPillYPx = (itemHeightPx + itemGapPx) * clampedIdx
-            var isDragging by remember { mutableStateOf(false) }
-            var dragPillYPx by remember { mutableFloatStateOf(targetPillYPx) }
+            val isDraggingState = remember { mutableStateOf(false) }
+            val dragPillYPxState = remember { mutableFloatStateOf(targetPillYPx) }
             var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
+            val totalRailHeight = itemHeight * items.size + itemGap * (items.size - 1).coerceAtLeast(0) + railVerticalPad * 2
 
             DisposableEffect(items.size, itemHeightPx, itemGapPx) {
-                onDispose { isDragging = false }
+                onDispose { isDraggingState.value = false }
             }
 
-            val animPillYPx by animateFloatAsState(
-                targetValue = if (isDragging) dragPillYPx else targetPillYPx,
+            val animPillYPxState = animateFloatAsState(
+                targetValue = if (isDraggingState.value) dragPillYPxState.floatValue else targetPillYPx,
                 animationSpec = OrangeMotion.defaultSpring(),
                 label = "rail_pill_y_px",
             )
-            val currentPillYPx = if (isDragging) dragPillYPx else animPillYPx
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .width(railWidth)
                     .orangeGlass(
@@ -218,50 +241,74 @@ fun OrangeNavigationRail(
                     )
                     .padding(horizontal = 6.dp, vertical = railVerticalPad),
             ) {
+                val canScroll = constraints.hasBoundedHeight && totalRailHeight > maxHeight
+                val scrollMod = if (canScroll) {
+                    Modifier.verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                }
+                val scrubMod = if (canScroll) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(items.size, itemHeightPx, itemGapPx) {
+                        try {
+                            detectVerticalDragGestures(
+                                onDragStart = { startOffset ->
+                                    val currentItems = latestItems
+                                    tooltipIndex = null
+                                    val idx = resolveScrubTargetIndex(startOffset.y, itemHeightPx, itemGapPx, currentItems.size)
+                                    lastHoveredIdx = latestIdx
+                                    if (currentItems.getOrNull(idx)?.enabled == false) {
+                                        isDraggingState.value = false
+                                        return@detectVerticalDragGestures
+                                    }
+                                    isDraggingState.value = true
+                                    dragPillYPxState.floatValue = clampScrubOffset(startOffset.y, itemHeightPx, itemGapPx, currentItems.size)
+                                    if (idx != lastHoveredIdx) {
+                                        lastHoveredIdx = idx
+                                        haptics.perform(OrangeHapticType.SegmentTick)
+                                        latestOnSelect(idx)
+                                    }
+                                },
+                                onDragEnd = { isDraggingState.value = false },
+                                onDragCancel = { isDraggingState.value = false },
+                                onVerticalDrag = { change, _ ->
+                                    change.consume()
+                                    val currentItems = latestItems
+                                    val posY = change.position.y
+                                    val hovered = resolveScrubTargetIndex(posY, itemHeightPx, itemGapPx, currentItems.size)
+                                    if (currentItems.getOrNull(hovered)?.enabled == false) return@detectVerticalDragGestures
+                                    isDraggingState.value = true
+                                    dragPillYPxState.floatValue = clampScrubOffset(posY, itemHeightPx, itemGapPx, currentItems.size)
+                                    if (hovered != lastHoveredIdx) {
+                                        lastHoveredIdx = hovered
+                                        haptics.perform(OrangeHapticType.SegmentTick)
+                                        latestOnSelect(hovered)
+                                    }
+                                },
+                            )
+                        } finally {
+                            isDraggingState.value = false
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(items.size, itemHeightPx, itemGapPx) {
-                            try {
-                                detectVerticalDragGestures(
-                                    onDragStart = { startOffset ->
-                                        isDragging = true
-                                        tooltipIndex = null
-                                        val idx = resolveScrubTargetIndex(startOffset.y, itemHeightPx, itemGapPx, items.size)
-                                        lastHoveredIdx = latestIdx
-                                        dragPillYPx = clampScrubOffset(startOffset.y, itemHeightPx, itemGapPx, items.size)
-                                        if (idx != lastHoveredIdx && items.getOrNull(idx)?.enabled != false) {
-                                            lastHoveredIdx = idx
-                                            haptics.perform(OrangeHapticType.SegmentTick)
-                                            latestOnSelect(idx)
-                                        }
-                                    },
-                                    onDragEnd = { isDragging = false },
-                                    onDragCancel = { isDragging = false },
-                                    onVerticalDrag = { change, _ ->
-                                        change.consume()
-                                        val posY = change.position.y
-                                        dragPillYPx = clampScrubOffset(posY, itemHeightPx, itemGapPx, items.size)
-                                        val hovered = resolveScrubTargetIndex(posY, itemHeightPx, itemGapPx, items.size)
-                                        if (hovered != lastHoveredIdx && items.getOrNull(hovered)?.enabled != false) {
-                                            lastHoveredIdx = hovered
-                                            haptics.perform(OrangeHapticType.SegmentTick)
-                                            latestOnSelect(hovered)
-                                        }
-                                    },
-                                )
-                            } finally {
-                                isDragging = false
-                            }
-                        },
+                        .then(scrollMod)
+                        .then(scrubMod),
                 ) {
                     OrangeLiquidSelectionPill(
                         modifier = Modifier
-                            .offset { IntOffset(0, currentPillYPx.roundToInt()) }
+                            .offset {
+                                val y = if (isDraggingState.value) dragPillYPxState.floatValue else animPillYPxState.value
+                                IntOffset(0, y.roundToInt())
+                            }
                             .fillMaxWidth()
                             .height(itemHeight),
                         shape = itemShape,
-                        isDragging = isDragging,
+                        isDragging = isDraggingState.value,
                         stretchHorizontal = false,
                     )
 
@@ -273,6 +320,7 @@ fun OrangeNavigationRail(
                         items.forEachIndexed { index, item ->
                             key(item.id) {
                                 val isSelected = index == clampedIdx
+                                val a11yDescription = buildNavItemSemanticsDescription(item)
                                 val itemMod = if (compactIconOnly) {
                                     Modifier.combinedClickable(
                                         enabled = item.enabled,
@@ -303,22 +351,28 @@ fun OrangeNavigationRail(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                                         .height(itemHeight)
                                         .alpha(if (item.enabled) 1f else 0.45f)
                                         .clip(itemShape)
-                                        .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = itemShape)
+                                        .orangeTouchLight(
+                                            scene = OrangeTouchLightScene.BOTTOM_NAV,
+                                            shape = itemShape,
+                                            enabled = if (item.enabled) null else false,
+                                        )
                                         .orangeHoverFocus(cornerRadius = if (compactIconOnly) 20.dp else 18.dp, enabled = item.enabled)
-                                        .semantics {
+                                        .semantics(mergeDescendants = true) {
                                             role = Role.Tab
                                             selected = isSelected
-                                            if (compactIconOnly || item.contentDescription != null) {
-                                                contentDescription = item.contentDescription ?: item.label
-                                            }
+                                            contentDescription = a11yDescription
                                         }
                                         .then(itemMod),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(
+                                        modifier = Modifier.clearAndSetSemantics {},
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
                                         Box {
                                             item.icon(isSelected)
                                             if (item.badgeCount > 0 || item.showBadgeDot) {

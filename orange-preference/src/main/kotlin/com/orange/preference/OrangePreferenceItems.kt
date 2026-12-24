@@ -2,7 +2,6 @@ package com.orange.preference
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,12 +20,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -39,10 +41,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,16 +85,16 @@ fun OrangePreferenceRow(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val bg by animateColorAsState(
-        targetValue = if (onClick != null && pressed && enabled) colors.cardPressed else Color.Transparent,
-        animationSpec = OrangeMotion.snappySpring(),
-        label = "pref_row_bg",
-    )
-
-    val clickMod = if (onClick != null) {
+    val interactiveMod = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val bgState = animateColorAsState(
+            targetValue = if (pressed && enabled) colors.cardPressed else Color.Transparent,
+            animationSpec = OrangeMotion.snappySpring(),
+            label = "pref_row_bg",
+        )
         Modifier
+            .drawBehind { drawRect(bgState.value) }
             .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
             .clickable(
                 enabled = enabled,
@@ -112,8 +114,7 @@ fun OrangePreferenceRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-            .background(bg)
-            .then(clickMod)
+            .then(interactiveMod)
             .padding(
                 horizontal = OrangeSpacing.CardPaddingHorizontal,
                 vertical = OrangeSpacing.CardPaddingVertical,
@@ -288,43 +289,32 @@ fun OrangeNavigationPreference(
 }
 
 @Composable
-fun OrangeSwitchPreference(
+private fun OrangePreferenceSelectionRow(
     title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    summary: String? = null,
-    enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
+    summary: String?,
+    enabled: Boolean,
+    bgLabel: String,
+    interactionSource: MutableInteractionSource,
+    selectionModifier: Modifier,
+    leading: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    trailingControl: @Composable () -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val haptics = rememberOrangeHaptics()
-    val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val bg by animateColorAsState(
+    val bgState = animateColorAsState(
         targetValue = if (pressed && enabled) colors.cardPressed else Color.Transparent,
         animationSpec = OrangeMotion.snappySpring(),
-        label = "pref_switch_bg",
+        label = bgLabel,
     )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-            .background(bg)
+            .drawBehind { drawRect(bgState.value) }
             .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                interactionSource = interactionSource,
-                indication = null,
-                onValueChange = { next ->
-                    haptics.perform(OrangeHapticType.Confirm)
-                    onCheckedChange(next)
-                },
-            )
-            .semantics { stateDescription = if (checked) "已开启" else "已关闭" }
+            .then(selectionModifier)
             .padding(
                 horizontal = OrangeSpacing.CardPaddingHorizontal,
                 vertical = OrangeSpacing.CardPaddingVertical,
@@ -348,7 +338,43 @@ fun OrangeSwitchPreference(
             }
         }
         Spacer(Modifier.width(10.dp))
-        // 传入 null 避免双层 clickable / 双倍触感 / TalkBack 拆分成两个节点
+        trailingControl()
+    }
+}
+
+@Composable
+fun OrangeSwitchPreference(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    summary: String? = null,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberOrangeHaptics()
+    val interactionSource = remember { MutableInteractionSource() }
+    OrangePreferenceSelectionRow(
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        bgLabel = "pref_switch_bg",
+        interactionSource = interactionSource,
+        selectionModifier = Modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            interactionSource = interactionSource,
+            indication = null,
+            onValueChange = { next ->
+                haptics.perform(OrangeHapticType.Confirm)
+                onCheckedChange(next)
+            },
+        ),
+        leading = leading,
+        modifier = modifier,
+    ) {
+        // 传入 null 避免双层 clickable / 双倍触感 / TalkBack 拆分成两个节点；stateDescription 由子控件统一提供
         OrangeSwitch(
             checked = checked,
             onCheckedChange = null,
@@ -367,57 +393,28 @@ fun OrangeCheckboxPreference(
     leading: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val bg by animateColorAsState(
-        targetValue = if (pressed && enabled) colors.cardPressed else Color.Transparent,
-        animationSpec = OrangeMotion.snappySpring(),
-        label = "pref_cb_bg",
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-            .background(bg)
-            .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Checkbox,
-                interactionSource = interactionSource,
-                indication = null,
-                onValueChange = { next ->
-                    haptics.perform(OrangeHapticType.Tick)
-                    onCheckedChange(next)
-                },
-            )
-            .semantics { stateDescription = if (checked) "已选中" else "未选中" }
-            .padding(
-                horizontal = OrangeSpacing.CardPaddingHorizontal,
-                vertical = OrangeSpacing.CardPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    OrangePreferenceSelectionRow(
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        bgLabel = "pref_cb_bg",
+        interactionSource = interactionSource,
+        selectionModifier = Modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Checkbox,
+            interactionSource = interactionSource,
+            indication = null,
+            onValueChange = { next ->
+                haptics.perform(OrangeHapticType.Tick)
+                onCheckedChange(next)
+            },
+        ),
+        leading = leading,
+        modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).alpha(if (enabled) 1f else 0.45f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leading != null) {
-                leading()
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f).widthIn(min = 104.dp)) {
-                OrangeText(title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = OrangeTheme.typography.listTitle)
-                if (!summary.isNullOrEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    OrangeText(summary, color = colors.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis, style = OrangeTheme.typography.listSummary)
-                }
-            }
-        }
-        Spacer(Modifier.width(10.dp))
         OrangeCheckbox(
             checked = checked,
             onCheckedChange = null,
@@ -436,57 +433,28 @@ fun OrangeRadioPreference(
     leading: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val bg by animateColorAsState(
-        targetValue = if (pressed && enabled) colors.cardPressed else Color.Transparent,
-        animationSpec = OrangeMotion.snappySpring(),
-        label = "pref_radio_bg",
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-            .background(bg)
-            .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    haptics.perform(OrangeHapticType.Tick)
-                    onClick()
-                },
-            )
-            .semantics { stateDescription = if (selected) "已选中" else "未选中" }
-            .padding(
-                horizontal = OrangeSpacing.CardPaddingHorizontal,
-                vertical = OrangeSpacing.CardPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    OrangePreferenceSelectionRow(
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        bgLabel = "pref_radio_bg",
+        interactionSource = interactionSource,
+        selectionModifier = Modifier.selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.RadioButton,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = {
+                haptics.perform(OrangeHapticType.Tick)
+                onClick()
+            },
+        ),
+        leading = leading,
+        modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).alpha(if (enabled) 1f else 0.45f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leading != null) {
-                leading()
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(modifier = Modifier.weight(1f).widthIn(min = 104.dp)) {
-                OrangeText(title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = OrangeTheme.typography.listTitle)
-                if (!summary.isNullOrEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    OrangeText(summary, color = colors.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis, style = OrangeTheme.typography.listSummary)
-                }
-            }
-        }
-        Spacer(Modifier.width(10.dp))
         OrangeRadioButton(
             selected = selected,
             onClick = null,
@@ -536,11 +504,11 @@ fun OrangeDropdownPreference(
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var anchorBounds by remember { mutableStateOf<Rect?>(null) }
     val hasOptions = options.isNotEmpty()
     val interactive = enabled && hasOptions
-    val clampedIndex = if (hasOptions) selectedIndex.coerceIn(0, options.lastIndex) else -1
+    val clampedIndex = clampPreferenceOptionIndex(options.size, selectedIndex)
     val selectedLabel = if (hasOptions) options[clampedIndex].label else ""
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -586,61 +554,64 @@ fun OrangeDropdownPreference(
                 scrollable = true,
             ) {
                 options.forEachIndexed { index, option ->
-                    val isSelected = index == clampedIndex
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = OrangeSpacing.PopupMenuItemMinHeight)
-                            .orangeTouchLight(
-                                scene = OrangeTouchLightScene.MENU,
-                                shape = RectangleShape,
-                                enabled = if (option.enabled) null else false,
-                            )
-                            .semantics {
-                                role = Role.RadioButton
-                                selected = isSelected
-                            }
-                            .clickable(
-                                enabled = option.enabled,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
-                                    onSelectedIndexChange(index)
-                                    expanded = false
-                                },
-                            )
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            OrangeText(
-                                text = option.label,
-                                color = when {
-                                    !option.enabled -> colors.textDisabled
-                                    isSelected -> colors.primary
-                                    else -> colors.textPrimary
-                                },
-                                style = OrangeTheme.typography.listTitle.merge(
-                                    TextStyle(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
-                                ),
-                            )
-                            val subtitle = option.subtitle
-                            if (!subtitle.isNullOrEmpty()) {
-                                OrangeText(
-                                    text = subtitle,
-                                    color = if (option.enabled) colors.textSecondary else colors.textDisabled,
-                                    style = OrangeTheme.typography.listSummary,
+                    key(index) {
+                        val isSelected = index == clampedIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = OrangeSpacing.PopupMenuItemMinHeight)
+                                .orangeTouchLight(
+                                    scene = OrangeTouchLightScene.MENU,
+                                    shape = RectangleShape,
+                                    enabled = if (option.enabled) null else false,
                                 )
+                                .orangeHoverFocus(cornerRadius = 8.dp, enabled = option.enabled)
+                                .semantics {
+                                    role = Role.RadioButton
+                                    selected = isSelected
+                                }
+                                .clickable(
+                                    enabled = option.enabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
+                                        onSelectedIndexChange(index)
+                                        expanded = false
+                                    },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                OrangeText(
+                                    text = option.label,
+                                    color = when {
+                                        !option.enabled -> colors.textDisabled
+                                        isSelected -> colors.primary
+                                        else -> colors.textPrimary
+                                    },
+                                    style = OrangeTheme.typography.listTitle.merge(
+                                        TextStyle(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+                                    ),
+                                )
+                                val subtitle = option.subtitle
+                                if (!subtitle.isNullOrEmpty()) {
+                                    OrangeText(
+                                        text = subtitle,
+                                        color = if (option.enabled) colors.textSecondary else colors.textDisabled,
+                                        style = OrangeTheme.typography.listSummary,
+                                    )
+                                }
+                            }
+                            if (isSelected) {
+                                Spacer(Modifier.width(8.dp))
+                                OrangePrefCheckmarkIcon(color = colors.primary)
                             }
                         }
-                        if (isSelected) {
-                            Spacer(Modifier.width(8.dp))
-                            OrangePrefCheckmarkIcon(color = colors.primary)
+                        if (index < options.lastIndex) {
+                            OrangeDivider(startIndent = 16.dp, endIndent = 16.dp)
                         }
-                    }
-                    if (index < options.lastIndex) {
-                        OrangeDivider(startIndent = 16.dp, endIndent = 16.dp)
                     }
                 }
             }
@@ -708,9 +679,11 @@ fun OrangeSliderPreference(
             }
         }
         Spacer(Modifier.height(6.dp))
+        val sliderDesc = if (valueLabel.isNullOrEmpty()) title else "$title，$valueLabel"
         OrangeSlider(
             value = value,
             onValueChange = onValueChange,
+            modifier = Modifier.semantics { contentDescription = sliderDesc },
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,

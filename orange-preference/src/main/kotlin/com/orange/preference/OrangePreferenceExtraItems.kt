@@ -1,25 +1,28 @@
 package com.orange.preference
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.OrangeMotion
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
@@ -55,16 +59,24 @@ fun OrangeActionPreference(
     val fg = if (destructive) colors.destructive else colors.primary
 
     if (centered && summary.isNullOrEmpty() && leading == null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val bgState = animateColorAsState(
+            targetValue = if (pressed && enabled) colors.cardPressed else Color.Transparent,
+            animationSpec = OrangeMotion.snappySpring(),
+            label = "pref_action_bg",
+        )
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
+                .drawBehind { drawRect(bgState.value) }
                 .alpha(if (enabled) 1f else 0.45f)
                 .orangeHoverFocus(cornerRadius = 8.dp, enabled = enabled)
                 .semantics { role = Role.Button }
                 .clickable(
                     enabled = enabled,
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     onClick = {
                         haptics.perform(OrangeHapticType.Click)
@@ -94,7 +106,7 @@ fun OrangeActionPreference(
 }
 
 /**
- * 文本输入设置项（点击行弹出 [OrangeDialog] + [OrangeTextField] 编辑并保存）。
+ * 文本输入设置项（点击行弹出 [OrangeDialog] + [OrangeTextField] 编辑并保存，跨旋转/折叠保留弹窗与草稿）。
  */
 @Composable
 fun OrangeTextInputPreference(
@@ -113,8 +125,8 @@ fun OrangeTextInputPreference(
     leading: (@Composable () -> Unit)? = null,
     valueFormatter: (String) -> String = { it },
 ) {
-    var dialogOpen by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(value) }
+    var dialogOpen by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf(value) }
 
     OrangeNavigationPreference(
         title = title,
@@ -188,7 +200,7 @@ fun OrangeStepperPreference(
 }
 
 /**
- * 弹窗单选设置项（适合选项超过 5 项、不适合下拉小菜单的场景）。
+ * 弹窗单选设置项（适合选项超过 5 项、不适合下拉小菜单的场景，跨旋转/折叠保留打开状态）。
  */
 @Composable
 fun OrangeSingleChoiceDialogPreference(
@@ -203,10 +215,10 @@ fun OrangeSingleChoiceDialogPreference(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    var dialogOpen by remember { mutableStateOf(false) }
+    var dialogOpen by rememberSaveable { mutableStateOf(false) }
     val hasOptions = options.isNotEmpty()
     val clamped = if (hasOptions) selectedIndex.coerceIn(0, options.lastIndex) else -1
-    val valueText = if (hasOptions) options[clamped] else ""
+    val valueText = resolvePreferenceOptionLabel(options, selectedIndex)
 
     OrangeNavigationPreference(
         title = title,
@@ -226,18 +238,20 @@ fun OrangeSingleChoiceDialogPreference(
         onDismiss = { dialogOpen = false },
         scrollable = true,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { index, label ->
-                OrangeRadioPreference(
-                    title = label,
-                    selected = index == clamped,
-                    onClick = {
-                        onSelectedIndexChange(index)
-                        dialogOpen = false
-                    },
-                )
-                if (index < options.lastIndex) {
-                    OrangeDivider()
+                key(index) {
+                    OrangeRadioPreference(
+                        title = label,
+                        selected = index == clamped,
+                        onClick = {
+                            onSelectedIndexChange(index)
+                            dialogOpen = false
+                        },
+                    )
+                    if (index < options.lastIndex) {
+                        OrangeDivider()
+                    }
                 }
             }
         }
@@ -247,3 +261,7 @@ fun OrangeSingleChoiceDialogPreference(
 /** 格式化单选索引对应的展示标签，供视图层与单测复用。 */
 internal fun resolvePreferenceOptionLabel(options: List<String>, selectedIndex: Int): String =
     if (options.isEmpty()) "" else options[selectedIndex.coerceIn(0, options.lastIndex)]
+
+/** 钳制下拉或单选设置项索引，空列表返回 `-1`。 */
+internal fun clampPreferenceOptionIndex(optionCount: Int, selectedIndex: Int): Int =
+    if (optionCount <= 0) -1 else selectedIndex.coerceIn(0, optionCount - 1)

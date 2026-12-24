@@ -1,11 +1,10 @@
 package com.orange.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,14 +23,19 @@ import androidx.compose.ui.unit.dp
  */
 @Stable
 class OrangeNavScrollBehavior(
-    private val collapseThresholdPx: Float,
-    private val expandThresholdPx: Float,
+    private var collapseThresholdPx: Float,
+    private var expandThresholdPx: Float,
     initialMinimized: Boolean = false,
 ) {
     var isMinimized: Boolean by mutableStateOf(initialMinimized)
         internal set
 
     private var accumulatedDeltaPx: Float = 0f
+
+    internal fun updateThresholds(collapseThresholdPx: Float, expandThresholdPx: Float) {
+        this.collapseThresholdPx = collapseThresholdPx
+        this.expandThresholdPx = expandThresholdPx
+    }
 
     fun expand() {
         isMinimized = false
@@ -68,9 +72,8 @@ class OrangeNavScrollBehavior(
             available: Offset,
             source: NestedScrollSource,
         ): Offset {
-            if (source == NestedScrollSource.UserInput) {
-                val effectiveDelta = if (consumed.y != 0f) consumed.y else available.y
-                onScrollDelta(effectiveDelta)
+            if (source == NestedScrollSource.UserInput && consumed.y != 0f) {
+                onScrollDelta(consumed.y)
             }
             return Offset.Zero
         }
@@ -100,7 +103,11 @@ fun rememberOrangeNavScrollBehavior(
     val density = LocalDensity.current
     val collapsePx = with(density) { collapseThreshold.toPx().coerceAtLeast(8f) }
     val expandPx = with(density) { expandThreshold.toPx().coerceAtLeast(8f) }
-    return rememberSaveable(collapsePx, expandPx, saver = OrangeNavScrollBehavior.Saver) {
+    val behavior = rememberSaveable(saver = OrangeNavScrollBehavior.Saver) {
         OrangeNavScrollBehavior(collapseThresholdPx = collapsePx, expandThresholdPx = expandPx)
     }
+    SideEffect {
+        behavior.updateThresholds(collapseThresholdPx = collapsePx, expandThresholdPx = expandPx)
+    }
+    return behavior
 }

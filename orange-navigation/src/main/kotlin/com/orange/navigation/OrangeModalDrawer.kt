@@ -1,7 +1,7 @@
 package com.orange.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,19 +15,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,8 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -52,6 +66,7 @@ import com.orange.ui.OrangeOverlayPortal
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Stable
@@ -84,7 +99,7 @@ fun rememberOrangeDrawerState(initialOpen: Boolean = false): OrangeDrawerState =
     rememberSaveable(saver = OrangeDrawerState.Saver) { OrangeDrawerState(initialOpen) }
 
 /**
- * OriginOS 7 模态玻璃侧滑抽屉（支持左右侧停靠、RTL、挖孔屏避让、状态恢复、弹性拖回与密度无关阈值）。
+ * OriginOS 7 模态玻璃侧滑抽屉（支持左右侧停靠、RTL、外边缘挖孔避让、状态恢复、同步拖拽与速度抛滑关闭）。
  */
 @Composable
 fun OrangeModalDrawer(
@@ -94,6 +109,7 @@ fun OrangeModalDrawer(
     gesturesEnabled: Boolean = true,
     scrimDismissable: Boolean = true,
     drawerContent: @Composable ColumnScope.() -> Unit,
+    dismissOnBackPress: Boolean = scrimDismissable,
 ) {
     val colors = OrangeTheme.colors
     val isStart = side == OrangeRailSide.Start
@@ -106,17 +122,24 @@ fun OrangeModalDrawer(
             G2RoundedCornerShape(topStart = 28.dp, topEnd = 0.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
         }
     }
+    val outerCutoutSides = if (isStart) {
+        WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom
+    } else {
+        WindowInsetsSides.End + WindowInsetsSides.Top + WindowInsetsSides.Bottom
+    }
 
     OrangeOverlayPortal(
         visible = drawerState.isOpen,
-        onDismissRequest = { if (scrimDismissable) drawerState.close() },
+        onDismissRequest = { if (dismissOnBackPress) drawerState.close() },
     ) { transitionState, useLiveBackdrop ->
-        val dragOffsetPx = remember { Animatable(0f) }
+        val dragOffsetPx = remember { mutableFloatStateOf(0f) }
         val scope = rememberCoroutineScope()
+        var settleJob by remember { mutableStateOf<Job?>(null) }
 
         LaunchedEffect(drawerState.isOpen) {
             if (drawerState.isOpen) {
-                dragOffsetPx.snapTo(0f)
+                settleJob?.cancel()
+                dragOffsetPx.floatValue = 0f
             }
         }
 
@@ -130,6 +153,7 @@ fun OrangeModalDrawer(
             )
             val drawerWidthPx = with(density) { drawerWidth.toPx() }
             val dismissThresholdPx = min(drawerWidthPx * 0.32f, with(density) { 96.dp.toPx() })
+            val flingDismissVelocityPx = with(density) { 420.dp.toPx() }
             val rtlSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
             val closeTowardsNegative = isStart
 
@@ -138,15 +162,25 @@ fun OrangeModalDrawer(
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(160)),
             ) {
+                val scrimModifier = if (scrimDismissable) {
+                    Modifier
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "关闭抽屉遮罩"
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { drawerState.close() },
+                        )
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(colors.scrim)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { if (scrimDismissable) drawerState.close() },
-                        ),
+                        .then(scrimModifier),
                 )
             }
 
@@ -155,10 +189,9 @@ fun OrangeModalDrawer(
                 enter = slideInHorizontally(OrangeMotion.snappySpring()) { if (isStart) -it else it } + fadeIn(tween(140)),
                 exit = slideOutHorizontally(tween(160)) { if (isStart) -it else it } + fadeOut(tween(130)),
             ) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .offset { IntOffset(dragOffsetPx.value.roundToInt(), 0) }
-                        .width(drawerWidth)
+                        .offset { IntOffset(dragOffsetPx.floatValue.roundToInt(), 0) }
                         .fillMaxHeight()
                         .orangeGlass(
                             level = OrangeGlassLevel.L4,
@@ -166,51 +199,88 @@ fun OrangeModalDrawer(
                             cornerRadius = 28.dp,
                             useLiveBackdrop = useLiveBackdrop,
                         )
+                        .semantics {
+                            paneTitle = "侧边导航抽屉"
+                            isTraversalGroup = true
+                        }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {},
                         )
-                        .pointerInput(isStart, gesturesEnabled, dismissThresholdPx, rtlSign) {
+                        .pointerInput(isStart, gesturesEnabled, dismissThresholdPx, flingDismissVelocityPx, rtlSign) {
                             if (!gesturesEnabled) return@pointerInput
+                            val velocityTracker = VelocityTracker()
                             detectHorizontalDragGestures(
+                                onDragStart = {
+                                    settleJob?.cancel()
+                                    velocityTracker.resetTracking()
+                                },
                                 onDragEnd = {
-                                    if (abs(dragOffsetPx.value) > dismissThresholdPx) {
+                                    val logicalVelocityX = velocityTracker.calculateVelocity().x * rtlSign
+                                    val shouldDismiss = abs(dragOffsetPx.floatValue) > dismissThresholdPx ||
+                                        if (closeTowardsNegative) {
+                                            logicalVelocityX < -flingDismissVelocityPx
+                                        } else {
+                                            logicalVelocityX > flingDismissVelocityPx
+                                        }
+                                    if (shouldDismiss) {
                                         // 保持当前偏移直至退场动画完成，避免跳回 0px 闪烁
                                         drawerState.close()
                                     } else {
-                                        scope.launch {
-                                            dragOffsetPx.animateTo(0f, OrangeMotion.snappySpring())
+                                        settleJob?.cancel()
+                                        settleJob = scope.launch {
+                                            animate(
+                                                initialValue = dragOffsetPx.floatValue,
+                                                targetValue = 0f,
+                                                animationSpec = OrangeMotion.snappySpring(),
+                                            ) { value, _ ->
+                                                dragOffsetPx.floatValue = value
+                                            }
                                         }
                                     }
                                 },
                                 onDragCancel = {
-                                    scope.launch {
-                                        dragOffsetPx.animateTo(0f, OrangeMotion.snappySpring())
+                                    settleJob?.cancel()
+                                    settleJob = scope.launch {
+                                        animate(
+                                            initialValue = dragOffsetPx.floatValue,
+                                            targetValue = 0f,
+                                            animationSpec = OrangeMotion.snappySpring(),
+                                        ) { value, _ ->
+                                            dragOffsetPx.floatValue = value
+                                        }
                                     }
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
                                     val logicalDelta = dragAmount * rtlSign
-                                    val candidate = dragOffsetPx.value + logicalDelta
+                                    val candidate = dragOffsetPx.floatValue + logicalDelta
                                     val clamped = if (closeTowardsNegative) {
                                         candidate.coerceAtMost(0f)
                                     } else {
                                         candidate.coerceAtLeast(0f)
                                     }
-                                    if (clamped != dragOffsetPx.value) {
+                                    if (clamped != dragOffsetPx.floatValue) {
                                         change.consume()
-                                        scope.launch { dragOffsetPx.snapTo(clamped) }
+                                        velocityTracker.addPointerInputChange(change)
+                                        dragOffsetPx.floatValue = clamped
                                     }
                                 },
                             )
                         }
-                        .displayCutoutPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(outerCutoutSides))
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    content = drawerContent,
-                )
+                        .imePadding(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(drawerWidth)
+                            .fillMaxHeight()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        content = drawerContent,
+                    )
+                }
             }
         }
     }

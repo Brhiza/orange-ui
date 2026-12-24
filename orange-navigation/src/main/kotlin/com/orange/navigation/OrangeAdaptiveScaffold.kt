@@ -10,37 +10,43 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.LocalOrangeGlassBackdrop
 import com.orange.glass.OrangeGlassBackdropState
@@ -105,6 +111,81 @@ internal fun resolveNavKind(
     OrangeNavLayoutMode.PermanentSidebar -> OrangeResolvedNavKind.PermanentSidebar
 }
 
+internal fun resolveFloatingRailReserve(
+    hasNavItems: Boolean,
+    hasHotCornerAction: Boolean,
+    railMinimized: Boolean,
+    hasScrollBehavior: Boolean,
+    compactRail: Boolean,
+): Dp = when {
+    !hasNavItems && !hasHotCornerAction -> 0.dp
+    railMinimized && !hasScrollBehavior -> OrangeSpacing.FloatingBarHeight + 12.dp
+    compactRail -> OrangeCompactRailWidthDp.dp + 12.dp
+    else -> OrangeSpacing.NavigationRailWidth + 12.dp
+}
+
+internal fun resolveFallbackBottomBarHeight(
+    hasNavItems: Boolean,
+    navKind: OrangeResolvedNavKind,
+    isFoldInner: Boolean,
+): Dp = when {
+    !hasNavItems -> 0.dp
+    navKind == OrangeResolvedNavKind.ClassicBottomBar -> 56.dp + OrangeSpacing.HairlineDivider
+    else -> OrangeSpacing.FloatingBarHeight + floatingBottomBarVerticalPad(isFoldInner) * 2
+}
+
+/**
+ * 延迟读取 [WindowInsets] 的内边距实现，避免系统栏/键盘动画帧触发整个脚手架重组。
+ */
+@Stable
+private class DeferredScaffoldPaddingValues(
+    private val density: Density,
+    private val navInsets: WindowInsets,
+    private val sideEdgeInsets: WindowInsets? = null,
+    private val topDp: Dp = 0.dp,
+    private val startDp: Dp = 0.dp,
+    private val endDp: Dp = 0.dp,
+    private val extraBottomDp: Dp = 0.dp,
+    private val measuredBottomPx: (() -> Int)? = null,
+    private val includeSideStartInset: Boolean = false,
+    private val includeSideEndInset: Boolean = false,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp {
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val base = if (isRtl) endDp else startDp
+        val needInset = if (isRtl) includeSideEndInset else includeSideStartInset
+        val inset = if (needInset && sideEdgeInsets != null) {
+            with(density) { sideEdgeInsets.getLeft(this, layoutDirection).toDp() }
+        } else {
+            0.dp
+        }
+        return base + inset
+    }
+
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp {
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val base = if (isRtl) startDp else endDp
+        val needInset = if (isRtl) includeSideStartInset else includeSideEndInset
+        val inset = if (needInset && sideEdgeInsets != null) {
+            with(density) { sideEdgeInsets.getRight(this, layoutDirection).toDp() }
+        } else {
+            0.dp
+        }
+        return base + inset
+    }
+
+    override fun calculateTopPadding(): Dp = topDp
+
+    override fun calculateBottomPadding(): Dp {
+        val measuredPx = measuredBottomPx?.invoke() ?: 0
+        return if (measuredPx > 0) {
+            with(density) { measuredPx.toDp() }
+        } else {
+            extraBottomDp + with(density) { navInsets.getBottom(this).toDp() }
+        }
+    }
+}
+
 /**
  * Orange UI 三形态自适应脚手架（直板手机 · 折叠屏 · 平板横屏），支持 Duo 悬浮胶囊与 OriginOS 7 原版贴边双风格：
  * - 平板横屏（`>= 900dp`）：左侧常驻 `224.dp` 宽侧栏；
@@ -137,20 +218,24 @@ fun OrangeAdaptiveScaffold(
     val colors = OrangeTheme.colors
     val windowInfo = OrangeTheme.windowInfo
     val density = LocalDensity.current
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navInsets = WindowInsets.navigationBars
+    val statusInsets = WindowInsets.statusBars
+    val imeInsets = WindowInsets.ime
+    val cutoutInsets = WindowInsets.displayCutout
+    val railEdgeInsets = cutoutInsets.union(navInsets)
+
     val navKind = resolveNavKind(
         mode = navLayoutMode,
         style = navStyle,
         useRail = windowInfo.useNavigationRail,
         usePermanentSidebar = windowInfo.usePermanentSidebar,
     )
-    var bottomBarHeightPx by remember(navKind, navItems.isEmpty()) { mutableIntStateOf(0) }
-    val bottomPaddingDp = when {
-        navItems.isEmpty() -> navBarBottom
-        bottomBarHeightPx > 0 -> with(density) { bottomBarHeightPx.toDp() }
-        navKind == OrangeResolvedNavKind.ClassicBottomBar -> 56.dp + navBarBottom
-        else -> 84.dp + navBarBottom
-    }
+    val bottomBarHeightPxState = remember(navKind, navItems.isEmpty()) { mutableIntStateOf(0) }
+    val fallbackBarHeight = resolveFallbackBottomBarHeight(
+        hasNavItems = navItems.isNotEmpty(),
+        navKind = navKind,
+        isFoldInner = windowInfo.isFoldInner,
+    )
     val effectiveMinimized = railMinimized || (navScrollBehavior?.isMinimized == true)
     val expandHandler: (() -> Unit)? = remember(navScrollBehavior, onRailExpandRequest) {
         if (navScrollBehavior != null || onRailExpandRequest != null) {
@@ -168,7 +253,15 @@ fun OrangeAdaptiveScaffold(
         Modifier
     }
 
-    LaunchedEffect(selectedIndex) {
+    // 使用 movableContentOf 保活跨折叠/展开/切换导航形态时的页面内部状态
+    val latestContent by rememberUpdatedState(content)
+    val movableContent = remember {
+        movableContentOf<PaddingValues> { padding ->
+            latestContent(padding)
+        }
+    }
+
+    LaunchedEffect(selectedIndex, navScrollBehavior) {
         navScrollBehavior?.expand()
     }
 
@@ -183,11 +276,8 @@ fun OrangeAdaptiveScaffold(
         ) {
             when (navKind) {
                 OrangeResolvedNavKind.PermanentSidebar -> {
-                    OrangeGlassSourceBox(
-                        state = backdropState,
-                        modifier = Modifier.fillMaxSize().background(colors.pageBackground),
-                    ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        Row(modifier = Modifier.fillMaxSize().background(colors.pageBackground)) {
                             OrangePermanentSidebar(
                                 items = navItems,
                                 selectedIndex = selectedIndex,
@@ -199,75 +289,107 @@ fun OrangeAdaptiveScaffold(
                                 backdropState = backdropState,
                                 snackbarHostState = snackbarHostState,
                                 topBar = topBar,
-                                navBarBottom = navBarBottom,
+                                navInsets = navInsets,
                                 pageBackground = colors.pageBackground,
                                 scrollModifier = scrollModifier,
                                 floatingAction = hotCornerAction,
-                                content = content,
+                                content = movableContent,
                             )
                         }
                     }
                 }
                 OrangeResolvedNavKind.ClassicSideRail -> {
-                    OrangeGlassSourceBox(
-                        state = backdropState,
-                        modifier = Modifier.fillMaxSize().background(colors.pageBackground),
-                    ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        Row(modifier = Modifier.fillMaxSize().background(colors.pageBackground)) {
                             OrangeClassicNavigationRail(
                                 items = navItems,
                                 selectedIndex = selectedIndex,
                                 onSelect = onSelect,
                                 footer = hotCornerAction,
+                                backdropState = if (useClassicGlass) backdropState else null,
+                                useGlass = useClassicGlass,
                             )
                             OrangeSidebarContentHost(
                                 backdropState = backdropState,
                                 snackbarHostState = snackbarHostState,
                                 topBar = topBar,
-                                navBarBottom = navBarBottom,
+                                navInsets = navInsets,
                                 pageBackground = colors.pageBackground,
                                 scrollModifier = scrollModifier,
-                                content = content,
+                                content = movableContent,
                             )
                         }
                     }
                 }
                 OrangeResolvedNavKind.FloatingSideRail -> {
                     val effectiveCompactRail = compactRail || windowInfo.adaptiveSpec.useCompactNavRail
-                    val railReserve = when {
-                        navItems.isEmpty() && hotCornerAction == null -> 0.dp
-                        railMinimized && navScrollBehavior == null -> 0.dp
-                        effectiveCompactRail -> 74.dp
-                        else -> 92.dp
-                    }
+                    val railReserve = resolveFloatingRailReserve(
+                        hasNavItems = navItems.isNotEmpty(),
+                        hasHotCornerAction = hotCornerAction != null,
+                        railMinimized = railMinimized,
+                        hasScrollBehavior = navScrollBehavior != null,
+                        compactRail = effectiveCompactRail,
+                    )
                     val railStartPad = if (railSide == OrangeRailSide.Start) railReserve else 0.dp
                     val railEndPad = if (railSide == OrangeRailSide.End) railReserve else 0.dp
                     val railVerticalGap = if (windowInfo.isCompactHeight) 8.dp else 10.dp
                     val railBottomPad = if (windowInfo.isCompactHeight) 10.dp else 14.dp
+                    val snackbarSideInsets = if (railSide == OrangeRailSide.End) {
+                        WindowInsetsSides.End
+                    } else {
+                        WindowInsetsSides.Start
+                    }
 
-                    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    OrangeNavContentLayout(topBar, backdropState, scrollModifier) { topPadding ->
+                    OrangeNavContentLayout(topBar, backdropState, scrollModifier) { topPadding, topBarHeightPx ->
+                        val contentPadding = remember(
+                            density,
+                            navInsets,
+                            railEdgeInsets,
+                            topPadding,
+                            railStartPad,
+                            railEndPad,
+                            railSide,
+                        ) {
+                            DeferredScaffoldPaddingValues(
+                                density = density,
+                                navInsets = navInsets,
+                                sideEdgeInsets = railEdgeInsets,
+                                topDp = topPadding,
+                                startDp = railStartPad,
+                                endDp = railEndPad,
+                                includeSideStartInset = railSide == OrangeRailSide.Start,
+                                includeSideEndInset = railSide == OrangeRailSide.End,
+                            )
+                        }
                         OrangeGlassSourceBox(
                             state = backdropState,
                             modifier = Modifier.fillMaxSize().background(colors.pageBackground),
                         ) {
-                            content(
-                                PaddingValues(
-                                    top = topPadding,
-                                    start = railStartPad,
-                                    end = railEndPad,
-                                    bottom = navBarBottom,
-                                ),
-                            )
+                            movableContent(contentPadding)
                         }
-                        BottomSystemBarScrim(navBarBottom, colors.pageBackground)
+                        BottomSystemBarScrim(navInsets, colors.pageBackground)
 
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .displayCutoutPadding()
-                                .padding(top = maxOf(topPadding, statusBarTop))
-                                .navigationBarsPadding()
+                                .layout { measurable, constraints ->
+                                    val minTopPx = maxOf(topBarHeightPx(), statusInsets.getTop(this))
+                                    val maxH = if (constraints.hasBoundedHeight) {
+                                        (constraints.maxHeight - minTopPx).coerceAtLeast(0)
+                                    } else {
+                                        constraints.maxHeight
+                                    }
+                                    val placeable = measurable.measure(
+                                        constraints.copy(minHeight = 0, maxHeight = maxH),
+                                    )
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.placeRelative(0, minTopPx)
+                                    }
+                                }
+                                .windowInsetsPadding(
+                                    navInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                )
                                 .padding(
                                     start = if (railSide == OrangeRailSide.Start) 12.dp else 0.dp,
                                     end = if (railSide == OrangeRailSide.End) 12.dp else 0.dp,
@@ -283,6 +405,7 @@ fun OrangeAdaptiveScaffold(
                                     items = navItems,
                                     selectedIndex = selectedIndex,
                                     onSelect = onSelect,
+                                    modifier = Modifier.weight(1f, fill = false),
                                     backdropState = backdropState,
                                     side = railSide,
                                     compactIconOnly = effectiveCompactRail,
@@ -297,6 +420,7 @@ fun OrangeAdaptiveScaffold(
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(railEdgeInsets.only(snackbarSideInsets))
                                 .padding(start = railStartPad, end = railEndPad, bottom = 16.dp)
                                 .navigationBarsPadding()
                                 .imePadding(),
@@ -305,36 +429,77 @@ fun OrangeAdaptiveScaffold(
                 }
                 OrangeResolvedNavKind.ClassicBottomBar, OrangeResolvedNavKind.FloatingBottomBar -> {
                     val floating = navKind == OrangeResolvedNavKind.FloatingBottomBar
-                    OrangeNavContentLayout(topBar, backdropState, scrollModifier) { topPadding ->
+                    OrangeNavContentLayout(topBar, backdropState, scrollModifier) { topPadding, _ ->
+                        val contentPadding = remember(
+                            density,
+                            navInsets,
+                            topPadding,
+                            fallbackBarHeight,
+                            bottomBarHeightPxState,
+                        ) {
+                            DeferredScaffoldPaddingValues(
+                                density = density,
+                                navInsets = navInsets,
+                                topDp = topPadding,
+                                extraBottomDp = fallbackBarHeight,
+                                measuredBottomPx = { bottomBarHeightPxState.intValue },
+                            )
+                        }
                         OrangeGlassSourceBox(
                             state = backdropState,
                             modifier = Modifier.fillMaxSize().background(colors.pageBackground),
                         ) {
-                            content(PaddingValues(top = topPadding, bottom = bottomPaddingDp))
+                            movableContent(contentPadding)
                         }
                         if (floating && navItems.isNotEmpty() && !effectiveMinimized) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .height(bottomPaddingDp)
+                                    .layout { measurable, constraints ->
+                                        val measured = bottomBarHeightPxState.intValue
+                                        val h = if (measured > 0) {
+                                            measured
+                                        } else {
+                                            fallbackBarHeight.roundToPx() + navInsets.getBottom(this)
+                                        }
+                                        val placeable = measurable.measure(
+                                            constraints.copy(minHeight = h, maxHeight = h),
+                                        )
+                                        layout(placeable.width, placeable.height) {
+                                            placeable.placeRelative(0, 0)
+                                        }
+                                    }
                                     .background(
                                         Brush.verticalGradient(
                                             0.0f to Color.Transparent,
-                                            0.28f to colors.pageBackground.copy(alpha = 0.72f),
-                                            0.48f to colors.pageBackground,
-                                            1.0f to colors.pageBackground,
+                                            0.55f to colors.pageBackground.copy(alpha = 0.55f),
+                                            1.0f to colors.pageBackground.copy(alpha = 0.88f),
                                         ),
                                     ),
                             )
                         } else if (floating && effectiveMinimized) {
-                            BottomSystemBarScrim(navBarBottom, colors.pageBackground)
+                            BottomSystemBarScrim(navInsets, colors.pageBackground)
                         }
                         if (!floating && hotCornerAction != null) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(end = 16.dp, bottom = bottomPaddingDp + 12.dp),
+                                    .windowInsetsPadding(cutoutInsets.only(WindowInsetsSides.End))
+                                    .layout { measurable, constraints ->
+                                        val measured = bottomBarHeightPxState.intValue
+                                        val barPx = if (measured > 0) {
+                                            measured
+                                        } else {
+                                            fallbackBarHeight.roundToPx() + navInsets.getBottom(this)
+                                        }
+                                        val gapPx = 12.dp.roundToPx()
+                                        val endPx = 16.dp.roundToPx()
+                                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                                        layout(placeable.width + endPx, placeable.height + barPx + gapPx) {
+                                            placeable.placeRelative(0, 0)
+                                        }
+                                    },
                             ) {
                                 hotCornerAction()
                             }
@@ -342,6 +507,7 @@ fun OrangeAdaptiveScaffold(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
+                                    .windowInsetsPadding(cutoutInsets.only(WindowInsetsSides.End))
                                     .navigationBarsPadding()
                                     .padding(end = 16.dp, bottom = 14.dp),
                             ) {
@@ -353,7 +519,7 @@ fun OrangeAdaptiveScaffold(
                                 .align(Alignment.BottomCenter)
                                 .onSizeChanged {
                                     if (!floating || !effectiveMinimized || navItems.isEmpty()) {
-                                        bottomBarHeightPx = it.height
+                                        bottomBarHeightPxState.intValue = it.height
                                     }
                                 },
                         ) {
@@ -381,8 +547,25 @@ fun OrangeAdaptiveScaffold(
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = bottomPaddingDp + 8.dp)
-                                .imePadding(),
+                                .layout { measurable, constraints ->
+                                    val measured = bottomBarHeightPxState.intValue
+                                    val barPx = if (measured > 0) {
+                                        measured
+                                    } else {
+                                        fallbackBarHeight.roundToPx() + navInsets.getBottom(this)
+                                    }
+                                    val imePx = imeInsets.getBottom(this)
+                                    val bottomOffset = maxOf(imePx, barPx) + 8.dp.roundToPx()
+                                    val maxH = if (constraints.hasBoundedHeight) {
+                                        (constraints.maxHeight - bottomOffset).coerceAtLeast(0)
+                                    } else {
+                                        constraints.maxHeight
+                                    }
+                                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = maxH))
+                                    layout(placeable.width, placeable.height + bottomOffset) {
+                                        placeable.placeRelative(0, 0)
+                                    }
+                                },
                         )
                     }
                 }
@@ -399,27 +582,37 @@ private fun RowScope.OrangeSidebarContentHost(
     backdropState: OrangeGlassBackdropState,
     snackbarHostState: OrangeSnackbarHostState,
     topBar: (@Composable () -> Unit)?,
-    navBarBottom: Dp,
+    navInsets: WindowInsets,
     pageBackground: Color,
     scrollModifier: Modifier = Modifier,
     floatingAction: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    OrangeNavContentLayout(topBar, backdropState, Modifier.weight(1f).then(scrollModifier)) { topPadding ->
+    val density = LocalDensity.current
+    OrangeNavContentLayout(topBar, backdropState, Modifier.weight(1f).then(scrollModifier)) { topPadding, _ ->
         val fabEndClearance = if (floatingAction != null) 84.dp else 0.dp
         val fabBottomClearance = if (floatingAction != null) 76.dp else 0.dp
-        Box(
+        val contentPadding = remember(density, navInsets, topPadding, fabBottomClearance) {
+            DeferredScaffoldPaddingValues(
+                density = density,
+                navInsets = navInsets,
+                topDp = topPadding,
+                extraBottomDp = fabBottomClearance,
+            )
+        }
+        OrangeGlassSourceBox(
+            state = backdropState,
             modifier = Modifier.fillMaxSize().background(pageBackground),
         ) {
-            content(PaddingValues(top = topPadding, end = fabEndClearance, bottom = navBarBottom + fabBottomClearance))
+            content(contentPadding)
         }
-        BottomSystemBarScrim(navBarBottom, pageBackground)
+        BottomSystemBarScrim(navInsets, pageBackground)
         if (floatingAction != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))
                     .padding(end = 20.dp, bottom = 20.dp),
             ) {
                 floatingAction()
@@ -441,7 +634,7 @@ private fun OrangeNavContentLayout(
     topBar: (@Composable () -> Unit)?,
     backdropState: OrangeGlassBackdropState,
     modifier: Modifier = Modifier,
-    content: @Composable BoxScope.(Dp) -> Unit,
+    content: @Composable BoxScope.(topPadding: Dp, topBarHeightPx: () -> Int) -> Unit,
 ) {
     SubcomposeLayout(modifier.fillMaxSize()) { constraints ->
         val header = topBar?.let {
@@ -451,7 +644,8 @@ private fun OrangeNavContentLayout(
                 }
             }.single().measure(constraints.copy(minHeight = 0))
         }
-        val topPadding = (header?.height ?: 0).toDp()
+        val headerHeightPx = header?.height ?: 0
+        val topPadding = headerHeightPx.toDp()
         val bodyConstraints = if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
             Constraints.fixed(constraints.maxWidth, constraints.maxHeight)
         } else {
@@ -459,7 +653,7 @@ private fun OrangeNavContentLayout(
         }
         val body = subcompose("body") {
             CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                Box { content(topPadding) }
+                Box { content(topPadding) { headerHeightPx } }
             }
         }.single().measure(bodyConstraints)
         layout(body.width, body.height) {
@@ -471,15 +665,23 @@ private fun OrangeNavContentLayout(
 
 @Composable
 private fun BoxScope.BottomSystemBarScrim(
-    navBarBottom: Dp,
+    navInsets: WindowInsets,
     pageBackground: Color,
 ) {
-    if (navBarBottom <= 0.dp) return
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .height(navBarBottom + 18.dp)
+            .layout { measurable, constraints ->
+                val bottomPx = navInsets.getBottom(this)
+                val h = if (bottomPx <= 0) 0 else bottomPx + 18.dp.roundToPx()
+                val placeable = measurable.measure(
+                    constraints.copy(minHeight = h, maxHeight = h),
+                )
+                layout(placeable.width, placeable.height) {
+                    placeable.placeRelative(0, 0)
+                }
+            }
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,

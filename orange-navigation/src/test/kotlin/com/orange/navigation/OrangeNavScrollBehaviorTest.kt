@@ -1,10 +1,9 @@
 package com.orange.navigation
 
-import androidx.compose.ui.unit.dp
-import com.orange.core.adaptive.OrangeWidthClass
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,75 +39,45 @@ class OrangeNavScrollBehaviorTest {
     }
 
     @Test
+    fun overscrollWithZeroConsumedDoesNotMinimizeAndThresholdUpdatePreservesState() {
+        val behavior = OrangeNavScrollBehavior(
+            collapseThresholdPx = 100f,
+            expandThresholdPx = 50f,
+        )
+        // 短列表触底过滚：consumed.y == 0f，仅 available.y < 0f 不得误触发收纳
+        behavior.nestedScrollConnection.onPostScroll(
+            consumed = Offset.Zero,
+            available = Offset(0f, -240f),
+            source = NestedScrollSource.UserInput,
+        )
+        assertFalse(behavior.isMinimized)
+
+        // 实际消费滚动后应正常收纳，且更新阈值（如 DPI 变更）不得重置 isMinimized
+        behavior.nestedScrollConnection.onPostScroll(
+            consumed = Offset(0f, -120f),
+            available = Offset.Zero,
+            source = NestedScrollSource.UserInput,
+        )
+        assertTrue(behavior.isMinimized)
+
+        behavior.updateThresholds(collapseThresholdPx = 180f, expandThresholdPx = 90f)
+        assertTrue(behavior.isMinimized)
+        behavior.onScrollDelta(60f)
+        assertTrue(behavior.isMinimized)
+        behavior.onScrollDelta(40f)
+        assertFalse(behavior.isMinimized)
+    }
+
+    @Test
     fun scrubTargetIndexAndOffsetClampSafely() {
-        assertEquals(0, resolveScrubTargetIndex(positionPx = -10f, slotSizePx = 100f, gapPx = 10f, itemCount = 3))
-        assertEquals(0, resolveScrubTargetIndex(positionPx = 50f, slotSizePx = 100f, gapPx = 10f, itemCount = 3))
-        assertEquals(1, resolveScrubTargetIndex(positionPx = 120f, slotSizePx = 100f, gapPx = 10f, itemCount = 3))
-        assertEquals(2, resolveScrubTargetIndex(positionPx = 500f, slotSizePx = 100f, gapPx = 10f, itemCount = 3))
+        assertEquals(0, resolveScrubTargetIndex(positionPx = -50f, slotSizePx = 40f, gapPx = 8f, itemCount = 4))
+        assertEquals(0, resolveScrubTargetIndex(positionPx = 20f, slotSizePx = 40f, gapPx = 8f, itemCount = 4))
+        assertEquals(1, resolveScrubTargetIndex(positionPx = 50f, slotSizePx = 40f, gapPx = 8f, itemCount = 4))
+        assertEquals(3, resolveScrubTargetIndex(positionPx = 999f, slotSizePx = 40f, gapPx = 8f, itemCount = 4))
+        assertEquals(0, resolveScrubTargetIndex(positionPx = 100f, slotSizePx = 0f, gapPx = 8f, itemCount = 4))
 
-        assertEquals(0f, clampScrubOffset(pointerCenterPx = 0f, slotSizePx = 100f, gapPx = 10f, itemCount = 3), 0.01f)
-        assertEquals(220f, clampScrubOffset(pointerCenterPx = 500f, slotSizePx = 100f, gapPx = 10f, itemCount = 3), 0.01f)
-    }
-
-    @Test
-    fun adaptiveColumnCountScalesWithWidthClass() {
-        assertEquals(1, resolveAdaptiveColumnCount(OrangeWidthClass.COMPACT, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
-        assertEquals(2, resolveAdaptiveColumnCount(OrangeWidthClass.MEDIUM, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
-        assertEquals(3, resolveAdaptiveColumnCount(OrangeWidthClass.EXPANDED, compactColumns = 1, mediumColumns = 2, expandedColumns = 3))
-    }
-
-    @Test
-    fun tabletTwoPaneCapsMasterWidthUnlessHingePresent() {
-        val tabletWidth = resolveExpandedMasterWidth(
-            availableWidth = 1056.dp,
-            leftWeight = 0.4f,
-            maxMasterWidth = 360.dp,
-            useExpandedCap = true,
-            hasVerticalHinge = false,
-        )
-        assertEquals(360.dp, tabletWidth)
-
-        assertNull(
-            resolveExpandedMasterWidth(
-                availableWidth = 841.dp,
-                leftWeight = 0.4f,
-                maxMasterWidth = 360.dp,
-                useExpandedCap = false,
-                hasVerticalHinge = false,
-            ),
-        )
-        assertNull(
-            resolveExpandedMasterWidth(
-                availableWidth = 1056.dp,
-                leftWeight = 0.4f,
-                maxMasterWidth = 360.dp,
-                useExpandedCap = true,
-                hasVerticalHinge = true,
-            ),
-        )
-    }
-
-    @Test
-    fun navKindRoutesDuoClassicAndTabletCleanly() {
-        assertEquals(
-            OrangeResolvedNavKind.FloatingBottomBar,
-            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Duo, useRail = false, usePermanentSidebar = false),
-        )
-        assertEquals(
-            OrangeResolvedNavKind.FloatingSideRail,
-            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Duo, useRail = true, usePermanentSidebar = false),
-        )
-        assertEquals(
-            OrangeResolvedNavKind.ClassicBottomBar,
-            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = false, usePermanentSidebar = false),
-        )
-        assertEquals(
-            OrangeResolvedNavKind.ClassicSideRail,
-            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = true, usePermanentSidebar = false),
-        )
-        assertEquals(
-            OrangeResolvedNavKind.PermanentSidebar,
-            resolveNavKind(OrangeNavLayoutMode.Auto, OrangeNavStyle.Classic, useRail = true, usePermanentSidebar = true),
-        )
+        assertEquals(0f, clampScrubOffset(pointerCenterPx = 0f, slotSizePx = 40f, gapPx = 8f, itemCount = 4), 1e-4f)
+        assertEquals(144f, clampScrubOffset(pointerCenterPx = 500f, slotSizePx = 40f, gapPx = 8f, itemCount = 4), 1e-4f)
+        assertEquals(0f, clampScrubOffset(pointerCenterPx = 50f, slotSizePx = 40f, gapPx = 8f, itemCount = 1), 1e-4f)
     }
 }

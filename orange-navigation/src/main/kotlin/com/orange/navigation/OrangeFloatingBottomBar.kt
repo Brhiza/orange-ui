@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -59,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -77,6 +80,9 @@ import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
 import com.orange.ui.OrangeBadge
 import kotlin.math.roundToInt
+
+internal fun floatingBottomBarVerticalPad(isFoldInner: Boolean): Dp =
+    if (isFoldInner) 12.dp else 10.dp
 
 /**
  * OriginOS 7 悬浮液态胶囊底栏（锁定高度 `54.dp`、圆角 `27.dp`、`L1` 实时液态玻璃）。
@@ -103,19 +109,21 @@ fun OrangeFloatingBottomBar(
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val pillShape = remember { G2RoundedCornerShape(OrangeSpacing.FloatingBarRadius) }
-    val innerCapsuleShape = remember { G2RoundedCornerShape(23.dp) }
+    val innerCapsuleShape = remember { G2RoundedCornerShape(24.dp) }
     val hasTrailing = trailingAction != null
     val clampedIdx = selectedIndex.coerceIn(0, items.lastIndex)
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestIdx by rememberUpdatedState(clampedIdx)
+    val latestItems by rememberUpdatedState(items)
     val barMaxWidth = when {
         hasTrailing && windowInfo.isFoldInner -> 410.dp
         hasTrailing -> 440.dp
         windowInfo.isFoldInner -> 340.dp
         else -> 420.dp
     }
-    val verticalPad = if (windowInfo.isFoldInner) 12.dp else 10.dp
+    val verticalPad = floatingBottomBarVerticalPad(windowInfo.isFoldInner)
     val horizontalPad = if (hasTrailing) 16.dp else 20.dp
+    val anyEnabled = items.any { it.enabled }
 
     Box(
         modifier = modifier
@@ -145,24 +153,33 @@ fun OrangeFloatingBottomBar(
             ) { isMinimized ->
                 if (isMinimized) {
                     val activeItem = items[clampedIdx]
-                    val miniShape = remember { G2RoundedCornerShape(27.dp) }
+                    val canExpand = onExpandRequest != null
+                    val expandDesc = if (canExpand) {
+                        "展开底部导航（当前：${buildNavItemSemanticsDescription(activeItem)}）"
+                    } else {
+                        buildNavItemSemanticsDescription(activeItem)
+                    }
                     Box(
                         modifier = Modifier
                             .size(OrangeSpacing.FloatingBarHeight)
                             .orangeGlass(
                                 level = OrangeGlassLevel.L1,
-                                shape = miniShape,
+                                shape = pillShape,
                                 cornerRadius = OrangeSpacing.FloatingBarRadius,
                                 backdropState = backdropState,
                                 interactiveSpecular = interactiveSpecular,
                             )
-                            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = miniShape)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "展开底部导航（当前：${activeItem.label}）"
+                            .orangeTouchLight(
+                                scene = OrangeTouchLightScene.BOTTOM_NAV,
+                                shape = pillShape,
+                                enabled = if (canExpand) null else false,
+                            )
+                            .semantics(mergeDescendants = true) {
+                                if (canExpand) role = Role.Button
+                                contentDescription = expandDesc
                             }
                             .clickable(
-                                enabled = onExpandRequest != null,
+                                enabled = canExpand,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {
@@ -172,7 +189,7 @@ fun OrangeFloatingBottomBar(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box {
+                        Box(modifier = Modifier.clearAndSetSemantics {}) {
                             activeItem.icon(true)
                             if (activeItem.badgeCount > 0 || activeItem.showBadgeDot) {
                                 OrangeBadge(
@@ -196,27 +213,30 @@ fun OrangeFloatingBottomBar(
                                 backdropState = backdropState,
                                 interactiveSpecular = interactiveSpecular,
                             )
-                            .orangeTouchLight(scene = OrangeTouchLightScene.BOTTOM_NAV, shape = pillShape)
-                            .padding(4.dp),
+                            .orangeTouchLight(
+                                scene = OrangeTouchLightScene.BOTTOM_NAV,
+                                shape = pillShape,
+                                enabled = if (anyEnabled) null else false,
+                            )
+                            .padding(horizontal = 4.dp, vertical = 3.dp),
                     ) {
                         val itemWidth = maxWidth / items.size
                         val itemWidthPx = with(density) { itemWidth.toPx() }
                         val targetOffsetPx = itemWidthPx * clampedIdx
-                        var isDragging by remember { mutableStateOf(false) }
-                        var dragOffsetPx by remember { mutableFloatStateOf(targetOffsetPx) }
+                        val isDraggingState = remember { mutableStateOf(false) }
+                        val dragOffsetPxState = remember { mutableFloatStateOf(targetOffsetPx) }
                         var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
                         val barWidthPx = itemWidthPx * items.size
 
                         DisposableEffect(items.size, itemWidthPx) {
-                            onDispose { isDragging = false }
+                            onDispose { isDraggingState.value = false }
                         }
 
-                        val animOffsetPx by animateFloatAsState(
-                            targetValue = if (isDragging) dragOffsetPx else targetOffsetPx,
+                        val animOffsetPxState = animateFloatAsState(
+                            targetValue = if (isDraggingState.value) dragOffsetPxState.floatValue else targetOffsetPx,
                             animationSpec = OrangeMotion.defaultSpring(),
                             label = "bottom_bar_pill_x_px",
                         )
-                        val currentOffsetPx = if (isDragging) dragOffsetPx else animOffsetPx
 
                         Box(
                             modifier = Modifier
@@ -225,25 +245,33 @@ fun OrangeFloatingBottomBar(
                                     try {
                                         detectHorizontalDragGestures(
                                             onDragStart = { startOffset ->
-                                                isDragging = true
+                                                val currentItems = latestItems
                                                 val logicalX = if (isRtl) (barWidthPx - startOffset.x) else startOffset.x
-                                                val idx = resolveScrubTargetIndex(logicalX, itemWidthPx, 0f, items.size)
+                                                val idx = resolveScrubTargetIndex(logicalX, itemWidthPx, 0f, currentItems.size)
                                                 lastHoveredIdx = latestIdx
-                                                dragOffsetPx = clampScrubOffset(logicalX, itemWidthPx, 0f, items.size)
-                                                if (idx != lastHoveredIdx && items.getOrNull(idx)?.enabled != false) {
+                                                if (currentItems.getOrNull(idx)?.enabled == false) {
+                                                    isDraggingState.value = false
+                                                    return@detectHorizontalDragGestures
+                                                }
+                                                isDraggingState.value = true
+                                                dragOffsetPxState.floatValue = clampScrubOffset(logicalX, itemWidthPx, 0f, currentItems.size)
+                                                if (idx != lastHoveredIdx) {
                                                     lastHoveredIdx = idx
                                                     haptics.perform(OrangeHapticType.SegmentTick)
                                                     latestOnSelect(idx)
                                                 }
                                             },
-                                            onDragEnd = { isDragging = false },
-                                            onDragCancel = { isDragging = false },
+                                            onDragEnd = { isDraggingState.value = false },
+                                            onDragCancel = { isDraggingState.value = false },
                                             onHorizontalDrag = { change, _ ->
                                                 change.consume()
+                                                val currentItems = latestItems
                                                 val logicalX = if (isRtl) (barWidthPx - change.position.x) else change.position.x
-                                                dragOffsetPx = clampScrubOffset(logicalX, itemWidthPx, 0f, items.size)
-                                                val hovered = resolveScrubTargetIndex(logicalX, itemWidthPx, 0f, items.size)
-                                                if (hovered != lastHoveredIdx && items.getOrNull(hovered)?.enabled != false) {
+                                                val hovered = resolveScrubTargetIndex(logicalX, itemWidthPx, 0f, currentItems.size)
+                                                if (currentItems.getOrNull(hovered)?.enabled == false) return@detectHorizontalDragGestures
+                                                isDraggingState.value = true
+                                                dragOffsetPxState.floatValue = clampScrubOffset(logicalX, itemWidthPx, 0f, currentItems.size)
+                                                if (hovered != lastHoveredIdx) {
                                                     lastHoveredIdx = hovered
                                                     haptics.perform(OrangeHapticType.SegmentTick)
                                                     latestOnSelect(hovered)
@@ -251,17 +279,20 @@ fun OrangeFloatingBottomBar(
                                             },
                                         )
                                     } finally {
-                                        isDragging = false
+                                        isDraggingState.value = false
                                     }
                                 },
                         ) {
                             OrangeLiquidSelectionPill(
                                 modifier = Modifier
-                                    .offset { IntOffset(currentOffsetPx.roundToInt(), 0) }
+                                    .offset {
+                                        val x = if (isDraggingState.value) dragOffsetPxState.floatValue else animOffsetPxState.value
+                                        IntOffset(x.roundToInt(), 0)
+                                    }
                                     .width(itemWidth)
                                     .fillMaxHeight(),
                                 shape = innerCapsuleShape,
-                                isDragging = isDragging,
+                                isDragging = isDraggingState.value,
                                 stretchHorizontal = true,
                             )
 
@@ -269,19 +300,19 @@ fun OrangeFloatingBottomBar(
                                 items.forEachIndexed { index, item ->
                                     key(item.id) {
                                         val isSelected = index == clampedIdx
+                                        val a11yDescription = buildNavItemSemanticsDescription(item)
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
+                                                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                                                 .alpha(if (item.enabled) 1f else 0.45f)
                                                 .clip(innerCapsuleShape)
-                                                .orangeHoverFocus(cornerRadius = 23.dp, enabled = item.enabled)
-                                                .semantics {
+                                                .orangeHoverFocus(cornerRadius = 24.dp, enabled = item.enabled)
+                                                .semantics(mergeDescendants = true) {
                                                     role = Role.Tab
                                                     selected = isSelected
-                                                    if (item.contentDescription != null) {
-                                                        contentDescription = item.contentDescription
-                                                    }
+                                                    contentDescription = a11yDescription
                                                 }
                                                 .clickable(
                                                     enabled = item.enabled,
@@ -295,6 +326,7 @@ fun OrangeFloatingBottomBar(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Column(
+                                                modifier = Modifier.clearAndSetSemantics {},
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center,
                                             ) {
@@ -309,7 +341,7 @@ fun OrangeFloatingBottomBar(
                                                         )
                                                     }
                                                 }
-                                                Spacer(Modifier.height(2.dp))
+                                                Spacer(Modifier.height(1.dp))
                                                 BasicText(
                                                     text = item.label,
                                                     maxLines = 1,
@@ -317,6 +349,7 @@ fun OrangeFloatingBottomBar(
                                                     style = OrangeTheme.typography.caption.merge(
                                                         TextStyle(
                                                             fontSize = 10.sp,
+                                                            lineHeight = 12.sp,
                                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                                             color = if (isSelected) colors.primary else colors.navNormalText,
                                                         ),

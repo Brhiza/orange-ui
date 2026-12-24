@@ -14,7 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeWidthClass
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+
+internal fun resolveContainerWidthClass(widthDp: Dp): OrangeWidthClass = when {
+    widthDp < 600.dp -> OrangeWidthClass.COMPACT
+    widthDp < 900.dp -> OrangeWidthClass.MEDIUM
+    else -> OrangeWidthClass.EXPANDED
+}
 
 internal fun resolveAdaptiveColumnCount(
     widthClass: OrangeWidthClass,
@@ -33,7 +40,7 @@ internal fun resolveAdaptiveColumnCount(
 @Composable
 fun OrangeCenteredContent(
     modifier: Modifier = Modifier,
-    maxWidth: Dp = 640.dp,
+    maxWidth: Dp = OrangeTheme.windowInfo.adaptiveSpec.formMaxWidth,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -61,23 +68,23 @@ fun OrangeAdaptiveColumns(
     compactColumns: Int = 1,
     mediumColumns: Int = 2,
     expandedColumns: Int = 3,
-    horizontalSpacing: Dp = 12.dp,
-    verticalSpacing: Dp = 12.dp,
+    horizontalSpacing: Dp = OrangeSpacing.SpaceMd,
+    verticalSpacing: Dp = OrangeSpacing.SpaceMd,
     useContainerWidth: Boolean = true,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
     if (itemCount <= 0) return
-    val globalWidthClass = OrangeTheme.windowInfo.widthClass
+    val windowInfo = OrangeTheme.windowInfo
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val widthClass = if (useContainerWidth) {
-            when {
-                maxWidth < 600.dp -> OrangeWidthClass.COMPACT
-                maxWidth < 840.dp -> OrangeWidthClass.MEDIUM
-                else -> OrangeWidthClass.EXPANDED
-            }
+            resolveContainerWidthClass(maxWidth)
         } else {
-            globalWidthClass
+            when {
+                windowInfo.usePermanentSidebar -> OrangeWidthClass.EXPANDED
+                windowInfo.isLargeScreen -> OrangeWidthClass.MEDIUM
+                else -> OrangeWidthClass.COMPACT
+            }
         }
         val columns = resolveAdaptiveColumnCount(
             widthClass = widthClass,

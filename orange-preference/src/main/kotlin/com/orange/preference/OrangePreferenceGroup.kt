@@ -20,7 +20,7 @@ import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeText
 
 /**
- * OriginOS 7 设置页分组卡片容器（组间外边距 `14.dp`，内部行间建议搭配 [OrangePreferenceDivider]）。
+ * OriginOS 7 设置页分组卡片容器（组间外边距遵循 [OrangeSpacing.CardSectionGap]，内部行间建议搭配 [OrangePreferenceDivider]）。
  */
 @Composable
 fun OrangePreferenceCategory(
@@ -41,7 +41,7 @@ fun OrangePreferenceCategory(
                 color = colors.textSecondary,
                 style = OrangeTheme.typography.sectionHeader,
                 modifier = Modifier
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(horizontal = OrangeSpacing.CardPaddingHorizontal, vertical = 6.dp)
                     .semantics { heading() },
             )
         }
@@ -55,10 +55,14 @@ fun OrangePreferenceCategory(
                 text = footer,
                 color = colors.textSecondary,
                 style = OrangeTheme.typography.listSummary,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp),
+                modifier = Modifier.padding(
+                    start = OrangeSpacing.CardPaddingHorizontal,
+                    end = OrangeSpacing.CardPaddingHorizontal,
+                    top = 6.dp,
+                ),
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(OrangeSpacing.CardSectionGap))
     }
 }
 

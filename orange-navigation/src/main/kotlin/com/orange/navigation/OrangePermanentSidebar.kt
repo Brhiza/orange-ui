@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -37,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
@@ -79,13 +84,17 @@ fun OrangePermanentSidebar(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .displayCutoutPadding()
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout.only(
+                        WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
+                    ),
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 16.dp),
+                .padding(horizontal = OrangeSpacing.CardPaddingHorizontal, vertical = OrangeSpacing.SpaceLg),
         ) {
             if (header != null) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = OrangeSpacing.SpaceXs)) {
                     header()
                 }
                 Spacer(Modifier.height(14.dp))
@@ -95,56 +104,62 @@ fun OrangePermanentSidebar(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(OrangeSpacing.SpaceXs),
             ) {
                 items.forEachIndexed { idx, item ->
                     key(item.id) {
                         val isSelected = idx == clampedIdx
                         val bgColor = if (isSelected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
+                        val a11yDescription = buildNavItemSemanticsDescription(item)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                                 .alpha(if (item.enabled) 1f else 0.45f)
                                 .orangeLiquidPress(enabled = item.enabled, spec = OrangeLiquidSpec.Button)
                                 .clip(itemShape)
                                 .background(bgColor)
                                 .orangeTouchLight(scene = OrangeTouchLightScene.MENU, shape = itemShape, enabled = if (item.enabled) null else false)
                                 .orangeHoverFocus(cornerRadius = 14.dp, enabled = item.enabled)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                    contentDescription = a11yDescription
+                                }
                                 .clickable(
                                     enabled = item.enabled,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     onClick = {
-                                        haptics.perform(OrangeHapticType.Click)
+                                        if (!isSelected) haptics.perform(OrangeHapticType.Click)
                                         onSelect(idx)
                                     },
                                 )
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSelected
-                                    if (item.contentDescription != null) contentDescription = item.contentDescription
-                                }
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = OrangeSpacing.CardPaddingHorizontal, vertical = OrangeSpacing.SpaceSm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            item.icon(isSelected)
-                            Spacer(Modifier.width(12.dp))
-                            BasicText(
-                                text = item.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = OrangeTheme.typography.listTitle.merge(
-                                    TextStyle(
-                                        color = if (isSelected) colors.primary else colors.textPrimary,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                item.icon(isSelected)
+                                Spacer(Modifier.width(OrangeSpacing.SpaceMd))
+                                BasicText(
+                                    text = item.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = OrangeTheme.typography.listTitle.merge(
+                                        TextStyle(
+                                            color = if (isSelected) colors.primary else colors.textPrimary,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        ),
                                     ),
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (item.badgeCount > 0 || item.showBadgeDot) {
-                                Spacer(Modifier.width(8.dp))
-                                OrangeBadge(count = if (item.badgeCount > 0) item.badgeCount else null)
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (item.badgeCount > 0 || item.showBadgeDot) {
+                                    Spacer(Modifier.width(OrangeSpacing.SpaceSm))
+                                    OrangeBadge(count = if (item.badgeCount > 0) item.badgeCount else null)
+                                }
                             }
                         }
                     }
@@ -152,9 +167,9 @@ fun OrangePermanentSidebar(
             }
 
             if (footer != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(OrangeSpacing.SpaceMd))
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = OrangeSpacing.SpaceXs),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     footer()

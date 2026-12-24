@@ -16,3 +16,12 @@ data class OrangeNavItem(
     val enabled: Boolean = true,
     val contentDescription: String? = null,
 )
+
+internal fun buildNavItemSemanticsDescription(item: OrangeNavItem): String {
+    val base = item.contentDescription ?: item.label
+    return when {
+        item.badgeCount > 0 -> "$base，${item.badgeCount} 条未读"
+        item.showBadgeDot -> "$base，有新消息"
+        else -> base
+    }
+}

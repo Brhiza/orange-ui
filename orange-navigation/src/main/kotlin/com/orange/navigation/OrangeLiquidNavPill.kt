@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.OrangeMotion
@@ -72,11 +73,10 @@ internal fun OrangeLiquidSelectionPill(
         label = "liquid_pill_sy",
     )
     val pillBg = if (isDark) {
-        colors.navSelectionPill
+        colors.primary.copy(alpha = 0.16f).compositeOver(colors.navSelectionPill)
     } else {
         colors.navSelectionPill
     }
-    val darkPrimaryOverlay = if (isDark) colors.primary.copy(alpha = 0.16f) else Color.Transparent
     val rimColor = if (isDark) {
         colors.primary.copy(alpha = if (isDragging) 0.50f else 0.30f)
     } else {
@@ -91,7 +91,6 @@ internal fun OrangeLiquidSelectionPill(
             }
             .clip(shape)
             .background(pillBg)
-            .background(darkPrimaryOverlay)
             .border(width = 1.dp, color = rimColor, shape = shape),
     )
 }
