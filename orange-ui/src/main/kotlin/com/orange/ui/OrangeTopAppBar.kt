@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -145,7 +146,12 @@ fun OrangeTopAppBar(
             }
         }
     }
-    val statusPadMod = if (applyStatusBarsPadding && !suppressStatusBars) Modifier.statusBarsPadding() else Modifier
+    val cutoutHorizontal = WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+    val statusBars = WindowInsets.statusBars
+    val includeStatusBars = applyStatusBarsPadding && !suppressStatusBars
+    val topBarInsets = remember(cutoutHorizontal, statusBars, includeStatusBars) {
+        if (includeStatusBars) cutoutHorizontal.union(statusBars) else cutoutHorizontal
+    }
 
     val glassMod = if (containerColor.alpha < 1f && glassOnScroll) {
         Modifier.orangeProgressiveGlass(
@@ -175,8 +181,7 @@ fun OrangeTopAppBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(statusPadMod)
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(topBarInsets)
                     .padding(horizontal = horizontalPad),
             ) {
                 Row(

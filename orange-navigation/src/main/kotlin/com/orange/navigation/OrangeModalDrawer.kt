@@ -134,6 +134,16 @@ fun OrangeModalDrawer(
     } else {
         WindowInsetsSides.End + WindowInsetsSides.Top + WindowInsetsSides.Bottom
     }
+    val cutoutInsets = WindowInsets.displayCutout
+    val statusInsets = WindowInsets.statusBars
+    val navInsets = WindowInsets.navigationBars
+    val imeInsets = WindowInsets.ime
+    val drawerInsets = remember(cutoutInsets, statusInsets, navInsets, imeInsets, outerCutoutSides) {
+        cutoutInsets.only(outerCutoutSides)
+            .union(statusInsets)
+            .union(navInsets)
+            .union(imeInsets)
+    }
 
     OrangeOverlayPortal(
         visible = drawerState.isOpen,
@@ -276,12 +286,7 @@ fun OrangeModalDrawer(
                                 },
                             )
                         }
-                        .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(outerCutoutSides)
-                                .union(WindowInsets.statusBars)
-                                .union(WindowInsets.navigationBars)
-                                .union(WindowInsets.ime),
-                        ),
+                        .windowInsetsPadding(drawerInsets),
                 ) {
                     Column(
                         modifier = Modifier

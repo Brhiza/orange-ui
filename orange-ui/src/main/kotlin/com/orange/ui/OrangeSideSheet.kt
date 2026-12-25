@@ -162,10 +162,17 @@ fun OrangeSideSheet(
     } else {
         WindowInsetsSides.Top + WindowInsetsSides.End
     }
-    val topSideInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout.only(topSideCutoutSides))
-    val bottomInsets = WindowInsets.navigationBars
-        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
-        .union(WindowInsets.ime)
+    val statusBars = WindowInsets.statusBars
+    val displayCutout = WindowInsets.displayCutout
+    val navigationBars = WindowInsets.navigationBars
+    val ime = WindowInsets.ime
+    val combinedInsets = remember(statusBars, displayCutout, navigationBars, ime, topSideCutoutSides) {
+        val topSideInsets = statusBars.union(displayCutout.only(topSideCutoutSides))
+        val bottomInsets = navigationBars
+            .union(displayCutout.only(WindowInsetsSides.Bottom))
+            .union(ime)
+        topSideInsets.union(bottomInsets)
+    }
     val panelAlignment = if (edge == OrangeSideSheetEdge.Start) Alignment.CenterStart else Alignment.CenterEnd
     val panelShape = remember(edge) {
         if (edge == OrangeSideSheetEdge.Start) {
@@ -300,8 +307,7 @@ fun OrangeSideSheet(
                             indication = null,
                             onClick = {},
                         )
-                        .windowInsetsPadding(topSideInsets)
-                        .windowInsetsPadding(bottomInsets),
+                        .windowInsetsPadding(combinedInsets),
                 ) {
                     CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
                         if (!title.isNullOrEmpty() || headerTrailing != null) {
