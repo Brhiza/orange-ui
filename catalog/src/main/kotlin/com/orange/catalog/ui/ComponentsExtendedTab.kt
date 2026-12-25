@@ -214,7 +214,6 @@ internal fun ComponentsExtendedTab(
         compactColumns = 1,
         mediumColumns = 1,
         expandedColumns = 2,
-        equalRowHeight = true,
     ) { col ->
         if (col == 0) {
             OrangeCalendar(
@@ -224,7 +223,7 @@ internal fun ComponentsExtendedTab(
                     calYear = y
                     calMonth = m
                 },
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                modifier = Modifier.fillMaxWidth(),
                 rangeStart = calStart,
                 rangeEnd = calEnd,
                 markedDays = setOf(10, 16, 24),
@@ -245,7 +244,7 @@ internal fun ComponentsExtendedTab(
             OrangeDataTable(
                 columns = columns,
                 rows = sortedRows,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                modifier = Modifier.fillMaxWidth(),
                 sortColumnIndex = sortCol,
                 sortDirection = sortDir,
                 onColumnClick = { clickedCol ->

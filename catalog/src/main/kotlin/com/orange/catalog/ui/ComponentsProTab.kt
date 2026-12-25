@@ -270,7 +270,7 @@ internal fun ComponentsProTab(
                 OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     Box(
                         modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopCenter,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

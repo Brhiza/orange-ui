@@ -185,7 +185,7 @@ internal fun ComponentsOverlays(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
+                .weight(1f, fill = isSidePresentation)
                 .verticalScroll(rememberScrollState()),
         ) {
             BasicText(
@@ -202,7 +202,7 @@ internal fun ComponentsOverlays(
             OrangeListItem(
                 title = "默认策略",
                 subtitle = "按宽度与高度自动切换",
-                metaText = if (isSidePresentation) "Side" else "Bottom",
+                metaText = if (isSidePresentation) "侧边" else "底部",
             )
             OrangeDivider()
             OrangeListItem(
@@ -242,11 +242,6 @@ internal fun ComponentsOverlays(
             )
         }
         Spacer(Modifier.height(12.dp))
-        if (isSidePresentation) {
-            Spacer(Modifier.weight(1f))
-        } else {
-            Spacer(Modifier.height(4.dp))
-        }
         OrangeButton(
             text = "关闭自适应面板",
             style = OrangeButtonStyle.Secondary,

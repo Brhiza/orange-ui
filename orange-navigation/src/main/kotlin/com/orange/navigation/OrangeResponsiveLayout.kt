@@ -93,6 +93,7 @@ fun OrangeCenteredContent(
  * 折叠屏与平板自适应多列网格容器（无嵌套滑动高度冲突，可直接放入任意 `Column`/`LazyColumn`）：
  * - 当指定 [minItemWidth]（非 `Dp.Unspecified` 且 `> 0.dp`）时，按内容最小宽度动态算列并夹紧至 `[minColumns, maxColumns]`；
  * - 否则按断点分档：外屏默认 1 列、Fold6 展开态 2 列、平板横屏 3 列。
+ * - 注意：[equalRowHeight] 基于 `IntrinsicSize.Max` 实现；子项包含 `BoxWithConstraints` / `SubcomposeLayout`（如 `OrangeDataTable`）时必须保持 `false`，避免运行时抛出测量异常。
  */
 @Composable
 fun OrangeAdaptiveColumns(

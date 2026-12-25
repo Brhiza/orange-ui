@@ -70,7 +70,7 @@ class OrangeCatalogUiTest {
         rule.onNodeWithText("液态玻璃提示条（支持撤销）").assertIsDisplayed()
 
         rule.onNodeWithText("进入详情页栈").performScrollTo().performClick()
-        rule.onNodeWithText("第 1 级详情页").assertIsDisplayed()
+        rule.onNodeWithText("第 1 级详情页").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("返回上页").performClick()
 
         // 切至「设置」页
@@ -219,9 +219,11 @@ class OrangeCatalogUiTest {
                 rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             }
         }
+        rule.waitUntil(timeoutMillis = 3_000) {
+            rule.onAllNodesWithText("光学参数").fetchSemanticsNodes().isEmpty()
+        }
         rule.waitForIdle()
         rule.onNodeWithText("参数面板").assertIsDisplayed()
-        rule.onNodeWithText("光学参数").assertDoesNotExist()
 
         // ComponentsScreen ->「浮层」：「自适应面板」展开与关闭
         rule.onNodeWithText("组件").performClick()
@@ -229,7 +231,8 @@ class OrangeCatalogUiTest {
         rule.onNodeWithText("自适应面板").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("关闭自适应面板").assertIsDisplayed().performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("关闭自适应面板").assertDoesNotExist()
+        rule.waitUntil(timeoutMillis = 3_000) {
+            rule.onAllNodesWithText("关闭自适应面板").fetchSemanticsNodes().isEmpty()
+        }
     }
 }
