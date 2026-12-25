@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +56,7 @@ import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
@@ -123,7 +126,14 @@ fun OrangeClassicBottomBar(
                 items.forEachIndexed { idx, item ->
                     key(item.id) {
                         val isSelected = idx == clampedIdx
-                        val a11yDescription = buildNavItemSemanticsDescription(item, strings)
+                        val hasCustomDesc = item.contentDescription != null
+                        val badgeState = buildNavItemBadgeStateDescription(item, strings)
+                        val a11yDescription = if (hasCustomDesc) {
+                            buildNavItemSemanticsDescription(item, strings)
+                        } else {
+                            null
+                        }
+                        val itemContentColor = if (isSelected) colors.actionLink else colors.navNormalText
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -137,7 +147,11 @@ fun OrangeClassicBottomBar(
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Tab
                                     selected = isSelected
-                                    contentDescription = a11yDescription
+                                    if (a11yDescription != null) {
+                                        contentDescription = a11yDescription
+                                    } else if (badgeState != null) {
+                                        stateDescription = badgeState
+                                    }
                                 }
                                 .clickable(
                                     enabled = item.enabled,
@@ -151,12 +165,13 @@ fun OrangeClassicBottomBar(
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
-                                modifier = Modifier.clearAndSetSemantics {},
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                Box {
-                                    item.icon(isSelected)
+                                Box(modifier = Modifier.clearAndSetSemantics {}) {
+                                    CompositionLocalProvider(LocalOrangeContentColor provides itemContentColor) {
+                                        item.icon(isSelected)
+                                    }
                                     if (item.badgeCount > 0 || item.showBadgeDot) {
                                         OrangeBadge(
                                             count = if (item.badgeCount > 0) item.badgeCount else null,
@@ -173,7 +188,7 @@ fun OrangeClassicBottomBar(
                                     overflow = TextOverflow.Ellipsis,
                                     style = OrangeTheme.typography.caption.merge(
                                         TextStyle(
-                                            color = if (isSelected) colors.primary else colors.navNormalText,
+                                            color = itemContentColor,
                                             fontSize = 10.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                         ),
@@ -251,7 +266,14 @@ fun OrangeClassicNavigationRail(
                 items.forEachIndexed { idx, item ->
                     key(item.id) {
                         val isSelected = idx == clampedIdx
-                        val a11yDescription = buildNavItemSemanticsDescription(item, strings)
+                        val hasCustomDesc = item.contentDescription != null
+                        val badgeState = buildNavItemBadgeStateDescription(item, strings)
+                        val a11yDescription = if (hasCustomDesc) {
+                            buildNavItemSemanticsDescription(item, strings)
+                        } else {
+                            null
+                        }
+                        val itemContentColor = if (isSelected) colors.actionLink else colors.navNormalText
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -267,7 +289,11 @@ fun OrangeClassicNavigationRail(
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Tab
                                     selected = isSelected
-                                    contentDescription = a11yDescription
+                                    if (a11yDescription != null) {
+                                        contentDescription = a11yDescription
+                                    } else if (badgeState != null) {
+                                        stateDescription = badgeState
+                                    }
                                 }
                                 .clickable(
                                     enabled = item.enabled,
@@ -282,12 +308,13 @@ fun OrangeClassicNavigationRail(
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
-                                modifier = Modifier.clearAndSetSemantics {},
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                Box {
-                                    item.icon(isSelected)
+                                Box(modifier = Modifier.clearAndSetSemantics {}) {
+                                    CompositionLocalProvider(LocalOrangeContentColor provides itemContentColor) {
+                                        item.icon(isSelected)
+                                    }
                                     if (item.badgeCount > 0 || item.showBadgeDot) {
                                         OrangeBadge(
                                             count = if (item.badgeCount > 0) item.badgeCount else null,
@@ -304,7 +331,7 @@ fun OrangeClassicNavigationRail(
                                     overflow = TextOverflow.Ellipsis,
                                     style = OrangeTheme.typography.caption.merge(
                                         TextStyle(
-                                            color = if (isSelected) colors.primary else colors.navNormalText,
+                                            color = itemContentColor,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                         ),
                                     ),

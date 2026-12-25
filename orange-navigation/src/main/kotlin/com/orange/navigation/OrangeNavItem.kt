@@ -19,16 +19,21 @@ data class OrangeNavItem(
     val contentDescription: String? = null,
 )
 
+internal fun buildNavItemBadgeStateDescription(
+    item: OrangeNavItem,
+    strings: OrangeStrings = OrangeStrings.Chinese,
+): String? = when {
+    item.badgeCount > 0 -> String.format(Locale.ROOT, strings.unreadCount, item.badgeCount)
+    item.showBadgeDot -> strings.hasUnread
+    else -> null
+}
+
 internal fun buildNavItemSemanticsDescription(
     item: OrangeNavItem,
     strings: OrangeStrings = OrangeStrings.Chinese,
 ): String {
     val base = item.contentDescription ?: item.label
-    val suffix = when {
-        item.badgeCount > 0 -> String.format(Locale.ROOT, strings.unreadCount, item.badgeCount)
-        item.showBadgeDot -> strings.hasUnread
-        else -> return base
-    }
+    val suffix = buildNavItemBadgeStateDescription(item, strings) ?: return base
     val separator = if (suffix.any { it.code in 0x3000..0x303F || it.code in 0x3040..0x30FF || it.code in 0x4E00..0x9FFF }) {
         "，"
     } else {

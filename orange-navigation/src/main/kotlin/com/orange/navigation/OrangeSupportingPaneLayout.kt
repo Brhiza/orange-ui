@@ -17,12 +17,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.movableContentOf
@@ -41,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.LocalOrangeSuppressStatusBarsPadding
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
@@ -138,13 +147,30 @@ fun OrangeSupportingPaneLayout(
                     animationSpec = tween(180),
                 ),
             ) {
+                val suppressStatusBars = LocalOrangeSuppressStatusBarsPadding.current
+                val cutoutSides = if (suppressStatusBars) {
+                    WindowInsetsSides.End + WindowInsetsSides.Bottom
+                } else {
+                    WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
+                }
+                // 使用 union 避免打孔屏上 displayCutout.top 与 statusBars.top 叠加双倍顶部留白
+                val dockedInsets = WindowInsets.displayCutout.only(cutoutSides)
+                    .let { insets ->
+                        if (suppressStatusBars) {
+                            insets
+                        } else {
+                            insets.union(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                        }
+                    }
+                    .union(WindowInsets.navigationBars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
                 Row(modifier = Modifier.fillMaxHeight()) {
                     OrangeVerticalDivider()
                     Column(
                         modifier = Modifier
                             .width(safeSupportingWidth)
                             .fillMaxHeight()
-                            .background(colors.sheetSurface),
+                            .background(colors.sheetSurface)
+                            .windowInsetsPadding(dockedInsets),
                     ) {
                         Row(
                             modifier = Modifier

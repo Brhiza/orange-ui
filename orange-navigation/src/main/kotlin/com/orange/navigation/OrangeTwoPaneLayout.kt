@@ -1,7 +1,8 @@
 package com.orange.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -23,7 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -203,6 +204,7 @@ fun OrangePaneFocusToggleButton(
         style = OrangeButtonStyle.Ghost,
         minHeight = 36.dp,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        contentColor = OrangeTheme.colors.actionLink,
     )
 }
 
@@ -529,14 +531,25 @@ fun OrangeTwoPaneLayout(
                     var isDragging by remember { mutableStateOf(false) }
                     var dragRawFraction by remember { mutableFloatStateOf(effectiveSplit) }
                     var lastSnappedPoint by remember { mutableStateOf<Float?>(null) }
-                    val pillAlpha by animateFloatAsState(
+                    val isActive = isDragging || isHovered
+                    val pillWidth by animateDpAsState(
+                        targetValue = if (isActive) 4.dp else 3.dp,
+                        animationSpec = tween(durationMillis = 120),
+                        label = "twoPaneResizePillWidth",
+                    )
+                    val pillHeight by animateDpAsState(
+                        targetValue = if (isActive) 48.dp else 36.dp,
+                        animationSpec = tween(durationMillis = 120),
+                        label = "twoPaneResizePillHeight",
+                    )
+                    val pillColor by animateColorAsState(
                         targetValue = when {
-                            isDragging -> 0.92f
-                            isHovered -> 0.55f
-                            else -> 0f
+                            isDragging -> colors.actionLink
+                            isHovered -> colors.actionLink.copy(alpha = 0.85f)
+                            else -> colors.textTertiary.copy(alpha = 0.45f)
                         },
                         animationSpec = tween(durationMillis = 120),
-                        label = "twoPaneResizePillAlpha",
+                        label = "twoPaneResizePillColor",
                     )
 
                     val usableWidthPx = with(density) { usableWidth.toPx() }.coerceAtLeast(1f)
@@ -618,10 +631,10 @@ fun OrangeTwoPaneLayout(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(4.dp)
-                                .height(36.dp)
-                                .clip(CircleShape)
-                                .background(colors.primary.copy(alpha = pillAlpha)),
+                                .width(pillWidth)
+                                .height(pillHeight)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(pillColor),
                         )
                     }
                 }
