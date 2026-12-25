@@ -66,6 +66,7 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import com.orange.ui.OrangeOverlayPortal
+import com.orange.ui.OrangeOverlayPriority
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -137,6 +138,7 @@ fun OrangeModalDrawer(
     OrangeOverlayPortal(
         visible = drawerState.isOpen,
         onDismissRequest = { if (dismissOnBackPress) drawerState.close() },
+        priority = OrangeOverlayPriority.Drawer,
     ) { transitionState, useLiveBackdrop ->
         val dragOffsetPx = remember { mutableFloatStateOf(0f) }
         val scope = rememberCoroutineScope()
