@@ -72,8 +72,170 @@ export const SEED_PRESETS: SeedPreset[] = [
   },
 ]
 
+export type GlassLevelId = 'L0' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
+export type GlassTierId = 'REAL' | 'NATURAL' | 'SOFT' | 'OFF'
+
+/**
+ * 与 `OrangeSpacing.kt` / `OrangeNavigationRail.kt` / `OrangeClassicNav.kt` /
+ * `OrangePermanentSidebar.kt` / `OrangeWindowInfo.kt` 一一对应的布局真值。
+ */
+export const ORANGE_LAYOUT_SPECS = {
+  floatingBarHeightDp: 54,
+  duoRailWidthDp: 84,
+  duoCompactRailWidthDp: 58,
+  classicRailWidthDp: 80,
+  permanentSidebarWidthDp: 224,
+  formMaxWidthDp: 560,
+  readingMaxWidthLandscapeDp: 640,
+  readingMaxWidthFoldDp: 680,
+  readingMaxWidthTabletDp: 720,
+  twoPaneMaxMasterWidthDp: 360,
+  sidePanelMaxWidthPhoneDp: 320,
+  sidePanelMaxWidthFoldDp: 360,
+  sidePanelMaxWidthTabletDp: 400,
+  actionSheetMaxWidthFoldDp: 420,
+} as const
+
+export interface ResolvedOrangeGlassSpec {
+  level: GlassLevelId
+  tier: GlassTierId
+  isDark: boolean
+  blurRadiusNormalized: number
+  blurRadiusDp: number
+  refractionRangeDp: number
+  refractionIntensity: number
+  saturationBoost: number
+  mask1Hex: string
+  mask1Alpha: number
+  mask2Alpha: number
+  innerLightIntensity: number
+  innerLightStrokeWidthPx: number
+}
+
+interface RawGlassPreset {
+  blurNorm: number
+  sat: number
+  refractRangeDp: number
+  refractIntensity: number
+  m1Hex: string
+  m1Alpha: number
+  m2Alpha: number
+  lightIntensity: number
+}
+
+const MAX_BLUR_DP = 48
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+/**
+ * 1:1 镜像 `orange-glass/src/main/kotlin/com/orange/glass/OrangeGlassSpecs.kt`。
+ */
+const ORANGE_GLASS_TABLE: Record<`${GlassLevelId}:${'REAL' | 'NATURAL'}:${'light' | 'dark'}`, RawGlassPreset> = {
+  // L0
+  'L0:REAL:light': { blurNorm: 0.005, sat: 0, refractRangeDp: 32, refractIntensity: 50, m1Hex: '#FFFFFF', m1Alpha: 0.07, m2Alpha: 0.12, lightIntensity: 0.64 },
+  'L0:NATURAL:light': { blurNorm: 0.04, sat: 0, refractRangeDp: 48, refractIntensity: 50, m1Hex: '#FFFFFF', m1Alpha: 0.1, m2Alpha: 0.12, lightIntensity: 0.32 },
+  'L0:REAL:dark': { blurNorm: 0.005, sat: 20, refractRangeDp: 32, refractIntensity: 50, m1Hex: '#000000', m1Alpha: 0.16, m2Alpha: 0.08, lightIntensity: 0.64 },
+  'L0:NATURAL:dark': { blurNorm: 0.04, sat: 20, refractRangeDp: 32, refractIntensity: 50, m1Hex: '#000000', m1Alpha: 0.3, m2Alpha: 0.08, lightIntensity: 0.64 },
+  // L1 (Toolbar / Search / BottomNav / FAB)
+  'L1:REAL:light': { blurNorm: 0.058, sat: 24, refractRangeDp: 28, refractIntensity: 96, m1Hex: '#FBFBFC', m1Alpha: 0.72, m2Alpha: 0.02, lightIntensity: 0.42 },
+  'L1:NATURAL:light': { blurNorm: 0.088, sat: 24, refractRangeDp: 28, refractIntensity: 96, m1Hex: '#FBFBFC', m1Alpha: 0.78, m2Alpha: 0.02, lightIntensity: 0.42 },
+  'L1:REAL:dark': { blurNorm: 0.058, sat: 20, refractRangeDp: 28, refractIntensity: 96, m1Hex: '#18181C', m1Alpha: 0.74, m2Alpha: 0.05, lightIntensity: 0.34 },
+  'L1:NATURAL:dark': { blurNorm: 0.088, sat: 20, refractRangeDp: 28, refractIntensity: 96, m1Hex: '#18181C', m1Alpha: 0.78, m2Alpha: 0.05, lightIntensity: 0.34 },
+  // L2 (Panels)
+  'L2:REAL:light': { blurNorm: 0.11, sat: 20, refractRangeDp: 56, refractIntensity: 160, m1Hex: '#F2F2F2', m1Alpha: 0.16, m2Alpha: 0.16, lightIntensity: 0.48 },
+  'L2:NATURAL:light': { blurNorm: 0.21, sat: 20, refractRangeDp: 48, refractIntensity: 170, m1Hex: '#F2F2F2', m1Alpha: 0.18, m2Alpha: 0.4, lightIntensity: 0.24 },
+  'L2:REAL:dark': { blurNorm: 0.11, sat: 20, refractRangeDp: 56, refractIntensity: 160, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.4, lightIntensity: 0.48 },
+  'L2:NATURAL:dark': { blurNorm: 0.21, sat: 20, refractRangeDp: 48, refractIntensity: 170, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.4, lightIntensity: 0.24 },
+  // L3 (Dark-tinted Overlay)
+  'L3:REAL:light': { blurNorm: 0.15, sat: 18, refractRangeDp: 52, refractIntensity: 100, m1Hex: '#F2F2F5', m1Alpha: 0.26, m2Alpha: 0.18, lightIntensity: 0.48 },
+  'L3:NATURAL:light': { blurNorm: 0.25, sat: 24, refractRangeDp: 47, refractIntensity: 142, m1Hex: '#F2F2F5', m1Alpha: 0.3, m2Alpha: 0.22, lightIntensity: 0.3 },
+  'L3:REAL:dark': { blurNorm: 0.15, sat: 0, refractRangeDp: 60, refractIntensity: 120, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.5, lightIntensity: 0.4 },
+  'L3:NATURAL:dark': { blurNorm: 0.25, sat: 30, refractRangeDp: 47, refractIntensity: 142, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.4, lightIntensity: 0.24 },
+  // L4 (Dialogs / Sheets / Menus)
+  'L4:REAL:light': { blurNorm: 0.46, sat: 8, refractRangeDp: 18, refractIntensity: 24, m1Hex: '#FAFBFD', m1Alpha: 0.95, m2Alpha: 0.06, lightIntensity: 0.26 },
+  'L4:NATURAL:light': { blurNorm: 0.56, sat: 8, refractRangeDp: 22, refractIntensity: 28, m1Hex: '#FAFBFD', m1Alpha: 0.97, m2Alpha: 0.06, lightIntensity: 0.28 },
+  'L4:REAL:dark': { blurNorm: 0.46, sat: 10, refractRangeDp: 18, refractIntensity: 24, m1Hex: '#1B1C21', m1Alpha: 0.95, m2Alpha: 0.14, lightIntensity: 0.24 },
+  'L4:NATURAL:dark': { blurNorm: 0.56, sat: 10, refractRangeDp: 22, refractIntensity: 28, m1Hex: '#1B1C21', m1Alpha: 0.97, m2Alpha: 0.14, lightIntensity: 0.26 },
+  // L5 (Compact Floating)
+  'L5:REAL:light': { blurNorm: 0.11, sat: 32, refractRangeDp: 30, refractIntensity: 160, m1Hex: '#F2F2F2', m1Alpha: 0.16, m2Alpha: 0.16, lightIntensity: 0.48 },
+  'L5:NATURAL:light': { blurNorm: 0.15, sat: 32, refractRangeDp: 48, refractIntensity: 170, m1Hex: '#F2F2F2', m1Alpha: 0.18, m2Alpha: 0.4, lightIntensity: 0.24 },
+  'L5:REAL:dark': { blurNorm: 0.11, sat: 32, refractRangeDp: 30, refractIntensity: 160, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.45, lightIntensity: 0.4 },
+  'L5:NATURAL:dark': { blurNorm: 0.15, sat: 32, refractRangeDp: 48, refractIntensity: 170, m1Hex: '#CCCCCC', m1Alpha: 0.1, m2Alpha: 0.45, lightIntensity: 0.24 },
+}
+
+const SOFT_BLUR_NORM: Record<GlassLevelId, number> = {
+  L0: 0.25,
+  L1: 0.38,
+  L2: 0.45,
+  L3: 0.55,
+  L4: 0.75,
+  L5: 0.4,
+}
+
+export function resolveOrangeGlassSpec(
+  level: GlassLevelId,
+  tier: GlassTierId,
+  isDark: boolean,
+): ResolvedOrangeGlassSpec {
+  if (tier === 'OFF') {
+    return {
+      level,
+      tier,
+      isDark,
+      blurRadiusNormalized: 0,
+      blurRadiusDp: 0,
+      refractionRangeDp: 0,
+      refractionIntensity: 0,
+      saturationBoost: 0,
+      mask1Hex: isDark ? '#242426' : '#F7F7FA',
+      mask1Alpha: 0.94,
+      mask2Alpha: 0,
+      innerLightIntensity: 0.08,
+      innerLightStrokeWidthPx: 2,
+    }
+  }
+
+  if (tier === 'SOFT') {
+    const blurNorm = SOFT_BLUR_NORM[level]
+    return {
+      level,
+      tier,
+      isDark,
+      blurRadiusNormalized: blurNorm,
+      blurRadiusDp: clamp(blurNorm * MAX_BLUR_DP, 8, 44),
+      refractionRangeDp: 0,
+      refractionIntensity: 0,
+      saturationBoost: isDark ? 15 : 35,
+      mask1Hex: isDark ? '#141416' : '#F6F6F9',
+      mask1Alpha: level === 'L4' ? 0.92 : 0.62,
+      mask2Alpha: isDark ? 0.14 : 0.1,
+      innerLightIntensity: isDark ? 0.16 : 0.28,
+      innerLightStrokeWidthPx: 3,
+    }
+  }
+
+  const raw = ORANGE_GLASS_TABLE[`${level}:${tier}:${isDark ? 'dark' : 'light'}`]
+  return {
+    level,
+    tier,
+    isDark,
+    blurRadiusNormalized: raw.blurNorm,
+    blurRadiusDp: clamp(raw.blurNorm * MAX_BLUR_DP + 6, 6, 44),
+    refractionRangeDp: raw.refractRangeDp,
+    refractionIntensity: raw.refractIntensity,
+    saturationBoost: raw.sat,
+    mask1Hex: raw.m1Hex,
+    mask1Alpha: raw.m1Alpha,
+    mask2Alpha: raw.m2Alpha,
+    innerLightIntensity: raw.lightIntensity,
+    innerLightStrokeWidthPx: 4,
+  }
+}
+
 export interface GlassTierSpec {
-  id: 'REAL' | 'NATURAL' | 'SOFT' | 'OFF'
+  id: GlassTierId
   name: string
   blurPx: number
   saturate: number
@@ -84,51 +246,36 @@ export interface GlassTierSpec {
   refractionNote: string
 }
 
+function buildL1TierSummary(
+  id: GlassTierId,
+  name: string,
+  rimLight: string,
+  rimDark: string,
+  refractionNote: string,
+): GlassTierSpec {
+  const light = resolveOrangeGlassSpec('L1', id, false)
+  const dark = resolveOrangeGlassSpec('L1', id, true)
+  return {
+    id,
+    name,
+    blurPx: Math.round(light.blurRadiusDp),
+    saturate: Number((1 + light.saturationBoost / 100).toFixed(2)),
+    lightAlpha: light.mask1Alpha,
+    darkAlpha: dark.mask1Alpha,
+    rimLight,
+    rimDark,
+    refractionNote,
+  }
+}
+
+/**
+ * 顶部切换条与悬浮胶囊共用 L1（Toolbar / BottomNav / Duo Rail）真值。
+ */
 export const GLASS_TIERS: GlassTierSpec[] = [
-  {
-    id: 'REAL',
-    name: '真实',
-    blurPx: 26,
-    saturate: 1.45,
-    lightAlpha: 0.62,
-    darkAlpha: 0.54,
-    rimLight: 'rgba(255, 255, 255, 0.78)',
-    rimDark: 'rgba(255, 255, 255, 0.22)',
-    refractionNote: '高折射 · 强镜面描边',
-  },
-  {
-    id: 'NATURAL',
-    name: '自然',
-    blurPx: 20,
-    saturate: 1.3,
-    lightAlpha: 0.74,
-    darkAlpha: 0.66,
-    rimLight: 'rgba(255, 255, 255, 0.65)',
-    rimDark: 'rgba(255, 255, 255, 0.16)',
-    refractionNote: '平衡折射 · 日常推荐',
-  },
-  {
-    id: 'SOFT',
-    name: '柔和',
-    blurPx: 14,
-    saturate: 1.12,
-    lightAlpha: 0.85,
-    darkAlpha: 0.78,
-    rimLight: 'rgba(255, 255, 255, 0.45)',
-    rimDark: 'rgba(255, 255, 255, 0.11)',
-    refractionNote: '纯雾化模糊 · 零色散',
-  },
-  {
-    id: 'OFF',
-    name: '关闭',
-    blurPx: 0,
-    saturate: 1,
-    lightAlpha: 0.96,
-    darkAlpha: 0.94,
-    rimLight: 'rgba(15, 20, 35, 0.08)',
-    rimDark: 'rgba(255, 255, 255, 0.1)',
-    refractionNote: '纯色省电退化层',
-  },
+  buildL1TierSummary('REAL', '真实', 'rgba(255, 255, 255, 0.78)', 'rgba(255, 255, 255, 0.24)', '高折射 · 轻模糊'),
+  buildL1TierSummary('NATURAL', '自然', 'rgba(255, 255, 255, 0.65)', 'rgba(255, 255, 255, 0.18)', '平衡折射 · 日常推荐'),
+  buildL1TierSummary('SOFT', '柔和', 'rgba(255, 255, 255, 0.45)', 'rgba(255, 255, 255, 0.12)', '纯雾化模糊 · 零折射'),
+  buildL1TierSummary('OFF', '关闭', 'rgba(15, 20, 35, 0.08)', 'rgba(255, 255, 255, 0.1)', '纯色省电退化层'),
 ]
 
 export interface ScreenshotItem {
@@ -208,7 +355,7 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     formFactor: 'fold',
     file: 'fold-glass-lab.png',
     title: '展开态液态玻璃实验室',
-    caption: '2208×2480 · 右侧中下 Duo 竖向胶囊与右下角独立圆钮',
+    caption: '2208×2480 · 右侧中下 Duo 84dp 竖向胶囊与右下角 54dp 圆钮',
   },
   {
     id: 'fold-scroll-minimized',
@@ -243,7 +390,7 @@ export const SCREENSHOTS: ScreenshotItem[] = [
     formFactor: 'fold',
     file: 'fold-modal-drawer.png',
     title: '模态玻璃侧滑抽屉',
-    caption: '2208×2480 · 320dp 限宽玻璃抽屉，支持拖拽与边缘关闭',
+    caption: '2208×2480 · 自适应限宽（折叠 360dp）玻璃抽屉，支持滚动与边缘关闭',
   },
   {
     id: 'fold-classic-nav',

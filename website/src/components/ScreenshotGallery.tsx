@@ -17,6 +17,21 @@ function splitCaption(caption: string): { resolution: string; desc: string } {
   }
 }
 
+const UNBROKEN_TERM_RE = /(开\s*\/\s*关|开关|L0–L5|DataTable|OrangeNavStyle\.Classic)/g
+
+function renderCaptionText(text: string) {
+  const parts = text.split(UNBROKEN_TERM_RE)
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  )
+}
+
 export function ScreenshotGallery() {
   const [activeTab, setActiveTab] = useState<'phone' | 'fold' | 'tablet'>('phone')
   const [selected, setSelected] = useState<ScreenshotItem | null>(null)
@@ -133,10 +148,10 @@ export function ScreenshotGallery() {
                       {item.title}
                     </div>
                     <div className="mt-1.5 text-xs leading-relaxed text-[var(--orange-text-secondary)]">
-                      {desc}
+                      {renderCaptionText(desc)}
                     </div>
                   </div>
-                  <div className="mt-4 text-[11px] font-medium text-[var(--orange-accent)]">
+                  <div className="mt-3 text-[11px] font-medium text-[var(--orange-accent)]">
                     点击查看大图 →
                   </div>
                 </div>
@@ -166,7 +181,9 @@ export function ScreenshotGallery() {
               </div>
               <div className="flex flex-1 flex-col justify-center border-t border-[var(--orange-divider)] px-4 py-3">
                 <div className="text-sm font-semibold text-[var(--orange-text)]">{item.title}</div>
-                <div className="mt-0.5 text-xs leading-relaxed text-[var(--orange-text-secondary)]">{item.caption}</div>
+                <div className="mt-0.5 text-xs leading-relaxed text-[var(--orange-text-secondary)]">
+                  {renderCaptionText(item.caption)}
+                </div>
               </div>
             </button>
           )

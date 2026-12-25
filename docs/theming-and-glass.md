@@ -2,7 +2,10 @@
 
 ## 1. 双态语义色板与自定义品牌色
 
-`OrangeColorScheme` 同时覆盖浅色模式（中性浅灰底 `#F2F2F5` + 纯白分组卡 `#FFFFFF`）与深色 OLED 模式（纯黑页面 `#000000` + `#202020` 分组卡）。
+`OrangeColorScheme` 同时覆盖浅色模式（中性浅灰底 `#F2F2F5` + 纯白分组卡 `#FFFFFF`）与深色 OLED 模式，深色层严格按亮度单调递增：`pageBackground #000000` < `cardSurface #1C1C1E` < `sheetSurface #242426` < `bottomNavSurface #262629` < `dialogSurface #2C2C2E` < `toastSurface #2E2E32` < `floatingSurface #333333`。
+
+- **深色选中胶囊与链接对比度**：深色 `navSelectionPill` 采用蓝调半透明 `Color(0x381C6FE6)`，`actionLink` 与 `focusRing` 提亮至 `#7AA2FF`；`OrangeLiquidNavPill` 在深色模式下避免叠加冗余主色底纹，保证选中导航项保持高对比度。
+- **等宽数字（`tnum`）排版**：`OrangeTypography` 的数值/正文/标题样式默认启用 `fontFeatureSettings = "tnum"`，并提供扩展函数 `TextStyle.withTabularNums()`，避免仪表盘、滑块读数、表格、步进器与计时器在数值变化时左右抖动。
 
 ### 三种配色模式
 
@@ -60,6 +63,21 @@ OrangeTheme(dynamicColor = true) { ... }
 
 > **系统分级**：API 33+ 走完整 AGSL 实时折射着色器；API 31–32 自动走 `RenderEffect.createBlurEffect` 实时背景模糊路径；API 26–30 平滑降级为带内描边的高透遮罩面。
 
+### 各层级实测参数总表（`OrangeGlassSpecs.kt`）
+
+以下为浅色模式下 `OrangeGlassSpecs.resolve(level, tier, isDark = false)` 的核心参数（非 `OFF` / `SOFT` 档位满足 `blurRadiusDp = (blurNorm * 48 + 6).coerceIn(6, 44)`，`SOFT` 档位满足 `(blurNorm * 48).coerceIn(8, 44)`，模糊半径严格呈 `REAL < NATURAL < SOFT` 单调递增）：
+
+| 级别 | `REAL`（模糊 / 折射强度 / 范围） | `NATURAL`（模糊 / 折射强度 / 范围） | `SOFT`（纯模糊，零折射） | `OFF` |
+|---|---|---|---|---|
+| `L0` | `6dp` / `50` / `32dp` | `8dp` / `50` / `48dp` | `12dp` | `0dp` |
+| `L1` | `9dp` / `96` / `28dp` | `10dp` / `96` / `28dp` | `18dp` | `0dp` |
+| `L2` | `11dp` / `160` / `56dp` | `16dp` / `170` / `48dp` | `22dp` | `0dp` |
+| `L3` | `13dp` / `100` / `52dp` | `18dp` / `142` / `47dp` | `26dp` | `0dp` |
+| `L4` | `28dp` / `24` / `18dp` | `33dp` / `28` / `22dp` | `36dp` | `0dp` |
+| `L5` | `11dp` / `160` / `30dp` | `13dp` / `170` / `48dp` | `19dp` | `0dp` |
+
+> 注：深色模式下 `L0` `NATURAL` 折射范围为 `32dp`，`L3` `REAL` 折射强度/范围为 `120 / 60dp`，其余模糊半径与浅色一致；详细通道与 `mask1`–`mask3` 以 `OrangeGlassSpecs.kt` 为准。
+
 ### 性能分辨率档位（`OrangeGlassQuality`）
 
 针对多张玻璃同屏滚动的 120Hz 高刷设备，可通过 `LocalOrangeGlassQuality` 全局降采样：
@@ -107,6 +125,13 @@ Box(Modifier.fillMaxSize()) {
 
 > **提示**：当页面内使用 `OrangeAdaptiveScaffold` 或 `OrangeScaffold` 时，浮层宿主（`OrangeOverlayHost`）与背景源容器已自动接线，所有 `OrangeDialog`、`OrangeBottomSheet`、`OrangeActionSheet`、`OrangeModalDrawer` 和 `OrangePopupMenu` 会自动享受同窗实时折射。
 
+### 着色器安全与离屏渲染守卫
+
+- **`NaN` 与非有限值防护（`OrangeGlassShader.kt`）**：所有 uniform 在送入 `RuntimeShader` 前经 `sanitizeFiniteFloat` / `sanitizePositiveSizePx` / `sanitizeNonNegativeFinite` / `sanitizeClampedUnit` 与 `clampCornerRadiusPx` 统一净化，避免 `NaN` 或非法圆角引发黑屏与闪烁。
+- **共享着色器池（`OrangeGlassShaderPool`）**：按线程隔离复用已编译的 `RuntimeShader` 实例，避免滚动与动画切换时逐节点重复编译 AGSL。
+- **4096px 超大尺寸等比降采样（`MAX_GLASS_CAPTURE_DIM_PX = 4096`）**：当离屏采集目标宽高超出 `4096px` 时，自动通过 `resolveGlassCaptureSize` 等比缩放倍率至上限内，避免直接退回纯色。
+- **脏标记缓存与同窗隔离（`OrangeGlassBackdrop.kt` / `OrangeGlassModifier.kt`）**：通过非 Snapshot `recordVersion` 与 `GlassCaptureKey`（`backdropIdentity / recordVersion / windowToken / 尺寸 / 位移 / 缩放`）跳过无变化的重复离屏回放，并以 `isCompatibleWindowToken` 拦截跨窗口误采样。
+
 ---
 
 ## 5. 点触光感（`orangeTouchLight`）
@@ -126,7 +151,7 @@ Modifier.orangeTouchLight(
 
 ### 多语言文案注入（`OrangeStrings` / `LocalOrangeStrings`）
 
-`orange-core` 提供 `@Immutable data class OrangeStrings`，覆盖 52 项跨组件通用操作、浮层关闭、输入/控制、选择/排序、日历/分页、下拉刷新与折叠屏导航/分栏无障碍文案，内置 `OrangeStrings.Chinese`（默认，与既有组件中文标签 1:1 对齐）与 `OrangeStrings.English` 两套预设：
+`orange-core` 提供 `@Immutable data class OrangeStrings`，覆盖 **87 项**跨组件通用操作、浮层关闭、输入/校验、选择/排序、日历/日期时间/分页、色板/评分、下拉刷新与折叠屏导航/抽屉/分栏无障碍文案（含 `weekdaysShort: OrangeImmutableList<String>`），内置 `OrangeStrings.Chinese`（默认，与既有组件中文标签 1:1 对齐）与 `OrangeStrings.English` 两套预设：
 
 ```kotlin
 // 方式 1：直接切换为内置英文预设

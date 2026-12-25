@@ -38,7 +38,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeClassicBottomBar / Rail',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: 'OS7 通栏贴底导航与折叠屏 80dp 窄侧栏',
+    summary: 'OS7 通栏贴底导航与折叠屏 80dp 全高窄侧栏',
     snippet: `OrangeAdaptiveScaffold(
     navItems = items,
     selectedIndex = tab,
@@ -62,7 +62,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeNavigationRail',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: 'Duo 右侧竖向玻璃胶囊，支持纯图标提示',
+    summary: 'Duo 右侧 84dp 竖向玻璃胶囊（纯图标 58dp），支持提示气泡',
     snippet: `OrangeNavigationRail(
     items = navItems,
     selectedIndex = selectedTab,
@@ -162,7 +162,7 @@ OrangeNavHost(navStack = navStack) { route -> Screen(route) }`,
     name: 'OrangeModalDrawer',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '320dp 限宽同窗实时玻璃抽屉，适合目录与会话列表',
+    summary: '大屏限宽（320/360/400dp）同窗实时玻璃抽屉，支持滚动与手势关闭',
     snippet: `val drawerState = rememberOrangeDrawerState()
 OrangeModalDrawer(
     drawerState = drawerState,

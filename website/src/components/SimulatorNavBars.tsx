@@ -37,8 +37,8 @@ export function PhoneNavBar({
         aria-label="OS7 原版贴底导航"
         className="relative z-20 grid shrink-0 grid-cols-4 px-2 py-1.5"
         style={{
-          backgroundColor: simDark ? '#141416' : '#FFFFFF',
-          borderTop: `1px solid ${simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'}`,
+          backgroundColor: simDark ? '#262629' : '#FFFFFF',
+          borderTop: `1px solid ${simDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,20,35,0.08)'}`,
         }}
       >
         {SIM_NAV_ITEMS.map((item) => {
@@ -129,8 +129,8 @@ export function FoldClassicLeftRail({
       aria-label="OS7 原版折叠屏窄侧栏"
       className="flex h-full w-17 shrink-0 flex-col items-center justify-between px-1.5 py-4"
       style={{
-        backgroundColor: simDark ? '#141416' : '#FFFFFF',
-        borderRight: `1px solid ${simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'}`,
+        backgroundColor: simDark ? '#262629' : '#FFFFFF',
+        borderRight: `1px solid ${simDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,20,35,0.08)'}`,
       }}
     >
       <div />

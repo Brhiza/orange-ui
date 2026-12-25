@@ -8,19 +8,19 @@
 
 | 组件 | 所在模块 | 说明 |
 |---|---|---|
-| `OrangeScaffold` | `orange-ui` | 单页脚手架，集成顶栏、主内容区、`OrangeOverlayHost` 与 `OrangeSnackbarHost`（带 FAB 避让） |
-| `OrangeAdaptiveScaffold` | `orange-navigation` | 5 形态全自适应脚手架，支持横屏矮屏紧凑导航、平板右下角热区避让、`sidebarFooter` 插槽与滚动收纳 |
+| `OrangeScaffold` | `orange-ui` | 单页脚手架，集成顶栏、主内容区、`OrangeOverlayHost` 与渲染在浮层**之上**的 `OrangeSnackbarHost`（带 FAB 避让） |
+| `OrangeAdaptiveScaffold` | `orange-navigation` | 5 形态全自适应脚手架，支持横屏矮屏紧凑导航、Fold6 停靠辅助面板时自动收起 Duo 侧栏、Snackbar 置顶、`sidebarFooter` 插槽与滚动收纳 |
 | `OrangeTopAppBar` | `orange-ui` | 支持大标题平滑折叠（`28sp → 18sp`）与滚动渐显 `L1` 液态玻璃 |
 | `OrangeFloatingBottomBar` | `orange-navigation` | `54dp` 悬浮玻璃底栏，支持横向拖拽扫选、收纳态与右侧热区钮槽位 |
 | `OrangeNavigationRail` | `orange-navigation` | `84dp` / `58dp`（纯图标）Duo 竖向胶囊，支持拖拽扫选与长按文字提示 |
 | `OrangeHotCornerButton` | `orange-navigation` | `54dp` 右下角独立拇指热区动作圆钮（支持普通玻璃态与主色强调态） |
 | `OrangeTwoPaneLayout` | `orange-navigation` | 内容驱动主从双栏（满足 `minMasterWidth + minDetailWidth + gap` 才拆分），支持 `OrangeTwoPaneState` 全屏聚焦详情、`resizable` 拖拽调宽、`Alt+\` / `Ctrl+\` 快捷键聚焦切换、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore` |
 | `OrangePaneFocusToggleButton` | `orange-navigation` | 开箱即用的详情聚焦切换钮（读取 `OrangeTheme.strings.focusDetail` / `restoreSplit`），在双栏可拆分或已聚焦时显示，支持 `showWhenCompact = false` |
-| `OrangeSupportingPaneLayout` | `orange-navigation` | 主画布 + 按需辅助面板布局（宽屏并排停靠 / 展开中等宽转 `OrangeSideSheet` / 外屏与矮屏转 `OrangeBottomSheet`） |
-| `OrangeTabletopLayout` | `orange-navigation` | 悬停分屏布局（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，否则保持平铺态） |
-| `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器，支持 `policy = OrangeContentWidthPolicy`（`Form` / `Reading` / `Content` / `FullBleed`） |
+| `OrangeSupportingPaneLayout` | `orange-navigation` | 主画布 + 按需辅助面板（宽屏并排停靠 / 展开中等宽转 `OrangeSideSheet` / 外屏与矮屏转 `OrangeBottomSheet`；Fold6 `< 900dp` 停靠时自动请求收起 Duo `84dp` 侧栏，支持 `useGlass`、`imePadding` 与 `Back`/`Esc`） |
+| `OrangeTabletopLayout` | `orange-navigation` | 悬停分屏布局（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，`movableContentOf` 跨形态保活） |
+| `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器，支持 `policy = OrangeContentWidthPolicy`（`Form 560dp` / `Reading 640·680·720dp` / `Content 760·840·980dp` / `FullBleed`） |
 | `OrangeAdaptiveColumns` | `orange-navigation` | 自适应卡片网格，支持 `minItemWidth` 内容驱动算列数（兼顾按断点 1 / 2 / 3 列配置） |
-| `OrangeModalDrawer` | `orange-navigation` | 同窗实时玻璃模态侧滑抽屉，支持手势关闭 |
+| `OrangeModalDrawer` | `orange-navigation` | 自适应限宽（`320/360/400dp`）同窗实时玻璃模态侧滑抽屉，支持 `scrollable = true`、`union` 安全区、`imePadding` 与手势关闭 |
 | `OrangeNavHost` | `orange-navigation` | 轻量栈式路由容器，带视差弹簧与 Android 14+ 预测性返回手势 |
 | `OrangePermanentSidebar` | `orange-navigation` | 平板横屏（`>= 900dp`）左侧 `224dp` 常驻宽侧边栏，支持头部标题与徽标 |
 | `OrangeClassicBottomBar` / `OrangeClassicNavigationRail` | `orange-navigation` | OriginOS 7 原版通栏贴底栏与折叠屏左侧 `80dp` 全高贴边侧栏 |
@@ -170,7 +170,8 @@
 | 导出符号 | 所在模块 | 说明 |
 |---|---|---|
 | `OrangeTheme` | `orange-core` | 根主题容器，提供双态/种子/动态色板、字阶、质感、触感、`windowInfo` 与 `strings`（`OrangeStrings`） |
-| `OrangeStrings` / `LocalOrangeStrings` | `orange-core` | 52 项共享文案与无障碍描述模型（内置 `Chinese` / `English` 预设），经 `OrangeTheme(strings = ...)` 注入并由 `OrangeTheme.strings` 读取 |
+| `OrangeStrings` / `LocalOrangeStrings` | `orange-core` | **87 项**共享文案与无障碍描述模型（内置 `Chinese` / `English` 预设，含 `weekdaysShort` 不可变列表），经 `OrangeTheme(strings = ...)` 注入并由 `OrangeTheme.strings` 读取 |
+| `TextStyle.withTabularNums` | `orange-core` | 为文本样式启用等宽数字（`tnum`），`OrangeTypography` 默认数值/正文样式已内置防抖对齐 |
 | `OrangeImmutableList` / `orangeImmutableListOf` / `toOrangeImmutableList` | `orange-core` | 面向 Compose 稳定性的 `@Immutable` 只读列表包装器（防御性复制、复用空/已包装实例、结构化相等） |
 | `OrangeNoSystemOverscroll` | `orange-core` | 禁用系统默认过界波纹，配合 `orangeOverScroll()` 实现统一物理回弹 |
 | `OrangeImmersiveSystemBarsEffect` | `orange-core` | 沉浸式状态栏/导航栏图标对比度与显隐副作用 |
@@ -181,7 +182,7 @@
 | `rememberOrangeTopAppBarScrollBehavior` | `orange-core` | 顶栏大标题折叠与滚动重叠状态控制器 |
 | `OrangeGlassSourceBox` | `orange-glass` | 实时 AGSL 玻璃背景采集源容器 |
 | `rememberOrangeGlassBackdrop` | `orange-glass` | 创建与背景采集源绑定的 `OrangeGlassBackdropState` |
-| `OrangeOverlayPortal` | `orange-ui` | 同窗实时玻璃浮层挂载入口（自动接入 `OrangeOverlayHost` 与防递归隔离） |
+| `OrangeOverlayPortal` / `OrangeOverlayPriority` | `orange-ui` | 同窗实时玻璃浮层挂载入口与层级枚举（`Sheet(10) < Drawer(15) < Dialog(20) < Popup(30) < Critical(40)`，稳定排序并防递归隔离） |
 | `rememberOrangeOverlayHostState` | `orange-ui` | 创建同窗浮层宿主状态 |
 | `rememberOrangeSnackbarHostState` | `orange-ui` | 创建玻璃底部提示条宿主状态 |
 | `rememberOrangeSwipeActionState` | `orange-ui` | 控制 `OrangeSwipeActionRow` 展开/收起状态 |

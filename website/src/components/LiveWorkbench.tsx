@@ -122,9 +122,9 @@ export function LiveWorkbench({
 
         {/* Row 2 (mobile): Seed swatches + quick toggles */}
         <div className="flex items-center justify-between gap-2 lg:justify-center">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3">
             <span className="hidden text-xs whitespace-nowrap text-[var(--orange-text-secondary)] xl:inline">强调色</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2 px-1">
               {SEED_PRESETS.map((item) => {
                 const active = item.id === seed.id
                 return (

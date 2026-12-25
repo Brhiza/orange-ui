@@ -54,9 +54,13 @@ export function SimulatorOverlays({
 
   const sheetSurfaceStyle: CSSProperties = {
     ...glassPillStyle,
-    backgroundColor: simDark ? 'rgba(22, 23, 28, 0.92)' : 'rgba(255, 255, 255, 0.94)',
-    backdropFilter: 'blur(24px) saturate(1.2)',
-    WebkitBackdropFilter: 'blur(24px) saturate(1.2)',
+    backgroundColor: simDark ? 'rgba(36, 36, 38, 0.94)' : 'rgba(255, 255, 255, 0.95)',
+    backdropFilter: 'blur(33px) saturate(1.1)',
+    WebkitBackdropFilter: 'blur(33px) saturate(1.1)',
+  }
+  const dialogSurfaceStyle: CSSProperties = {
+    ...sheetSurfaceStyle,
+    backgroundColor: simDark ? 'rgba(44, 44, 46, 0.96)' : 'rgba(255, 255, 255, 0.97)',
   }
 
   const visibleAdaptiveItems = ADAPTIVE_ITEMS.filter(
@@ -67,9 +71,9 @@ export function SimulatorOverlays({
     <>
       {toastMsg && (
         <div
-          className="pointer-events-none absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-medium"
+          className="pointer-events-none absolute top-14 left-1/2 z-50 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-medium"
           style={{
-            backgroundColor: simDark ? 'rgba(32,33,38,0.92)' : 'rgba(21,22,26,0.88)',
+            backgroundColor: simDark ? '#2E2E32' : 'rgba(21,22,26,0.9)',
             color: '#FFFFFF',
           }}
         >
@@ -123,7 +127,7 @@ export function SimulatorOverlays({
       {activeOverlay === 'dialog' && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/42 p-4" onClick={onCloseOverlay}>
           <div
-            style={{ ...sheetSurfaceStyle, borderRadius: '26px' }}
+            style={{ ...dialogSurfaceStyle, borderRadius: '26px' }}
             className="w-full max-w-[320px] p-5"
             onClick={(e) => e.stopPropagation()}
           >

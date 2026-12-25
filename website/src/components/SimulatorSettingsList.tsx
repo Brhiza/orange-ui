@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronRight, GripVertical, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
-import type { SeedPreset } from '../data/themeAndMedia'
+import { ORANGE_LAYOUT_SPECS, type SeedPreset } from '../data/themeAndMedia'
 import type { FormFactor } from './SimulatorTabs'
 
 const MIN_SPLIT_RATIO = 0.3
@@ -83,12 +83,16 @@ export function SimulatorSettingsTab(props: {
     setDragging(false)
   }
 
+  const readingWidthDp =
+    formFactor === 'tablet'
+      ? ORANGE_LAYOUT_SPECS.readingMaxWidthTabletDp
+      : ORANGE_LAYOUT_SPECS.readingMaxWidthFoldDp
   const detailTitle = detailFocused
     ? '详情专注全屏'
     : formFactor === 'tablet'
-      ? '双栏可调 · 左 360dp 封顶'
+      ? `双栏可调 · 左 ${ORANGE_LAYOUT_SPECS.twoPaneMaxMasterWidthDp}dp 封顶`
       : formFactor === 'fold'
-        ? `${masterPct}% / ${detailPct}% 主从双栏`
+        ? '主从双栏'
         : '直板单栏布局'
 
   const masterContent = (
@@ -199,7 +203,6 @@ export function SimulatorSettingsTab(props: {
   )
 
   const effectiveMasterPct = detailFocused ? 0 : masterPct
-  const effectiveDetailPct = detailFocused ? 100 : detailPct
 
   const detailContent = (
     <div
@@ -233,10 +236,10 @@ export function SimulatorSettingsTab(props: {
             断点：{formFactor === 'tablet' ? 'EXPANDED >= 900dp' : formFactor === 'fold' ? 'MEDIUM 600–899dp' : 'COMPACT < 600dp'}
           </div>
           <div>
-            导航：{formFactor === 'tablet' ? '左侧 224dp 常驻宽侧栏' : formFactor === 'fold' ? '右侧 Duo 竖向胶囊' : '底部 54dp 悬浮胶囊'}
+            导航：{formFactor === 'tablet' ? `左侧 ${ORANGE_LAYOUT_SPECS.permanentSidebarWidthDp}dp 常驻宽侧栏` : formFactor === 'fold' ? `右侧 ${ORANGE_LAYOUT_SPECS.duoRailWidthDp}dp Duo 竖向胶囊` : `底部 ${ORANGE_LAYOUT_SPECS.floatingBarHeightDp}dp 悬浮胶囊`}
           </div>
           <div>
-            策略：{isSplitCapable ? (detailFocused ? '详情专注全屏（Alt+\\ 切换）' : 'OrangeTwoPaneLayout · 可拖拽调宽') : 'OrangeCenteredContent · 表单 560dp'}
+            策略：{isSplitCapable ? (detailFocused ? '详情专注全屏（Alt+\\ 切换）' : 'OrangeTwoPaneLayout · 可拖拽调宽') : `OrangeCenteredContent · 表单 ${ORANGE_LAYOUT_SPECS.formMaxWidthDp}dp`}
           </div>
           <div>交互：{formFactor === 'tablet' ? '悬停高亮 · 焦点边框 · Esc 退栈' : '刚度 1500 · 阻尼 0.50'}</div>
         </div>
@@ -244,10 +247,12 @@ export function SimulatorSettingsTab(props: {
         {isSplitCapable && (
           <div className="mt-3 pt-2.5" style={{ borderTop: `1px solid ${divider}` }}>
             <div className="mb-1.5 flex items-center justify-between text-[11px]" style={{ color: textSecondary }}>
-              <span>主从宽度分配</span>
-              <span className="font-mono font-semibold" style={{ color: textPrimary }}>
-                {effectiveMasterPct}% / {effectiveDetailPct}%
-              </span>
+              <span>主从宽度示意</span>
+              {detailFocused && (
+                <span className="font-mono font-semibold tabular-nums" style={{ color: textPrimary }}>
+                  0% / 100%
+                </span>
+              )}
             </div>
             <div className="flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: secondaryBg }}>
               <div
@@ -255,19 +260,15 @@ export function SimulatorSettingsTab(props: {
                 style={{ width: `${effectiveMasterPct}%`, backgroundColor: accent }}
               />
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-              <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
-                <div style={{ color: textSecondary }}>主栏 Master</div>
-                <div className="font-semibold" style={{ color: textPrimary }}>
-                  {effectiveMasterPct}%
-                </div>
-              </div>
-              <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
-                <div style={{ color: textSecondary }}>详情 Detail</div>
-                <div className="font-semibold" style={{ color: textPrimary }}>
-                  {effectiveDetailPct}%
-                </div>
-              </div>
+            <div className="mt-1.5 flex items-center justify-between text-[10.5px]" style={{ color: textSecondary }}>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+                主栏 Master
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: secondaryBg }} />
+                详情 Detail
+              </span>
             </div>
           </div>
         )}
@@ -280,8 +281,8 @@ export function SimulatorSettingsTab(props: {
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[11px]">
             {[
-              { label: '表单容器', value: '560 dp' },
-              { label: '阅读容器', value: '720 dp' },
+              { label: '表单容器', value: `${ORANGE_LAYOUT_SPECS.formMaxWidthDp} dp` },
+              { label: '阅读容器', value: `${readingWidthDp} dp` },
               { label: '专注切换', value: 'Alt + \\' },
               { label: '重置分栏', value: '双击中线' },
             ].map((item) => (
@@ -291,7 +292,7 @@ export function SimulatorSettingsTab(props: {
                 style={{ backgroundColor: secondaryBg }}
               >
                 <span style={{ color: textSecondary }}>{item.label}</span>
-                <span className="font-mono font-semibold" style={{ color: textPrimary }}>
+                <span className="font-mono font-semibold tabular-nums" style={{ color: textPrimary }}>
                   {item.value}
                 </span>
               </div>
@@ -321,7 +322,7 @@ export function SimulatorSettingsTab(props: {
           <span className="shrink-0 text-[11px] font-medium" style={{ color: textSecondary }}>
             分栏比例
           </span>
-          <span className="shrink-0 font-mono text-[11px] font-semibold" style={{ color: textPrimary }}>
+          <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums" style={{ color: textPrimary }}>
             {masterPct}% / {detailPct}%
           </span>
           <input

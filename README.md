@@ -16,12 +16,12 @@
 
 ## 核心特性
 
-- **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与纯黑 OLED 深色（`#000000`）双态色板。
-- **双风格导航可选（`OrangeNavStyle`）**：默认提供 Duo 悬浮液态玻璃胶囊 + 右下角热区钮；也可一行切回 **OS7 原版贴边风格**（直板机通栏贴底栏 `OrangeClassicBottomBar` / 折叠屏左侧全高窄侧栏 `OrangeClassicNavigationRail`）。
-- **折叠屏大屏与反一刀切适配（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；内置**内容驱动**布局套件——`OrangeContentWidthPolicy`（含 `readingMaxWidth` 640–720dp）、`OrangeAdaptiveColumns(minItemWidth = ...)`、`OrangeSupportingPaneLayout`、`OrangeTabletopLayout`、`OrangeAdaptiveSheet`，以及可聚焦/可调宽 `OrangeTwoPaneLayout`（含 `OrangePaneFocusToggleButton`、`Alt+\` / `Ctrl+\` 快捷键、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore`）、大屏等比扩列 `OrangeDataTable` 与 `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` 实体遮挡铰链避让。
+- **原汁原味系统美学**：G2 连续曲率平滑圆角、`1500 / 0.50` 原子动效物理弹簧、`Modifier.Node` 橡皮筋过界回弹与触控流体形变，浅色（`#F2F2F5`）与严格单调递增的纯黑 OLED 深色层阶（`#000000 < #1C1C1E < #242426 < #262629 < #2C2C2E < #2E2E32 < #333333`）及蓝调选中胶囊（`#381C6FE6` + `#7AA2FF`）；默认启用等宽数字 `tnum`（`TextStyle.withTabularNums()`）避免数值跳动。
+- **双风格导航可选（`OrangeNavStyle`）**：默认提供 Duo 悬浮液态玻璃胶囊（展开侧栏 `84dp` / 纯图标 `58dp`）+ 右下角 `54dp` 热区钮；也可一行切回 **OS7 原版贴边风格**（直板机通栏贴底栏 `OrangeClassicBottomBar` / 折叠屏左侧 `80dp` 全高窄侧栏 `OrangeClassicNavigationRail`）。
+- **折叠屏大屏与反一刀切适配（`600–899dp`）**：展开后主导航平滑切至**右侧中下拇指区 `84dp` 竖向玻璃胶囊**（`OrangeNavigationRail`）+ 右下角热区钮；内置**内容驱动**布局套件——`OrangeContentWidthPolicy`（`readingMaxWidth`：横屏 `640dp` / 折叠屏 `680dp` / 平板 `720dp`）、`OrangeAdaptiveColumns(minItemWidth = ...)`、`OrangeSupportingPaneLayout`（Fold6 `< 900dp` 停靠 `SideBySide` 时自动收起 Duo 侧栏避免三窄条挤压）、`OrangeTabletopLayout`、`OrangeAdaptiveSheet`、`OrangeModalDrawer(scrollable)`，以及可聚焦/可调宽 `OrangeTwoPaneLayout`（含 `OrangePaneFocusToggleButton`、`Alt+\` / `Ctrl+\` 快捷键、`OrangeTwoPaneStrategy` 与默认 `OrangeTabletopMode.Ignore`）、大屏等比扩列 `OrangeDataTable` 与 `OrangeSafePaneRegion` / `resolveOrangeVerticalHingeSafeRegion` 实体遮挡铰链避让。
 - **横屏平板与键鼠就绪（`>= 900dp`）**：宽屏自动切换为左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`）、`OrangeTwoPaneLayout` 主栏 `360dp` 封顶、3 列仪表盘网格，并原生内置 `orangeHoverFocus` 鼠标悬停/键盘焦点边框与 `Esc` 键关闭浮层。
-- **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，低版本平滑降级。
-- **动态品牌色与多语言（`OrangeStrings`）**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设）与 Android 12+ 壁纸动态取色；内置 `OrangeStrings` / `LocalOrangeStrings`（`Chinese` / `English` 预设）与 `@Immutable` 列表包装 `OrangeImmutableList`。
+- **实时 AGSL 液态玻璃引擎**：API 33+ 同窗实时折射、三层遮罩混合、双光源内描边与**跟手边缘镜面高光**；提供 `高画质 (1.0x)` / `均衡 (0.75x)` / `省电 (0.50x)` 三档性能策略，内置 `NaN` uniform 净化、`MAX_GLASS_CAPTURE_DIM_PX = 4096` 等比降采样、共享 `OrangeGlassShaderPool` 与 `recordVersion`/`windowToken` 脏标记隔离守卫，低版本平滑降级。
+- **动态品牌色、浮层优先级与多语言（`OrangeStrings`）**：`orangeColorSchemeFromSeed` 支持任意种子色自动推导浅底/OLED 深底语义色板（内置「橘子橙 `#FF6A1A`」等 6 套预设）与 Android 12+ 壁纸动态取色；内置 `OrangeOverlayPriority`（`Sheet/Drawer/Dialog/Popup/Critical`）且 `OrangeSnackbarHost` 渲染于浮层之上；内置 **87 项** `OrangeStrings` / `LocalOrangeStrings`（`Chinese` / `English` 预设）与 `@Immutable` 列表包装 `OrangeImmutableList`。
 - **85+ 全场景组件**：涵盖胶囊柱图/圆环/仪表盘/热力图等可视化套件、AI 对话气泡/代码块、音频条/媒体网格/文件附件、公告横幅/结果页、筛选条/折叠面板/树形目录/分页器，以及月历区间选、时间线与预测性返回导航栈。
 
 ---

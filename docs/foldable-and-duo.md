@@ -28,7 +28,7 @@ Orange UI 针对直板手机、大屏折叠屏与平板电脑提供**内容驱�
 | 宽度断点 | 典型形态 | 主导航策略 | 默认布局思路 |
 |---|---|---|---|
 | `COMPACT` (`< 600dp`) | 直板机、折叠屏外屏 | Duo：底部 `54dp` 悬浮胶囊 / 原版：通栏贴底栏 | 单栏聚焦，浮层走底部 `OrangeBottomSheet` |
-| `MEDIUM` (`600–839dp`) / `840–899dp` | 折叠屏展开内屏（含 Fold6 `841dp`） | Duo：右侧中下竖向胶囊 / 原版：左侧 `80dp` 贴边栏 | 按内容最小宽度决定单/双栏，辅助面板默认转 `OrangeSideSheet` |
+| `MEDIUM` (`600–839dp`) / `840–899dp` | 折叠屏展开内屏（含 Fold6 `841dp`） | Duo：右侧中下 `84dp`（纯图标 `58dp`）竖向胶囊 / 原版：左侧 `80dp` 贴边栏 | 按内容最小宽度决定单/双栏；辅助面板停靠时自动收起 Duo 侧栏避免三窄条挤压 |
 | `EXPANDED` (`>= 900dp`) | 平板横屏、桌面分屏窗 | 左侧 `224dp` 常驻宽侧栏（`OrangePermanentSidebar`） | 左栏封顶 `360dp`，主画布可与工具面板并排停靠 |
 
 ### `OrangeWindowInfo` 常用内容驱动属性与辅助函数
@@ -38,7 +38,8 @@ Orange UI 针对直板手机、大屏折叠屏与平板电脑提供**内容驱�
 - `windowInfo.preferSideSheet`：宽 `>= 600dp` 且非矮屏横屏（`heightClass != COMPACT`）时返回 `true`。
 - `windowInfo.canFitTwoPane(minMasterWidth = 280.dp, minDetailWidth = 360.dp, gap = 1.dp)`：判断是否足够容纳主从双栏。
 - `windowInfo.canFitSupportingPane(minMainWidth = 420.dp, supportingWidth = 300.dp, gap = 1.dp)`：判断是否足够主区与辅助面板并排。
-- `windowInfo.adaptiveSpec.readingMaxWidth`：单栏长文阅读限宽（直板竖屏不限、横屏矮屏 `640.dp`、折叠屏 `680.dp`、平板 `720.dp`），可通过 `adaptiveSpec.maxWidthFor(policy)` 统一读取。
+- **`windowInfo` 密度口径统一**：`rememberOrangeWindowInfo()` 使用统一 `resolveWindowDensityScale(localDensity, config.densityDpi)` 换算窗口尺寸与硬件铰链坐标，并按 `activity` 键控铰链状态，避免缩放/多窗场景下坐标错位或残留旧铰链。
+- **`OrangeCenteredContent` / `OrangeDataTable` 策略**：阅读列宽严格遵循 `readingMaxWidth`（横屏 `640dp` / 折叠屏 `680dp` / 平板 `720dp`），表单列宽封顶 `560dp`。
 
 当设备处于半折状态时，`windowInfo.posture` 会识别为：
 - `OrangeFoldPosture.BOOK`（竖向铰链书本态）：仅在两边都满足最小宽度时按物理铰链避让分栏；
@@ -92,7 +93,7 @@ OrangeAdaptiveColumns(
 
 ### 主画布 + 按需辅助面板（`OrangeSupportingPaneLayout`）
 
-默认干净满屏展示主画布；宽屏足够容纳 `minMainWidth + supportingWidth + 1dp` 时平滑并排停靠，展开中等宽自动转右侧 `OrangeSideSheet`，外屏/矮屏转 `OrangeBottomSheet`：
+默认干净满屏展示主画布；宽屏足够容纳 `minMainWidth + supportingWidth + 1dp` 时平滑并排停靠，展开中等宽自动转右侧 `OrangeSideSheet`，外屏/矮屏转 `OrangeBottomSheet`。在 Fold6 等 `< 900dp` 折叠屏展开态停靠 `SideBySide` 面板时，脚手架通过 `LocalOrangeScaffoldRailMinimizeRequests` 自动将右侧 `84dp` Duo 竖向胶囊收起为 `54dp` 圆钮，避免“主栏 | 辅助面板 | 竖轨”三窄条挤压；并支持 `useGlass` 玻璃表面、`imePadding()` 与 `BackHandler` / `Esc` 关闭。
 
 ```kotlin
 OrangeSupportingPaneLayout(
@@ -134,9 +135,9 @@ OrangeTwoPaneLayout(
 
 内部通过 `movableContentOf` 与 `SaveableStateProvider` 协同保活，单栏 ↔ 双栏 ↔ 详情专注全屏切换时不丢失滚动与表单状态。
 
-- **`OrangePaneFocusToggleButton(state, modifier, showWhenCompact = false)`**：开箱即用的切换按钮，读取 `OrangeTheme.strings.focusDetail`（「专注全屏」）/ `restoreSplit`（「恢复双栏」）；默认仅在可双栏或已聚焦详情态时显示。
-- **缩窄自动复位**：从双栏宽度缩窄回 `COMPACT` 时自动清理 `isDetailExpanded`，避免再次展开时卡在单栏全屏态。
-- **硬件键盘快捷键**：在可拆分或已聚焦态下支持 `Alt+\` 或 `Ctrl+\` 快速切换详情全屏聚焦。
+- **`OrangePaneFocusToggleButton(state, modifier, showWhenCompact = false)`**：开箱即用的切换按钮，读取 `OrangeTheme.strings.focusDetail`（「专注全屏」）/ `restoreSplit`（「恢复双栏」）；默认优先读取容器级 `LocalOrangeTwoPaneCanSplit` 判定是否可拆分（脱离容器时回退 `windowInfo.canFitTwoPane()`）。
+- **缩窄自动复位与状态持久化**：从双栏宽度缩窄回 `COMPACT` 时自动清理 `isDetailExpanded`，`userResized` 随 `OrangeTwoPaneState.Saver` 持久保存。
+- **硬件键盘快捷键与指针反馈**：在可拆分或已聚焦态下支持 `Alt+\` 或 `Ctrl+\` 快速切换详情全屏聚焦；可调分栏线支持水平缩放指针与左右方向键调宽。
 
 ### 大屏数据表与设置页细节
 
@@ -188,10 +189,11 @@ OrangeAdaptiveSheet(
 
 ---
 
-## 6. 预测性返回栈、模态侧滑抽屉与平板键鼠交互
+## 6. 预测性返回栈、浮层层级、模态侧滑抽屉与平板键鼠交互
 
 - **`OrangeNavHost` + `rememberOrangeNavStack(initialRoute)`**：推入/退栈采用 OriginOS 7 视差弹簧（底层退让 `26%` + 压暗遮罩），并自动接入 Android 14+ 系统边缘侧滑跟手预览（`PredictiveBackHandler`）。
-- **`OrangeModalDrawer`**：大屏限宽的同窗 `L4` 玻璃抽屉，支持 `Start` / `End` 停靠与跟手横滑关闭，非常适合放 AI 对话历史或文件目录。
+- **`OrangeModalDrawer(scrollable = true)`**：大屏自适应限宽（手机 `320dp` / 折叠 `360dp` / 平板 `400dp`）的同窗 `L4` 玻璃抽屉，合并 `union` 安全区与 `imePadding()` 防止软键盘遮裁菜单项，支持 `Start` / `End` 停靠、跟手横滑关闭及 `OrangeTheme.strings.sideNavDrawer` 无障碍标签。
+- **`OrangeOverlayPriority` 与浮层上层 `Snackbar`**：`OrangeOverlayHost` 按 `Sheet(10) < Drawer(15) < Dialog(20) < Popup(30) < Critical(40)` 稳定排序，确保弹窗始终盖过抽屉/面板、下拉菜单盖过弹窗；`OrangeScaffold` 与 `OrangeAdaptiveScaffold` 均将 `OrangeSnackbarHost` 渲染在 `OrangeOverlayHost` **之上**，使模态浮层内触发的提示条仍清晰可见并可被 TalkBack 朗读。
 - **外接键鼠体验（平板 / 桌面窗）**：
   - `Modifier.orangeHoverFocus(...)`：零重组 `Modifier.Node` 实现，已内建于 `OrangeButton`、`OrangeIconButton`、`OrangeCard`、`OrangeGlassCard`、`OrangeListItem`、`OrangePermanentSidebar` 与设置项行，支持指针悬停微亮与键盘 `2dp` 焦点描边。
   - `Esc` 键关闭浮层：`OrangeOverlayHost` 自动为顶层浮层承接焦点的同时监听 `Key.Escape`，一键退掉 `OrangeDialog`、`OrangeActionSheet`、`OrangeBottomSheet`、`OrangeModalDrawer` 与 `OrangeImageViewer`。

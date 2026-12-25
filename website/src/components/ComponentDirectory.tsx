@@ -63,7 +63,7 @@ export function ComponentDirectory() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">全量组件与模块目录</h2>
           <p className="mt-1 text-sm text-[var(--orange-text-secondary)]">
-            5 个独立库模块 · 189/189 命名组件可跳过（Strong Skipping）
+            5 个独立库模块 · 189/189 命名组件可跳过<span className="whitespace-nowrap">（Strong Skipping）</span>
           </p>
         </div>
 

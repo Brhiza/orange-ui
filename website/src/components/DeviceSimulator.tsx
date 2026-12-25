@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
-import { Plus, Sparkles } from 'lucide-react'
-import type { GlassTierSpec, SeedPreset } from '../data/themeAndMedia'
+import { Plus } from 'lucide-react'
+import { resolveOrangeGlassSpec, type GlassLevelId, type GlassTierSpec, type SeedPreset } from '../data/themeAndMedia'
 import {
   FoldClassicLeftRail,
   FoldDuoRightRail,
@@ -39,6 +39,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
   } = props
 
   const [tab, setTab] = useState<DeviceTabId>('glass')
+  const [selectedLevel, setSelectedLevel] = useState<GlassLevelId>('L1')
   const [cornerPx, setCornerPx] = useState(20)
   const [touchLight, setTouchLight] = useState(true)
   const [inspectorOpen, setInspectorOpen] = useState(false)
@@ -55,11 +56,11 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
 
   const accent = simDark ? seed.darkHex : seed.hex
   const onAccent = simDark ? seed.onDarkAccent : seed.onAccent
-  const cardBg = simDark ? '#141416' : '#FFFFFF'
-  const secondaryBg = simDark ? '#202126' : '#ECEEF3'
+  const cardBg = simDark ? '#1C1C1E' : '#FFFFFF'
+  const secondaryBg = simDark ? '#262629' : '#ECEEF3'
   const textPrimary = simDark ? '#F3F4F8' : '#15161A'
-  const textSecondary = simDark ? '#8E93A2' : '#656976'
-  const divider = simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'
+  const textSecondary = simDark ? '#9BA0AF' : '#656976'
+  const divider = simDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,20,35,0.08)'
   const activeTabItem = SIM_NAV_ITEMS.find((i) => i.id === tab) ?? SIM_NAV_ITEMS[0]
   const isPhone = formFactor === 'phone'
   const isFold = formFactor === 'fold'
@@ -92,10 +93,14 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
           backgroundColor: simDark ? '#000000' : '#F2F2F5',
         }
 
+  const effectivePillTier = glassQuality === 'LOW_POWER' && glassTier.id !== 'OFF' ? 'SOFT' : glassTier.id
+  const l1PillSpec = resolveOrangeGlassSpec('L1', effectivePillTier, simDark)
+  const l1PillBlur = Math.round(l1PillSpec.blurRadiusDp)
+  const l1PillSat = Math.max(1, Number((1 + l1PillSpec.saturationBoost / 100).toFixed(2)))
   const glassPillStyle: CSSProperties = {
-    backgroundColor: simDark ? `rgba(22, 23, 28, ${glassTier.darkAlpha})` : `rgba(255, 255, 255, ${glassTier.lightAlpha})`,
-    backdropFilter: glassTier.blurPx > 0 ? `blur(${glassTier.blurPx}px) saturate(${glassTier.saturate})` : 'none',
-    WebkitBackdropFilter: glassTier.blurPx > 0 ? `blur(${glassTier.blurPx}px) saturate(${glassTier.saturate})` : 'none',
+    backgroundColor: simDark ? `rgba(24, 24, 28, ${l1PillSpec.mask1Alpha})` : `rgba(251, 251, 252, ${l1PillSpec.mask1Alpha})`,
+    backdropFilter: l1PillBlur > 0 ? `blur(${l1PillBlur}px) saturate(${l1PillSat})` : 'none',
+    WebkitBackdropFilter: l1PillBlur > 0 ? `blur(${l1PillBlur}px) saturate(${l1PillSat})` : 'none',
     border: `1px solid ${simDark ? glassTier.rimDark : glassTier.rimLight}`,
     boxShadow: simDark
       ? '0 10px 28px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,255,255,0.12)'
@@ -124,8 +129,8 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
             aria-label="模拟平板常驻侧栏"
             className="hidden h-full w-44 shrink-0 flex-col justify-between p-3.5 md:flex"
             style={{
-              backgroundColor: simDark ? '#141416' : '#FFFFFF',
-              borderRight: `1px solid ${simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'}`,
+              backgroundColor: simDark ? '#1C1C1E' : '#FFFFFF',
+              borderRight: `1px solid ${simDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,20,35,0.08)'}`,
             }}
           >
             <div>
@@ -162,12 +167,15 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
             </div>
             <button
               type="button"
-              onClick={handleQuickAction}
-              style={{ backgroundColor: accent, color: onAccent }}
-              className="flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-[opacity] duration-150 hover:opacity-90"
+              onClick={() => setActiveOverlay('sheet')}
+              style={{
+                backgroundColor: simDark ? '#262629' : '#ECEEF3',
+                color: textPrimary,
+              }}
+              className="flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium transition-[opacity] duration-150 hover:opacity-90"
             >
-              {tab === 'controls' ? <Plus className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {tab === 'controls' ? '操作表' : simDark ? '切换浅色' : '纯黑 OLED'}
+              <Plus className="h-3.5 w-3.5" />
+              操作表
             </button>
           </aside>
         )}
@@ -218,6 +226,8 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
               formFactor={formFactor}
               simDark={simDark}
               seed={seed}
+              selectedLevel={selectedLevel}
+              onSelectLevel={setSelectedLevel}
               glassTier={glassTier}
               cornerPx={cornerPx}
               onCornerChange={setCornerPx}
@@ -319,6 +329,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
             textPrimary={textPrimary}
             textSecondary={textSecondary}
             divider={divider}
+            selectedLevel={selectedLevel}
             glassTier={glassTier}
             cornerPx={cornerPx}
             glassQuality={glassQuality}
