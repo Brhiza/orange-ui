@@ -197,28 +197,13 @@ fun OrangeSupportingPaneLayout(
                             if (supportingHeaderTrailing != null) {
                                 supportingHeaderTrailing()
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        role = Role.Button,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = {
-                                            haptics.perform(OrangeHapticType.Click)
-                                            latestOnDismiss()
-                                        },
-                                    )
-                                    .semantics { contentDescription = strings.closePanel },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val stroke = 1.8.dp.toPx()
-                                    drawLine(colors.textSecondary, Offset.Zero, Offset(size.width, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    drawLine(colors.textSecondary, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                                }
-                            }
+                            SupportingPaneCloseButton(
+                                contentDescription = strings.closePanel,
+                                onClick = {
+                                    haptics.perform(OrangeHapticType.Click)
+                                    latestOnDismiss()
+                                },
+                            )
                         }
                         OrangeDivider()
                         Column(
@@ -248,8 +233,48 @@ fun OrangeSupportingPaneLayout(
             onDismissRequest = latestOnDismiss,
             title = supportingTitle,
             useGlass = useGlassSheet,
-            headerTrailing = supportingHeaderTrailing,
+            headerTrailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (supportingHeaderTrailing != null) {
+                        supportingHeaderTrailing()
+                    }
+                    SupportingPaneCloseButton(
+                        contentDescription = strings.closePanel,
+                        onClick = {
+                            haptics.perform(OrangeHapticType.Click)
+                            latestOnDismiss()
+                        },
+                    )
+                }
+            },
             content = latestSupporting,
         )
+    }
+}
+
+@Composable
+private fun SupportingPaneCloseButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(12.dp)) {
+            val stroke = 1.8.dp.toPx()
+            drawLine(colors.textSecondary, Offset.Zero, Offset(size.width, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(colors.textSecondary, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
     }
 }

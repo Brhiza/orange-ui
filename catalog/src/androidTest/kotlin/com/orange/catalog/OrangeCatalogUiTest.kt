@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -69,11 +70,16 @@ class OrangeCatalogUiTest {
         rule.onNodeWithText("提示条").performClick()
         rule.onNodeWithText("液态玻璃提示条（支持撤销）").assertIsDisplayed()
 
+        rule.onRoot().performTouchInput { swipeUp() }
         rule.onNodeWithText("进入详情页栈").performScrollTo().performClick()
         rule.onNodeWithText("第 1 级详情页").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("返回上页").performClick()
 
-        // 切至「设置」页
+        // 切至「设置」页（先上滑恢复被滚动收纳的 Duo 胶囊）
+        rule.onRoot().performTouchInput { swipeDown(startY = 500f, endY = 2000f) }
+        rule.waitUntil(timeoutMillis = 3_000) {
+            rule.onAllNodesWithText("设置").fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithText("设置").performClick()
         rule.onNodeWithText("视觉与触感").assertIsDisplayed()
     }
