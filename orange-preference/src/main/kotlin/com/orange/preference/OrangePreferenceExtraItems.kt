@@ -191,6 +191,7 @@ fun OrangeTextInputPreference(
         onConfirm = submit,
         dismissText = dismissText,
         onDismiss = { dialogOpen = false },
+        scrollable = shouldScrollPreferenceTextInputDialog(singleLine),
     ) {
         OrangeTextField(
             value = draft,
@@ -369,6 +370,9 @@ internal fun resolvePreferenceOptionLabel(options: List<String>, selectedIndex: 
 /** 钳制下拉或单选设置项索引，空列表返回 `-1`。 */
 internal fun clampPreferenceOptionIndex(optionCount: Int, selectedIndex: Int): Int =
     if (optionCount <= 0) -1 else selectedIndex.coerceIn(0, optionCount - 1)
+
+/** 多行文本输入弹窗开启内置滚动，避免输入法弹出时内容裁切。 */
+internal fun shouldScrollPreferenceTextInputDialog(singleLine: Boolean): Boolean = !singleLine
 
 /** 校验文本输入弹窗当前草稿是否允许确认提交。 */
 internal fun canSubmitPreferenceTextInput(

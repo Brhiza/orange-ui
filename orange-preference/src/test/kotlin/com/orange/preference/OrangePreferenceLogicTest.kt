@@ -141,6 +141,26 @@ class OrangePreferenceLogicTest {
     }
 
     @Test
+    fun shouldScrollPreferenceTextInputDialogOnlyWhenMultiline() {
+        assertFalse(shouldScrollPreferenceTextInputDialog(singleLine = true))
+        assertTrue(shouldScrollPreferenceTextInputDialog(singleLine = false))
+    }
+
+    @Test
+    fun shouldEmitPreferenceFooterAndCardSectionGapCoordinateCleanly() {
+        assertFalse(shouldEmitPreferenceFooter(null))
+        assertFalse(shouldEmitPreferenceFooter(""))
+        assertTrue(shouldEmitPreferenceFooter("说明文字"))
+
+        assertTrue(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.Single, null))
+        assertTrue(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.Last, ""))
+        assertFalse(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.First, null))
+        assertFalse(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.Middle, ""))
+        assertFalse(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.Single, "说明文字"))
+        assertFalse(shouldApplyPreferenceCardSectionGap(OrangePreferenceCardPosition.Last, "说明文字"))
+    }
+
+    @Test
     fun resolvePreferenceChoiceListMaxHeightCapsAt360AndAdaptsToCompactHeight() {
         assertEquals(360.dp, resolvePreferenceChoiceListMaxHeight(844.dp))
         assertEquals(360.dp, resolvePreferenceChoiceListMaxHeight(540.dp))

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +39,14 @@ internal fun resolvePreferenceCardShape(position: OrangePreferenceCardPosition):
 
 internal fun shouldShowPreferenceCardBottomDivider(position: OrangePreferenceCardPosition): Boolean =
     position == OrangePreferenceCardPosition.First || position == OrangePreferenceCardPosition.Middle
+
+internal fun shouldEmitPreferenceFooter(footer: String?): Boolean = !footer.isNullOrEmpty()
+
+internal fun shouldApplyPreferenceCardSectionGap(
+    position: OrangePreferenceCardPosition,
+    footer: String?,
+): Boolean = !shouldEmitPreferenceFooter(footer) &&
+    (position == OrangePreferenceCardPosition.Last || position == OrangePreferenceCardPosition.Single)
 
 /**
  * 面向 `LazyColumn` 的分组卡片条目包装器，按 [position] 应用 OriginOS 7 G2 首尾圆角与可选缩进分割线。
@@ -91,24 +100,31 @@ fun LazyListScope.orangePreferenceCategory(
             }
         }
     }
+    val hasFooter = shouldEmitPreferenceFooter(footer)
     items(
         count = count,
         key = key,
         contentType = { "orange_pref_item" },
     ) { index ->
+        val position = resolvePreferenceCardPosition(index = index, count = count)
         OrangePreferenceLazyCardItem(
-            position = resolvePreferenceCardPosition(index = index, count = count),
+            position = position,
+            modifier = if (shouldApplyPreferenceCardSectionGap(position = position, footer = footer)) {
+                Modifier.padding(bottom = OrangeSpacing.CardSectionGap)
+            } else {
+                Modifier
+            },
             constrainWidthOnLargeScreen = constrainWidthOnLargeScreen,
         ) {
             itemContent(index)
         }
     }
-    item(contentType = "orange_pref_footer") {
-        OrangePreferenceFormColumn(constrainWidthOnLargeScreen = constrainWidthOnLargeScreen) {
-            if (!footer.isNullOrEmpty()) {
-                OrangePreferenceSectionFooter(footer = footer)
+    if (hasFooter) {
+        item(contentType = "orange_pref_footer") {
+            OrangePreferenceFormColumn(constrainWidthOnLargeScreen = constrainWidthOnLargeScreen) {
+                OrangePreferenceSectionFooter(footer = footer.orEmpty())
+                Spacer(Modifier.height(OrangeSpacing.CardSectionGap))
             }
-            Spacer(Modifier.height(OrangeSpacing.CardSectionGap))
         }
     }
 }
