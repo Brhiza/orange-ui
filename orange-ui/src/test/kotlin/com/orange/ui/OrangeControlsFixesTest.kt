@@ -3,6 +3,8 @@ package com.orange.ui
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeSpacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -103,5 +105,14 @@ class OrangeControlsFixesTest {
     fun sanitizeOtpInputClampsLengthRangeConsistently() {
         assertEquals("123", sanitizeOtpInput("12a345", length = 3))
         assertEquals("123456789012", sanitizeOtpInput("123456789012345", length = 12))
+    }
+
+    @Test
+    fun topAppBarHorizontalPaddingAlignsWhenCompactWithoutNavIcon() {
+        val margin = OrangeSpacing.CardHorizontalMargin
+        assertEquals(10.dp to margin, resolveTopAppBarHorizontalPadding(effectiveCompact = true, hasNavigationIcon = true))
+        assertEquals(margin to margin, resolveTopAppBarHorizontalPadding(effectiveCompact = true, hasNavigationIcon = false))
+        assertEquals(margin to margin, resolveTopAppBarHorizontalPadding(effectiveCompact = false, hasNavigationIcon = true))
+        assertEquals(margin to margin, resolveTopAppBarHorizontalPadding(effectiveCompact = false, hasNavigationIcon = false))
     }
 }

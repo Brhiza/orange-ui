@@ -1,7 +1,9 @@
 package com.orange.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -50,6 +52,7 @@ fun OrangeCard(
     ),
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -107,6 +110,7 @@ fun OrangeCard(
             .then(pressScaleMod)
             .clip(shape)
             .then(bgModifier)
+            .then(if (border != null) Modifier.border(border, shape) else Modifier)
             .then(innerInteractMod)
             .padding(contentPadding),
     ) {

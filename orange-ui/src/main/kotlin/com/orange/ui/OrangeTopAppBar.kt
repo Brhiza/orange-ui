@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.LocalOrangeSuppressStatusBarsPadding
@@ -53,6 +54,14 @@ import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeProgressiveGlass
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+internal fun resolveTopAppBarHorizontalPadding(
+    effectiveCompact: Boolean,
+    hasNavigationIcon: Boolean,
+): Pair<Dp, Dp> {
+    val startPad = if (effectiveCompact && hasNavigationIcon) 10.dp else OrangeSpacing.CardHorizontalMargin
+    return startPad to OrangeSpacing.CardHorizontalMargin
+}
 
 /**
  * OriginOS 7 顶栏（对标 `VToolbar`：`64.dp` 标准高度、大标题 `28.sp` 折叠过渡至 `18.sp`、滚动时渐显 L1 液态玻璃）。
@@ -129,7 +138,10 @@ fun OrangeTopAppBar(
 
     val glassTier = OrangeTheme.texturedTier
     val barHeight = if (effectiveCompact) OrangeSpacing.ToolbarCompactHeight else OrangeSpacing.ToolbarHeight
-    val horizontalPad = if (effectiveCompact) 10.dp else OrangeSpacing.CardHorizontalMargin
+    val (startPad, endPad) = resolveTopAppBarHorizontalPadding(
+        effectiveCompact = effectiveCompact,
+        hasNavigationIcon = navigationIcon != null,
+    )
     val bgMod = if (containerColor != Color.Transparent) {
         Modifier.background(containerColor)
     } else {
@@ -182,7 +194,7 @@ fun OrangeTopAppBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(topBarInsets)
-                    .padding(horizontal = horizontalPad),
+                    .padding(start = startPad, end = endPad),
             ) {
                 Row(
                     modifier = Modifier
