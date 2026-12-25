@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -220,13 +222,18 @@ fun OrangeNavigationRail(
             val itemHeightPx = with(density) { itemHeight.toPx() }
             val itemGapPx = with(density) { itemGap.toPx() }
             val tooltipGapPx = with(density) { 10.dp.roundToPx() }
-            val targetPillYPx = (itemHeightPx + itemGapPx) * clampedIdx
+            var measuredItemHeightPx by remember(items.size, itemHeightPx, compactIconOnly, density.fontScale) {
+                mutableFloatStateOf(itemHeightPx)
+            }
+            val effectiveItemHeightPx = maxOf(itemHeightPx, measuredItemHeightPx)
+            val effectiveItemHeight = with(density) { effectiveItemHeightPx.toDp() }
+            val targetPillYPx = (effectiveItemHeightPx + itemGapPx) * clampedIdx
             val isDraggingState = remember { mutableStateOf(false) }
             val dragPillYPxState = remember { mutableFloatStateOf(targetPillYPx) }
             var lastHoveredIdx by remember { mutableIntStateOf(clampedIdx) }
-            val totalRailHeight = itemHeight * items.size + itemGap * (items.size - 1).coerceAtLeast(0) + railVerticalPad * 2
+            val totalRailHeight = effectiveItemHeight * items.size + itemGap * (items.size - 1).coerceAtLeast(0) + railVerticalPad * 2
 
-            DisposableEffect(items.size, itemHeightPx, itemGapPx) {
+            DisposableEffect(items.size, effectiveItemHeightPx, itemGapPx) {
                 onDispose { isDraggingState.value = false }
             }
 
@@ -257,20 +264,20 @@ fun OrangeNavigationRail(
                 val scrubMod = if (canScroll) {
                     Modifier
                 } else {
-                    Modifier.pointerInput(items.size, itemHeightPx, itemGapPx) {
+                    Modifier.pointerInput(items.size, effectiveItemHeightPx, itemGapPx) {
                         try {
                             detectVerticalDragGestures(
                                 onDragStart = { startOffset ->
                                     val currentItems = latestItems
                                     tooltipIndex = null
-                                    val idx = resolveScrubTargetIndex(startOffset.y, itemHeightPx, itemGapPx, currentItems.size)
+                                    val idx = resolveScrubTargetIndex(startOffset.y, effectiveItemHeightPx, itemGapPx, currentItems.size)
                                     lastHoveredIdx = latestIdx
                                     if (currentItems.getOrNull(idx)?.enabled == false) {
                                         isDraggingState.value = false
                                         return@detectVerticalDragGestures
                                     }
                                     isDraggingState.value = true
-                                    dragPillYPxState.floatValue = clampScrubOffset(startOffset.y, itemHeightPx, itemGapPx, currentItems.size)
+                                    dragPillYPxState.floatValue = clampScrubOffset(startOffset.y, effectiveItemHeightPx, itemGapPx, currentItems.size)
                                     if (idx != lastHoveredIdx) {
                                         lastHoveredIdx = idx
                                         haptics.perform(OrangeHapticType.SegmentTick)
@@ -283,10 +290,10 @@ fun OrangeNavigationRail(
                                     change.consume()
                                     val currentItems = latestItems
                                     val posY = change.position.y
-                                    val hovered = resolveScrubTargetIndex(posY, itemHeightPx, itemGapPx, currentItems.size)
+                                    val hovered = resolveScrubTargetIndex(posY, effectiveItemHeightPx, itemGapPx, currentItems.size)
                                     if (currentItems.getOrNull(hovered)?.enabled == false) return@detectVerticalDragGestures
                                     isDraggingState.value = true
-                                    dragPillYPxState.floatValue = clampScrubOffset(posY, itemHeightPx, itemGapPx, currentItems.size)
+                                    dragPillYPxState.floatValue = clampScrubOffset(posY, effectiveItemHeightPx, itemGapPx, currentItems.size)
                                     if (hovered != lastHoveredIdx) {
                                         lastHoveredIdx = hovered
                                         haptics.perform(OrangeHapticType.SegmentTick)
@@ -313,7 +320,7 @@ fun OrangeNavigationRail(
                                 IntOffset(0, y.roundToInt())
                             }
                             .fillMaxWidth()
-                            .height(itemHeight),
+                            .heightIn(min = effectiveItemHeight),
                         shape = itemShape,
                         isDragging = isDraggingState.value,
                         stretchHorizontal = false,
@@ -366,7 +373,12 @@ fun OrangeNavigationRail(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-                                        .height(itemHeight)
+                                        .heightIn(min = itemHeight)
+                                        .onSizeChanged { size ->
+                                            if (size.height > 0 && size.height.toFloat() > measuredItemHeightPx) {
+                                                measuredItemHeightPx = size.height.toFloat()
+                                            }
+                                        }
                                         .alpha(if (item.enabled) 1f else 0.45f)
                                         .clip(itemShape)
                                         .orangeTouchLight(
@@ -384,7 +396,8 @@ fun OrangeNavigationRail(
                                                 stateDescription = badgeState
                                             }
                                         }
-                                        .then(itemMod),
+                                        .then(itemMod)
+                                        .padding(vertical = if (compactIconOnly) 0.dp else 4.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Column(

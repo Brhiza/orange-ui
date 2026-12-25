@@ -47,6 +47,7 @@ class OrangeFoldableLayoutTest {
         state.updateSplitFraction(Float.POSITIVE_INFINITY)
         assertEquals(0.47f, state.splitFraction, 1e-4f)
 
+        state.userResized = true
         state.expandDetail()
         val saved = with(OrangeTwoPaneState.Saver) { allowAllScope.save(state) }
         assertNotNull(saved)
@@ -54,16 +55,25 @@ class OrangeFoldableLayoutTest {
         assertNotNull(restored)
         assertEquals(0.47f, restored!!.splitFraction, 1e-4f)
         assertTrue(restored.isDetailExpanded)
+        assertTrue(restored.userResized)
 
-        // reset restores original initialSplitFraction (0.38f), even after Saver round-trip
+        // reset restores original initialSplitFraction (0.38f) and clears userResized, even after Saver round-trip
         restored.resetSplitFraction()
         assertEquals(0.38f, restored.splitFraction, 1e-4f)
+        assertFalse(restored.userResized)
+
+        // Legacy 3-element saved list remains backward-compatible with userResized=false
+        val legacyRestored = OrangeTwoPaneState.Saver.restore(listOf(0.45f, false, 0.4f))
+        assertNotNull(legacyRestored)
+        assertEquals(0.45f, legacyRestored!!.splitFraction, 1e-4f)
+        assertFalse(legacyRestored.userResized)
 
         // Defensive empty list restore & NaN constructor guard
         val fallback = OrangeTwoPaneState.Saver.restore(emptyList<Any>())
         assertNotNull(fallback)
         assertEquals(0.4f, fallback!!.splitFraction, 1e-4f)
         assertFalse(fallback.isDetailExpanded)
+        assertFalse(fallback.userResized)
         assertEquals(0.4f, OrangeTwoPaneState(initialSplitFraction = Float.NaN).splitFraction, 1e-4f)
     }
 
@@ -261,12 +271,22 @@ class OrangeFoldableLayoutTest {
                 enableTabletop = true,
             ),
         )
-        // Horizontal separating hinge even when posture is FLAT
-        assertEquals(
-            320.dp,
+        // Horizontal separating hinge while posture is FLAT must NOT activate tabletop mode
+        assertNull(
             shouldActivateTabletop(
                 posture = OrangeFoldPosture.FLAT,
                 hinge = horizontalHinge,
+                localHeight = 600.dp,
+                containerTopDp = 0.dp,
+                minPaneHeight = 180.dp,
+                enableTabletop = true,
+            ),
+        )
+        // Non-separating TABLETOP posture must NOT split
+        assertNull(
+            shouldActivateTabletop(
+                posture = OrangeFoldPosture.TABLETOP,
+                hinge = horizontalHinge.copy(isSeparating = false),
                 localHeight = 600.dp,
                 containerTopDp = 0.dp,
                 minPaneHeight = 180.dp,
@@ -363,6 +383,62 @@ class OrangeFoldableLayoutTest {
     }
 
     @Test
+    fun paneFocusToggleVisibleUsesContainerCanSplitAndFallsBackToWindow() {
+        // Inside narrow container even when window can fit two-pane -> hidden
+        assertFalse(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = false,
+                windowCanFitTwoPane = true,
+                isDetailExpanded = false,
+                showWhenCompact = false,
+            ),
+        )
+        // Inside split-capable container even when window flag is false -> visible
+        assertTrue(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = true,
+                windowCanFitTwoPane = false,
+                isDetailExpanded = false,
+                showWhenCompact = false,
+            ),
+        )
+        // Outside OrangeTwoPaneLayout (null) -> falls back to windowInfo.canFitTwoPane()
+        assertTrue(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = null,
+                windowCanFitTwoPane = true,
+                isDetailExpanded = false,
+                showWhenCompact = false,
+            ),
+        )
+        assertFalse(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = null,
+                windowCanFitTwoPane = false,
+                isDetailExpanded = false,
+                showWhenCompact = false,
+            ),
+        )
+        // Still visible while expanded or showWhenCompact=true
+        assertTrue(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = false,
+                windowCanFitTwoPane = false,
+                isDetailExpanded = true,
+                showWhenCompact = false,
+            ),
+        )
+        assertTrue(
+            resolvePaneFocusToggleVisible(
+                containerCanSplit = false,
+                windowCanFitTwoPane = false,
+                isDetailExpanded = false,
+                showWhenCompact = true,
+            ),
+        )
+    }
+
+    @Test
     fun buildNavItemSemanticsDescriptionSupportsChineseAndEnglishStrings() {
         val zhItem = OrangeNavItem(id = "inbox", label = "消息", icon = {})
         assertEquals("消息", buildNavItemSemanticsDescription(zhItem, OrangeStrings.Chinese))
@@ -373,5 +449,10 @@ class OrangeFoldableLayoutTest {
         assertEquals("Inbox", buildNavItemSemanticsDescription(enItem, OrangeStrings.English))
         assertEquals("Inbox, 3 unread", buildNavItemSemanticsDescription(enItem.copy(badgeCount = 3), OrangeStrings.English))
         assertEquals("Messages, Unread messages", buildNavItemSemanticsDescription(enItem.copy(showBadgeDot = true, contentDescription = "Messages"), OrangeStrings.English))
+
+        assertEquals("侧边导航抽屉", OrangeStrings.Chinese.sideNavDrawer)
+        assertEquals("重置分栏比例", OrangeStrings.Chinese.resetSplitRatio)
+        assertEquals("Navigation drawer", OrangeStrings.English.sideNavDrawer)
+        assertEquals("Reset split ratio", OrangeStrings.English.resetSplitRatio)
     }
 }

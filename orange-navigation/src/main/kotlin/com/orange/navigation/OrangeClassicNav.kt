@@ -137,7 +137,7 @@ fun OrangeClassicBottomBar(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
+                                .heightIn(min = 56.dp)
                                 .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
                                 .alpha(if (item.enabled) 1f else 0.45f)
                                 .orangeLiquidPress(enabled = item.enabled, spec = OrangeLiquidSpec.Button)
@@ -161,7 +161,8 @@ fun OrangeClassicBottomBar(
                                         if (!isSelected) haptics.perform(OrangeHapticType.Click)
                                         onSelect(idx)
                                     },
-                                ),
+                                )
+                                .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(

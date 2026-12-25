@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -51,7 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -209,10 +212,11 @@ fun OrangeFloatingBottomBar(
                         }
                     }
                 } else {
+                    val minInnerHeight = (OrangeSpacing.FloatingBarHeight - 6.dp).coerceAtLeast(OrangeSpacing.MinTouchTarget)
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(OrangeSpacing.FloatingBarHeight)
+                            .heightIn(min = OrangeSpacing.FloatingBarHeight)
                             .orangeGlass(
                                 level = OrangeGlassLevel.L1,
                                 shape = pillShape,
@@ -245,9 +249,11 @@ fun OrangeFloatingBottomBar(
                             label = "bottom_bar_pill_x_px",
                         )
 
-                        Box(
+                        // Single-pass layout so heightIn(min = ...) grows naturally at 1.5x–2.0x font scale
+                        // without fillMaxHeight() expanding the bar to full viewport height.
+                        Layout(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
                                 .pointerInput(items.size, itemWidthPx, isRtl) {
                                     try {
                                         detectHorizontalDragGestures(
@@ -289,95 +295,104 @@ fun OrangeFloatingBottomBar(
                                         isDraggingState.value = false
                                     }
                                 },
-                        ) {
-                            OrangeLiquidSelectionPill(
-                                modifier = Modifier
-                                    .offset {
-                                        val x = if (isDraggingState.value) dragOffsetPxState.floatValue else animOffsetPxState.value
-                                        IntOffset(x.roundToInt(), 0)
-                                    }
-                                    .width(itemWidth)
-                                    .fillMaxHeight(),
-                                shape = innerCapsuleShape,
-                                isDragging = isDraggingState.value,
-                                stretchHorizontal = true,
-                            )
+                            content = {
+                                OrangeLiquidSelectionPill(
+                                    modifier = Modifier.width(itemWidth),
+                                    shape = innerCapsuleShape,
+                                    isDragging = isDraggingState.value,
+                                    stretchHorizontal = true,
+                                )
 
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                items.forEachIndexed { index, item ->
-                                    key(item.id) {
-                                        val isSelected = index == clampedIdx
-                                        val hasCustomDesc = item.contentDescription != null
-                                        val badgeState = buildNavItemBadgeStateDescription(item, strings)
-                                        val a11yDescription = if (hasCustomDesc) {
-                                            buildNavItemSemanticsDescription(item, strings)
-                                        } else {
-                                            null
-                                        }
-                                        val itemContentColor = if (isSelected) colors.actionLink else colors.navNormalText
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
-                                                .alpha(if (item.enabled) 1f else 0.45f)
-                                                .clip(innerCapsuleShape)
-                                                .orangeHoverFocus(cornerRadius = 24.dp, enabled = item.enabled)
-                                                .semantics(mergeDescendants = true) {
-                                                    role = Role.Tab
-                                                    selected = isSelected
-                                                    if (a11yDescription != null) {
-                                                        contentDescription = a11yDescription
-                                                    } else if (badgeState != null) {
-                                                        stateDescription = badgeState
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = minInnerHeight),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    items.forEachIndexed { index, item ->
+                                        key(item.id) {
+                                            val isSelected = index == clampedIdx
+                                            val hasCustomDesc = item.contentDescription != null
+                                            val badgeState = buildNavItemBadgeStateDescription(item, strings)
+                                            val a11yDescription = if (hasCustomDesc) {
+                                                buildNavItemSemanticsDescription(item, strings)
+                                            } else {
+                                                null
+                                            }
+                                            val itemContentColor = if (isSelected) colors.actionLink else colors.navNormalText
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
+                                                    .alpha(if (item.enabled) 1f else 0.45f)
+                                                    .clip(innerCapsuleShape)
+                                                    .orangeHoverFocus(cornerRadius = 24.dp, enabled = item.enabled)
+                                                    .semantics(mergeDescendants = true) {
+                                                        role = Role.Tab
+                                                        selected = isSelected
+                                                        if (a11yDescription != null) {
+                                                            contentDescription = a11yDescription
+                                                        } else if (badgeState != null) {
+                                                            stateDescription = badgeState
+                                                        }
                                                     }
-                                                }
-                                                .clickable(
-                                                    enabled = item.enabled,
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = null,
-                                                    onClick = {
-                                                        if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
-                                                        onSelect(index)
-                                                    },
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center,
+                                                    .clickable(
+                                                        enabled = item.enabled,
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                        onClick = {
+                                                            if (!isSelected) haptics.perform(OrangeHapticType.SegmentTick)
+                                                            onSelect(index)
+                                                        },
+                                                    )
+                                                    .padding(vertical = 2.dp),
+                                                contentAlignment = Alignment.Center,
                                             ) {
-                                                Box(modifier = Modifier.clearAndSetSemantics {}) {
-                                                    CompositionLocalProvider(LocalOrangeContentColor provides itemContentColor) {
-                                                        item.icon(isSelected)
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.Center,
+                                                ) {
+                                                    Box(modifier = Modifier.clearAndSetSemantics {}) {
+                                                        CompositionLocalProvider(LocalOrangeContentColor provides itemContentColor) {
+                                                            item.icon(isSelected)
+                                                        }
+                                                        if (item.badgeCount > 0 || item.showBadgeDot) {
+                                                            OrangeBadge(
+                                                                count = if (item.badgeCount > 0) item.badgeCount else null,
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopEnd)
+                                                                    .offset(x = 6.dp, y = (-3).dp),
+                                                            )
+                                                        }
                                                     }
-                                                    if (item.badgeCount > 0 || item.showBadgeDot) {
-                                                        OrangeBadge(
-                                                            count = if (item.badgeCount > 0) item.badgeCount else null,
-                                                            modifier = Modifier
-                                                                .align(Alignment.TopEnd)
-                                                                .offset(x = 6.dp, y = (-3).dp),
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(Modifier.height(1.dp))
-                                                BasicText(
-                                                    text = item.label,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = OrangeTheme.typography.caption.merge(
-                                                        TextStyle(
-                                                            fontSize = 10.sp,
-                                                            lineHeight = 12.sp,
-                                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                            color = itemContentColor,
+                                                    Spacer(Modifier.height(1.dp))
+                                                    BasicText(
+                                                        text = item.label,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        style = OrangeTheme.typography.caption.merge(
+                                                            TextStyle(
+                                                                fontSize = 10.sp,
+                                                                lineHeight = 12.sp,
+                                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                                color = itemContentColor,
+                                                            ),
                                                         ),
-                                                    ),
-                                                )
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
+                            },
+                        ) { measurables, constraints ->
+                            val rowPlaceable = measurables[1].measure(constraints.copy(minHeight = minInnerHeight.roundToPx()))
+                            val pillWidthPx = itemWidthPx.roundToInt().coerceIn(0, rowPlaceable.width.coerceAtLeast(0))
+                            val pillPlaceable = measurables[0].measure(Constraints.fixed(pillWidthPx, rowPlaceable.height))
+                            val x = if (isDraggingState.value) dragOffsetPxState.floatValue else animOffsetPxState.value
+                            layout(rowPlaceable.width, rowPlaceable.height) {
+                                pillPlaceable.placeRelative(x.roundToInt(), 0)
+                                rowPlaceable.placeRelative(0, 0)
                             }
                         }
                     }

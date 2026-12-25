@@ -2,7 +2,11 @@ package com.orange.navigation
 
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeFoldPosture
+import com.orange.core.adaptive.OrangeHingeInfo
+import com.orange.core.adaptive.OrangeHingeOrientation
 import com.orange.core.adaptive.OrangeWidthClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,8 +175,65 @@ class OrangeNavigationStateTest {
     fun scaffoldRailReserveAndBottomFallbackMatchActualBarSizes() {
         assertEquals(0.dp, resolveFloatingRailReserve(hasNavItems = false, hasHotCornerAction = false, railMinimized = false, hasScrollBehavior = false, compactRail = false))
         assertEquals(66.dp, resolveFloatingRailReserve(hasNavItems = true, hasHotCornerAction = false, railMinimized = true, hasScrollBehavior = false, compactRail = false))
+        assertEquals(66.dp, resolveFloatingRailReserve(hasNavItems = true, hasHotCornerAction = false, railMinimized = false, hasScrollBehavior = true, compactRail = false, autoMinimizedByPane = true))
         assertEquals(70.dp, resolveFloatingRailReserve(hasNavItems = true, hasHotCornerAction = false, railMinimized = false, hasScrollBehavior = false, compactRail = true))
         assertEquals(96.dp, resolveFloatingRailReserve(hasNavItems = true, hasHotCornerAction = false, railMinimized = false, hasScrollBehavior = false, compactRail = false))
+
+        val host = OrangeRailMinimizeRequestHost()
+        val paneA = Any()
+        val paneB = Any()
+        assertFalse(host.hasRequests)
+        host.acquire(paneA)
+        host.acquire(paneB)
+        assertTrue(host.hasRequests)
+        host.release(paneA)
+        assertTrue(host.hasRequests)
+        host.release(paneB)
+        assertFalse(host.hasRequests)
+
+        val density = Density(1f)
+        val horizHinge = OrangeHingeInfo(
+            isSeparating = true,
+            orientation = OrangeHingeOrientation.HORIZONTAL,
+            hingeHeightDp = 20.dp,
+            boundsTopDp = 300.dp,
+        )
+        assertEquals(
+            320,
+            resolveTabletopRailTopBoundPx(
+                posture = OrangeFoldPosture.TABLETOP,
+                hinge = horizHinge,
+                containerTopDp = 0.dp,
+                containerHeightPx = 640,
+                defaultTopPx = 40,
+                density = density,
+            ),
+        )
+        assertEquals(
+            40,
+            resolveTabletopRailTopBoundPx(
+                posture = OrangeFoldPosture.FLAT,
+                hinge = horizHinge,
+                containerTopDp = 0.dp,
+                containerHeightPx = 640,
+                defaultTopPx = 40,
+                density = density,
+            ),
+        )
+        // Guard against degenerate hinge leaving less than FloatingBarHeight + 16dp for the rail
+        assertEquals(
+            40,
+            resolveTabletopRailTopBoundPx(
+                posture = OrangeFoldPosture.TABLETOP,
+                hinge = horizHinge,
+                containerTopDp = 0.dp,
+                containerHeightPx = 360,
+                defaultTopPx = 40,
+                density = density,
+            ),
+        )
+        assertEquals(128, resolveSnackbarBottomOffsetPx(barHeightPx = 120, imeBottomPx = 0, gapPx = 8))
+        assertEquals(308, resolveSnackbarBottomOffsetPx(barHeightPx = 120, imeBottomPx = 300, gapPx = 8))
 
         assertEquals(74.dp, resolveFallbackBottomBarHeight(hasNavItems = true, navKind = OrangeResolvedNavKind.FloatingBottomBar, isFoldInner = false))
         assertEquals(78.dp, resolveFallbackBottomBarHeight(hasNavItems = true, navKind = OrangeResolvedNavKind.FloatingBottomBar, isFoldInner = true))
@@ -246,7 +307,12 @@ class OrangeNavigationStateTest {
     @Test
     fun canvasSidePanelCapsWidthOnNarrowWindowsAndSemanticsAnnouncesBadges() {
         assertEquals(280.dp, resolveSidePanelWidth(sidePanelWidth = 280.dp, availableWidth = 800.dp, hasRail = true))
-        assertEquals(220.dp, resolveSidePanelWidth(sidePanelWidth = 320.dp, availableWidth = 400.dp, hasRail = true))
+        // 400 - 120 (minCanvas) - 64 (rail) = 216dp < 220dp (softCap 55%) -> minOf preserves 120dp canvas
+        assertEquals(216.dp, resolveSidePanelWidth(sidePanelWidth = 320.dp, availableWidth = 400.dp, hasRail = true))
+        // 300 - 120 - 64 = 116dp < 165dp (softCap 55%) -> minOf prevents canvas collapse
+        assertEquals(116.dp, resolveSidePanelWidth(sidePanelWidth = 260.dp, availableWidth = 300.dp, hasRail = true))
+        // Extremely narrow 180dp with rail -> maxForPanel = 0dp
+        assertEquals(0.dp, resolveSidePanelWidth(sidePanelWidth = 260.dp, availableWidth = 180.dp, hasRail = true))
 
         val plain = OrangeNavItem(id = "home", label = "首页", icon = {})
         assertEquals("首页", buildNavItemSemanticsDescription(plain))

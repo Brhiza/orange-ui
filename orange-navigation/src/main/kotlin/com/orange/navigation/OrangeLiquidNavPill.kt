@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.orange.core.motion.OrangeMotion
@@ -72,11 +71,9 @@ internal fun OrangeLiquidSelectionPill(
         animationSpec = OrangeMotion.snappySpring(),
         label = "liquid_pill_sy",
     )
-    val pillBg = if (isDark) {
-        colors.primary.copy(alpha = 0.16f).compositeOver(colors.navSelectionPill)
-    } else {
-        colors.navSelectionPill
-    }
+    // Wave 1 dark navSelectionPill (0x381C6FE6) already achieves 4.89:1 on bottomNav / 5.47:1 on card
+    // with actionLink (#7AA2FF); adding an extra primary@0.16f wash drops contrast to 4.23:1.
+    val pillBg = colors.navSelectionPill
     val rimColor = if (isDark) {
         colors.primary.copy(alpha = if (isDragging) 0.50f else 0.30f)
     } else {

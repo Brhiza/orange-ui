@@ -1,5 +1,6 @@
 package com.orange.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,7 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -54,6 +63,9 @@ import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.theme.OrangeTheme
+import com.orange.glass.OrangeGlassLevel
+import com.orange.glass.orangeGlass
+import com.orange.ui.LocalOrangeOverlayHost
 import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeSideSheet
@@ -105,11 +117,15 @@ fun OrangeSupportingPaneLayout(
     minMainWidth: Dp = 420.dp,
     useGlassSheet: Boolean = true,
     supportingHeaderTrailing: (@Composable () -> Unit)? = null,
+    useGlass: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
     val strings = OrangeTheme.strings
     val windowInfo = OrangeTheme.windowInfo
     val haptics = rememberOrangeHaptics()
+    val railMinimizeHost = LocalOrangeScaffoldRailMinimizeRequests.current
+    val overlayHost = LocalOrangeOverlayHost.current
+    val minimizeKey = remember { Any() }
     val safeSupportingWidth = supportingWidth.coerceAtLeast(0.dp)
 
     val latestMain by rememberUpdatedState(mainContent)
@@ -127,8 +143,38 @@ fun OrangeSupportingPaneLayout(
             supportingWidth = safeSupportingWidth,
             dividerWidth = 1.dp,
         )
+        val isSideBySideOpen = showSupportingPane && mode == OrangeSupportingPaneMode.SideBySide
+        val shouldMinimizeRail = isSideBySideOpen && windowInfo.widthDp < 900.dp
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        DisposableEffect(railMinimizeHost, shouldMinimizeRail, minimizeKey) {
+            if (railMinimizeHost != null && shouldMinimizeRail) {
+                railMinimizeHost.acquire(minimizeKey)
+            }
+            onDispose {
+                railMinimizeHost?.release(minimizeKey)
+            }
+        }
+
+        BackHandler(enabled = isSideBySideOpen) {
+            latestOnDismiss()
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    if (isSideBySideOpen &&
+                        overlayHost?.hasActiveOverlays != true &&
+                        event.type == KeyEventType.KeyUp &&
+                        event.key == Key.Escape
+                    ) {
+                        latestOnDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -137,7 +183,7 @@ fun OrangeSupportingPaneLayout(
                 movableMain()
             }
             AnimatedVisibility(
-                visible = showSupportingPane && mode == OrangeSupportingPaneMode.SideBySide,
+                visible = isSideBySideOpen,
                 enter = fadeIn(tween(180)) + expandHorizontally(
                     expandFrom = Alignment.End,
                     animationSpec = OrangeMotion.snappySpring(),
@@ -153,7 +199,7 @@ fun OrangeSupportingPaneLayout(
                 } else {
                     WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
                 }
-                // 使用 union 避免打孔屏上 displayCutout.top 与 statusBars.top 叠加双倍顶部留白
+                // 使用 union 避免打孔屏与软键盘叠加双倍留白
                 val dockedInsets = WindowInsets.displayCutout.only(cutoutSides)
                     .let { insets ->
                         if (suppressStatusBars) {
@@ -163,13 +209,23 @@ fun OrangeSupportingPaneLayout(
                         }
                     }
                     .union(WindowInsets.navigationBars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
+                    .union(WindowInsets.ime.only(WindowInsetsSides.Bottom))
+                val panelSurfaceMod = if (useGlass) {
+                    Modifier.orangeGlass(
+                        level = OrangeGlassLevel.L4,
+                        shape = RectangleShape,
+                        cornerRadius = 0.dp,
+                    )
+                } else {
+                    Modifier.background(colors.sheetSurface)
+                }
                 Row(modifier = Modifier.fillMaxHeight()) {
                     OrangeVerticalDivider()
                     Column(
                         modifier = Modifier
                             .width(safeSupportingWidth)
                             .fillMaxHeight()
-                            .background(colors.sheetSurface)
+                            .then(panelSurfaceMod)
                             .windowInsetsPadding(dockedInsets),
                     ) {
                         Row(

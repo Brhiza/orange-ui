@@ -1,16 +1,19 @@
 package com.orange.navigation
 
+import android.view.PointerIcon as AndroidPointerIcon
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,9 +57,12 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -91,13 +98,16 @@ enum class OrangeTabletopMode {
     MasterTop,
 }
 
+val LocalOrangeTwoPaneCanSplit = compositionLocalOf<Boolean?> { null }
+
 /**
- * [OrangeTwoPaneLayout] 状态：管理主从分栏比例 [splitFraction] 与详情聚焦全屏态 [isDetailExpanded]。
+ * [OrangeTwoPaneLayout] 状态：管理主从分栏比例 [splitFraction]、详情聚焦全屏态 [isDetailExpanded] 与是否经用户手动拖拽调节 [userResized]。
  */
 @Stable
 class OrangeTwoPaneState(
     initialSplitFraction: Float = 0.4f,
     initialDetailExpanded: Boolean = false,
+    initialUserResized: Boolean = false,
 ) {
     private val defaultSplitFraction: Float = if (initialSplitFraction.isFinite()) {
         initialSplitFraction.coerceIn(0.15f, 0.8f)
@@ -110,6 +120,9 @@ class OrangeTwoPaneState(
 
     var isDetailExpanded: Boolean by mutableStateOf(initialDetailExpanded)
         private set
+
+    var userResized: Boolean by mutableStateOf(initialUserResized)
+        internal set
 
     fun expandDetail() {
         isDetailExpanded = true
@@ -136,18 +149,21 @@ class OrangeTwoPaneState(
 
     fun resetSplitFraction() {
         splitFraction = defaultSplitFraction
+        userResized = false
     }
 
     companion object {
         val Saver: Saver<OrangeTwoPaneState, Any> = listSaver(
-            save = { listOf(it.splitFraction, it.isDetailExpanded, it.defaultSplitFraction) },
+            save = { listOf(it.splitFraction, it.isDetailExpanded, it.defaultSplitFraction, it.userResized) },
             restore = { saved ->
                 val rawSplit = (saved.getOrNull(0) as? Number)?.toFloat() ?: 0.4f
                 val expanded = saved.getOrNull(1) as? Boolean ?: false
                 val rawDefault = (saved.getOrNull(2) as? Number)?.toFloat() ?: rawSplit
+                val resized = saved.getOrNull(3) as? Boolean ?: false
                 OrangeTwoPaneState(
                     initialSplitFraction = rawDefault,
                     initialDetailExpanded = expanded,
+                    initialUserResized = resized,
                 ).apply {
                     if (rawSplit.isFinite()) {
                         splitFraction = rawSplit.coerceIn(0.1f, 0.9f)
@@ -162,10 +178,12 @@ class OrangeTwoPaneState(
 fun rememberOrangeTwoPaneState(
     initialSplitFraction: Float = 0.4f,
     initialDetailExpanded: Boolean = false,
+    initialUserResized: Boolean = false,
 ): OrangeTwoPaneState = rememberSaveable(saver = OrangeTwoPaneState.Saver) {
     OrangeTwoPaneState(
         initialSplitFraction = initialSplitFraction,
         initialDetailExpanded = initialDetailExpanded,
+        initialUserResized = initialUserResized,
     )
 }
 
@@ -185,8 +203,16 @@ private fun isPaneFocusToggleEvent(event: KeyEvent): Boolean =
         !event.isShiftPressed &&
         !event.isMetaPressed
 
+internal fun resolvePaneFocusToggleVisible(
+    containerCanSplit: Boolean?,
+    windowCanFitTwoPane: Boolean,
+    isDetailExpanded: Boolean,
+    showWhenCompact: Boolean,
+): Boolean = showWhenCompact || (containerCanSplit ?: windowCanFitTwoPane) || isDetailExpanded
+
 /**
  * 配套 [OrangeTwoPaneLayout] 的详情聚焦全屏 / 恢复双栏切换按钮。
+ * 在 [OrangeTwoPaneLayout] 内自动依据容器真实 `canSplit` 显隐，避免窄容器出现无效切换钮；独立使用时回退至 `windowInfo.canFitTwoPane()`。
  */
 @Composable
 fun OrangePaneFocusToggleButton(
@@ -195,7 +221,16 @@ fun OrangePaneFocusToggleButton(
     showWhenCompact: Boolean = false,
 ) {
     val windowInfo = OrangeTheme.windowInfo
-    if (!showWhenCompact && !windowInfo.canFitTwoPane() && !state.isDetailExpanded) return
+    val containerCanSplit = LocalOrangeTwoPaneCanSplit.current
+    if (!resolvePaneFocusToggleVisible(
+            containerCanSplit = containerCanSplit,
+            windowCanFitTwoPane = windowInfo.canFitTwoPane(),
+            isDetailExpanded = state.isDetailExpanded,
+            showWhenCompact = showWhenCompact,
+        )
+    ) {
+        return
+    }
     val strings = OrangeTheme.strings
     OrangeButton(
         text = if (state.isDetailExpanded) strings.restoreSplit else strings.focusDetail,
@@ -323,7 +358,6 @@ fun OrangeTwoPaneLayout(
     var containerWindowLeftPx by remember { mutableFloatStateOf(0f) }
     var containerWindowTopPx by remember { mutableFloatStateOf(0f) }
     var containerPositioned by remember { mutableStateOf(false) }
-    var userResized by remember { mutableStateOf(false) }
 
     val latestMasterPane by rememberUpdatedState(masterPane)
     val latestDetailPane by rememberUpdatedState(detailPane)
@@ -413,7 +447,7 @@ fun OrangeTwoPaneLayout(
                 }
             }
         }
-        val focusShortcutModifier = if (windowInfo.canFitTwoPane() || naturalCanSplit || state.isDetailExpanded) {
+        val focusShortcutModifier = if (naturalCanSplit || state.isDetailExpanded) {
             Modifier.onPreviewKeyEvent { event ->
                 if (isPaneFocusToggleEvent(event)) {
                     state.toggleDetailExpanded()
@@ -426,6 +460,8 @@ fun OrangeTwoPaneLayout(
             Modifier
         }
 
+        val providedCanSplit = if (isTabletop) false else naturalCanSplit
+        CompositionLocalProvider(LocalOrangeTwoPaneCanSplit provides providedCanSplit) {
         if (isTabletop) {
             val hingeGap = windowInfo.hinge.hingeHeightDp.coerceAtLeast(OrangeSpacing.HairlineDivider)
             val tabletopTopHeight = if (containerPositioned) {
@@ -479,7 +515,7 @@ fun OrangeTwoPaneLayout(
             val safeMinDetail = minDetailWidth.coerceAtLeast(0.dp)
             val cappedMasterWidth = when {
                 hingeAlignedMasterWidth != null -> hingeAlignedMasterWidth
-                resizable && userResized -> {
+                resizable && state.userResized -> {
                     val minBound = safeMinMaster.coerceAtMost(usableWidth)
                     val maxBound = (usableWidth - safeMinDetail).coerceAtLeast(minBound)
                     (usableWidth * effectiveSplit).coerceIn(minBound, maxBound)
@@ -528,10 +564,11 @@ fun OrangeTwoPaneLayout(
                     val handleWidth = 16.dp
                     val interactionSource = remember { MutableInteractionSource() }
                     val isHovered by interactionSource.collectIsHoveredAsState()
+                    val isFocused by interactionSource.collectIsFocusedAsState()
                     var isDragging by remember { mutableStateOf(false) }
                     var dragRawFraction by remember { mutableFloatStateOf(effectiveSplit) }
                     var lastSnappedPoint by remember { mutableStateOf<Float?>(null) }
-                    val isActive = isDragging || isHovered
+                    val isActive = isDragging || isHovered || isFocused
                     val pillWidth by animateDpAsState(
                         targetValue = if (isActive) 4.dp else 3.dp,
                         animationSpec = tween(durationMillis = 120),
@@ -545,7 +582,7 @@ fun OrangeTwoPaneLayout(
                     val pillColor by animateColorAsState(
                         targetValue = when {
                             isDragging -> colors.actionLink
-                            isHovered -> colors.actionLink.copy(alpha = 0.85f)
+                            isHovered || isFocused -> colors.actionLink.copy(alpha = 0.85f)
                             else -> colors.textTertiary.copy(alpha = 0.45f)
                         },
                         animationSpec = tween(durationMillis = 120),
@@ -583,21 +620,48 @@ fun OrangeTwoPaneLayout(
                             }
                             nextRaw
                         }
-                        userResized = true
+                        state.userResized = true
                         state.updateSplitFraction(targetFraction, latestMinSplit, latestMaxSplit)
                     }
 
+                    val context = LocalContext.current
+                    val resizePointerIcon = remember(context) {
+                        PointerIcon(
+                            AndroidPointerIcon.getSystemIcon(
+                                context,
+                                AndroidPointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW,
+                            ),
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .offset { IntOffset((resolvedMasterPx - halfHandlePx).roundToInt(), 0) }
                             .width(handleWidth)
                             .fillMaxHeight()
+                            .pointerHoverIcon(resizePointerIcon)
                             .hoverable(interactionSource)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                val step = if (event.isShiftPressed) 0.05f else 0.02f
+                                val direction = when (event.key) {
+                                    Key.DirectionLeft -> if (latestIsRtl) 1f else -1f
+                                    Key.DirectionRight -> if (latestIsRtl) -1f else 1f
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                state.userResized = true
+                                state.updateSplitFraction(
+                                    fraction = state.splitFraction + direction * step,
+                                    minFraction = latestMinSplit,
+                                    maxFraction = latestMaxSplit,
+                                )
+                                haptics.perform(OrangeHapticType.SegmentTick)
+                                true
+                            }
+                            .focusable(interactionSource = interactionSource)
                             .pointerInput(state) {
                                 detectTapGestures(
                                     onDoubleTap = {
-                                        userResized = false
                                         lastSnappedPoint = null
                                         state.resetSplitFraction()
                                         haptics.perform(OrangeHapticType.Tick)
@@ -621,8 +685,7 @@ fun OrangeTwoPaneLayout(
                             .semantics {
                                 contentDescription = strings.resizeDivider
                                 stateDescription = "${(effectiveSplit * 100).roundToInt()}%"
-                                onClick(label = "重置分栏比例") {
-                                    userResized = false
+                                onClick(label = strings.resetSplitRatio) {
                                     state.resetSplitFraction()
                                     true
                                 }
@@ -666,6 +729,7 @@ fun OrangeTwoPaneLayout(
                     movableMaster()
                 }
             }
+        }
         }
     }
 }

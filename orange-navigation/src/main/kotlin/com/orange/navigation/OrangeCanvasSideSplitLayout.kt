@@ -40,7 +40,7 @@ internal fun resolveSidePanelWidth(
     return if (safeSide + railReserve + minCanvasWidth <= availableWidth) {
         safeSide
     } else {
-        safeSide.coerceAtMost(maxOf(maxForPanel, softCap)).coerceAtMost(availableWidth)
+        safeSide.coerceAtMost(minOf(maxForPanel, softCap)).coerceAtMost(availableWidth)
     }
 }
 

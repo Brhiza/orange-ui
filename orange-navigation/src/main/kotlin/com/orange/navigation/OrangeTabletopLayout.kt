@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,10 +43,8 @@ internal fun shouldActivateTabletop(
     minPaneHeight: Dp,
     enableTabletop: Boolean,
 ): Dp? {
-    if (!enableTabletop) return null
-    val isHorizontalTabletop = posture == OrangeFoldPosture.TABLETOP ||
-        (hinge.isSeparating && hinge.orientation == OrangeHingeOrientation.HORIZONTAL)
-    if (!isHorizontalTabletop) return null
+    if (!enableTabletop || posture != OrangeFoldPosture.TABLETOP) return null
+    if (!hinge.isSeparating || hinge.orientation != OrangeHingeOrientation.HORIZONTAL) return null
     val safeMinPane = minPaneHeight.coerceAtLeast(0.dp)
     val hingeGap = hinge.hingeHeightDp.coerceAtLeast(0.dp)
     val topHeight = hinge.boundsTopDp - containerTopDp
@@ -73,10 +72,19 @@ fun OrangeTabletopLayout(
     var containerWindowTopPx by remember { mutableFloatStateOf(0f) }
     var containerPositioned by remember { mutableStateOf(false) }
 
+    val stateHolder = rememberSaveableStateHolder()
     val latestTop by rememberUpdatedState(topContent)
     val latestBottom by rememberUpdatedState(bottomContent)
-    val movableTop = remember { movableContentOf { latestTop() } }
-    val movableBottom = remember { movableContentOf { latestBottom() } }
+    val movableTop = remember(stateHolder) {
+        movableContentOf {
+            stateHolder.SaveableStateProvider("top") { latestTop() }
+        }
+    }
+    val movableBottom = remember(stateHolder) {
+        movableContentOf {
+            stateHolder.SaveableStateProvider("bottom") { latestBottom() }
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -131,7 +139,9 @@ fun OrangeTabletopLayout(
             }
         } else if (flatContent != null) {
             Box(modifier = Modifier.fillMaxSize()) {
-                flatContent()
+                stateHolder.SaveableStateProvider("flat") {
+                    flatContent()
+                }
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -147,7 +157,9 @@ fun OrangeTabletopLayout(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    movableBottom()
+                    CompositionLocalProvider(LocalOrangeSuppressStatusBarsPadding provides true) {
+                        movableBottom()
+                    }
                 }
             }
         }

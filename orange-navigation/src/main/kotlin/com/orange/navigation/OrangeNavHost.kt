@@ -276,12 +276,13 @@ fun <T : Any> OrangeNavHost(
 ) {
     val stateHolder = rememberSaveableStateHolder()
     val layoutDirection = LocalLayoutDirection.current
-    val seenIds = remember(stateHolder) { mutableSetOf<Long>() }
-    var predictiveProgress by remember { mutableFloatStateOf(0f) }
-    var predictiveEdgeSign by remember { mutableFloatStateOf(1f) }
-    var isPredictiveGesture by remember { mutableStateOf(false) }
-    var committedProgress by remember { mutableFloatStateOf(0f) }
-    var committedEdgeSign by remember { mutableFloatStateOf(1f) }
+    val seenIds = remember(state, stateHolder) { mutableSetOf<Long>() }
+    var predictiveProgress by remember(state) { mutableFloatStateOf(0f) }
+    var predictiveEdgeSign by remember(state) { mutableFloatStateOf(1f) }
+    var isPredictiveGesture by remember(state) { mutableStateOf(false) }
+    var committedProgress by remember(state) { mutableFloatStateOf(0f) }
+    var committedEdgeSign by remember(state) { mutableFloatStateOf(1f) }
+    var committedPreviewEntry by remember(state) { mutableStateOf<OrangeNavEntry<T>?>(null) }
     val previewShape = remember { G2RoundedCornerShape(24.dp) }
 
     val transition = updateTransition(
@@ -299,6 +300,14 @@ fun <T : Any> OrangeNavHost(
         seenIds.addAll(currentIds)
         seenIds.add(transition.currentState.id)
         seenIds.add(transition.targetState.id)
+        if (committedPreviewEntry != null && (
+                isTransitionIdle ||
+                    transition.currentState.id == committedPreviewEntry?.id ||
+                    transition.targetState.id == committedPreviewEntry?.id
+                )
+        ) {
+            committedPreviewEntry = null
+        }
         if (isTransitionIdle) {
             committedProgress = 0f
             val keepIds = HashSet<Long>(currentIds.size + 2).apply {
@@ -325,23 +334,33 @@ fun <T : Any> OrangeNavHost(
             }
             committedProgress = predictiveProgress
             committedEdgeSign = predictiveEdgeSign
+            committedPreviewEntry = previousEntry
             state.pop()
         } catch (_: CancellationException) {
             committedProgress = 0f
+            committedPreviewEntry = null
         } finally {
             isPredictiveGesture = false
             predictiveProgress = 0f
         }
     }
 
-    val previousInTransition = previousEntry != null && (
-        transition.currentState.id == previousEntry.id ||
-            transition.targetState.id == previousEntry.id
+    val candidatePreview = if (isPredictiveGesture) {
+        previousEntry
+    } else {
+        committedPreviewEntry?.takeIf { preview -> entries.any { it.id == preview.id } }
+    }
+    val candidateInTransition = candidatePreview != null && (
+        transition.currentState.id == candidatePreview.id ||
+            transition.targetState.id == candidatePreview.id
         )
-    val previewEntry = if (isPredictiveGesture && previousEntry != null && !previousInTransition) previousEntry else null
+    val isCommitHandoffFrame = !isPredictiveGesture && candidatePreview != null && !candidateInTransition && committedProgress > 0f
+    val previewEntry = if (candidatePreview != null && !candidateInTransition) candidatePreview else null
+    val activePreviewProgress = if (isPredictiveGesture) predictiveProgress else committedProgress
+    val activePreviewEdgeSign = if (isPredictiveGesture) predictiveEdgeSign else committedEdgeSign
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 预测性返回期间在底层绘制上一页预览，仅当上一页未处于 AnimatedContent 过渡中时挂载以防重复 key
+        // 预测性返回期间与提交交接首帧在底层绘制上一页预览，仅当其未处于 AnimatedContent 过渡中时挂载以防重复 key
         if (previewEntry != null) {
             key(previewEntry.id) {
                 Box(
@@ -349,7 +368,7 @@ fun <T : Any> OrangeNavHost(
                         .fillMaxSize()
                         .clearAndSetSemantics {}
                         .graphicsLayer {
-                            translationX = -size.width * 0.22f * predictiveEdgeSign * (1f - predictiveProgress)
+                            translationX = -size.width * 0.22f * activePreviewEdgeSign * (1f - activePreviewProgress)
                         }
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
@@ -365,7 +384,7 @@ fun <T : Any> OrangeNavHost(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.22f * (1f - predictiveProgress))),
+                            .background(Color.Black.copy(alpha = 0.22f * (1f - activePreviewProgress))),
                     )
                 }
             }
@@ -376,12 +395,13 @@ fun <T : Any> OrangeNavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    if (isPredictiveGesture && previousEntry != null) {
-                        val scale = 1f - 0.08f * predictiveProgress
+                    val showGestureTransform = (isPredictiveGesture && previousEntry != null) || isCommitHandoffFrame
+                    if (showGestureTransform) {
+                        val scale = 1f - 0.08f * activePreviewProgress
                         scaleX = scale
                         scaleY = scale
-                        translationX = size.width * 0.16f * predictiveEdgeSign * predictiveProgress
-                        clip = predictiveProgress > 0.01f
+                        translationX = size.width * 0.16f * activePreviewEdgeSign * activePreviewProgress
+                        clip = activePreviewProgress > 0.01f
                         shape = previewShape
                     }
                 },

@@ -20,14 +20,17 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -100,6 +103,7 @@ fun rememberOrangeDrawerState(initialOpen: Boolean = false): OrangeDrawerState =
 
 /**
  * OriginOS 7 模态玻璃侧滑抽屉（支持左右侧停靠、RTL、外边缘挖孔避让、状态恢复、同步拖拽与速度抛滑关闭）。
+ * 默认开启内容区纵向滚动（[scrollable] = true）防止小屏或软键盘弹出时裁切导航项；若内部自带 `LazyColumn`，请传 `scrollable = false`。
  */
 @Composable
 fun OrangeModalDrawer(
@@ -109,6 +113,7 @@ fun OrangeModalDrawer(
     gesturesEnabled: Boolean = true,
     scrimDismissable: Boolean = true,
     dismissOnBackPress: Boolean = scrimDismissable,
+    scrollable: Boolean = true,
     drawerContent: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -201,7 +206,7 @@ fun OrangeModalDrawer(
                             useLiveBackdrop = useLiveBackdrop,
                         )
                         .semantics {
-                            paneTitle = "侧边导航抽屉"
+                            paneTitle = strings.sideNavDrawer
                             isTraversalGroup = true
                         }
                         .clickable(
@@ -269,15 +274,24 @@ fun OrangeModalDrawer(
                                 },
                             )
                         }
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(outerCutoutSides))
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .imePadding(),
+                        .windowInsetsPadding(
+                            WindowInsets.displayCutout.only(outerCutoutSides)
+                                .union(WindowInsets.statusBars)
+                                .union(WindowInsets.navigationBars)
+                                .union(WindowInsets.ime),
+                        ),
                 ) {
                     Column(
                         modifier = Modifier
                             .width(drawerWidth)
                             .fillMaxHeight()
+                            .then(
+                                if (scrollable) {
+                                    Modifier.verticalScroll(rememberScrollState())
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         content = drawerContent,
                     )
@@ -286,3 +300,25 @@ fun OrangeModalDrawer(
         }
     }
 }
+
+/** Retains the original positional/JVM signature prior to adding `scrollable`. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+@Composable
+fun OrangeModalDrawer(
+    drawerState: OrangeDrawerState,
+    modifier: Modifier = Modifier,
+    side: OrangeRailSide = OrangeRailSide.Start,
+    gesturesEnabled: Boolean = true,
+    scrimDismissable: Boolean = true,
+    dismissOnBackPress: Boolean = scrimDismissable,
+    drawerContent: @Composable ColumnScope.() -> Unit,
+) = OrangeModalDrawer(
+    drawerState = drawerState,
+    modifier = modifier,
+    side = side,
+    gesturesEnabled = gesturesEnabled,
+    scrimDismissable = scrimDismissable,
+    dismissOnBackPress = dismissOnBackPress,
+    scrollable = true,
+    drawerContent = drawerContent,
+)
