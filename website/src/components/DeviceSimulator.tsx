@@ -140,7 +140,7 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
                   <span>Orange UI</span>
                 </div>
                 <div className="mt-0.5 pl-[18px] font-mono text-[10.5px]" style={{ color: simDark ? '#8E93A2' : '#656976' }}>
-                  0.5.0-alpha03
+                  0.5.0-alpha04
                 </div>
               </div>
               <nav className="mt-4 space-y-1">

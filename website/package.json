@@ -1,7 +1,7 @@
 {
   "name": "orange-ui-showcase",
   "private": true,
-  "version": "0.5.0-alpha03",
+  "version": "0.5.0-alpha04",
   "type": "module",
   "scripts": {
     "dev": "vite",

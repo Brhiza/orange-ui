@@ -340,7 +340,7 @@ internal fun ComponentsProTab(
             onCycleSpeed = { speedIdx = (speedIdx + 1) % speeds.size },
         )
         OrangeFileTile(
-            fileName = "orange-ui-0.5.0-alpha03.aar",
+            fileName = "orange-ui-0.5.0-alpha04.aar",
             metaLabel = "3.8 MB · Compose Strong Skipping",
             badgeText = "AAR",
             progress = fileProgress,

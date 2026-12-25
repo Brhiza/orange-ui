@@ -21,9 +21,9 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-  implementation("io.github.brhiza:orange-core:0.5.0-alpha03")
-  implementation("io.github.brhiza:orange-glass:0.5.0-alpha03")
-  implementation("io.github.brhiza:orange-ui:0.5.0-alpha03")
-  implementation("io.github.brhiza:orange-preference:0.5.0-alpha03")
-  implementation("io.github.brhiza:orange-navigation:0.5.0-alpha03")
+  implementation("io.github.brhiza:orange-core:0.5.0-alpha04")
+  implementation("io.github.brhiza:orange-glass:0.5.0-alpha04")
+  implementation("io.github.brhiza:orange-ui:0.5.0-alpha04")
+  implementation("io.github.brhiza:orange-preference:0.5.0-alpha04")
+  implementation("io.github.brhiza:orange-navigation:0.5.0-alpha04")
 }`

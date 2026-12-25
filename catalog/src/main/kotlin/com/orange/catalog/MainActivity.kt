@@ -241,7 +241,7 @@ private fun OrangeCatalogRoot(
                     )
                 }
                 BasicText(
-                    text = "OriginOS 7 · 0.5.0-alpha03",
+                    text = "OriginOS 7 · 0.5.0-alpha04",
                     style = TextStyle(
                         color = colors.textSecondary,
                         fontSize = 12.sp,

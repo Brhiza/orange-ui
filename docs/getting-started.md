@@ -39,11 +39,11 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("io.github.brhiza:orange-core:0.5.0-alpha03")
-    implementation("io.github.brhiza:orange-glass:0.5.0-alpha03")
-    implementation("io.github.brhiza:orange-ui:0.5.0-alpha03")
-    implementation("io.github.brhiza:orange-preference:0.5.0-alpha03")
-    implementation("io.github.brhiza:orange-navigation:0.5.0-alpha03")
+    implementation("io.github.brhiza:orange-core:0.5.0-alpha04")
+    implementation("io.github.brhiza:orange-glass:0.5.0-alpha04")
+    implementation("io.github.brhiza:orange-ui:0.5.0-alpha04")
+    implementation("io.github.brhiza:orange-preference:0.5.0-alpha04")
+    implementation("io.github.brhiza:orange-navigation:0.5.0-alpha04")
 }
 ```
 
@@ -57,7 +57,7 @@ cd orange-ui
 ./gradlew publishToMavenLocal
 ```
 
-然后在消费项目的 `settings.gradle.kts` 中加入 `mavenLocal()`，依赖坐标为 `io.github.brhiza:orange-{core,glass,ui,preference,navigation}:0.5.0-alpha03`。
+然后在消费项目的 `settings.gradle.kts` 中加入 `mavenLocal()`，依赖坐标为 `io.github.brhiza:orange-{core,glass,ui,preference,navigation}:0.5.0-alpha04`。
 
 ---
 

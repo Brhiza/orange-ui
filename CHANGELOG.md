@@ -4,6 +4,11 @@ All notable changes to **Orange UI（橘子）** are documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0-alpha04] - 2026-12-25
+
+### 顶栏与卡片边界细节修复
+- **紧凑顶栏内边距与卡片可选描边（`orange-ui`）**：对齐紧凑模式 `OrangeTopAppBar` 水平内边距，并为 `OrangeCard` 新增可选 `border` 参数（commit `662424f`）。
+
 ### 对齐 `orange-ui-web` v0.4.0–v0.5.0 视觉与实用能力
 - **深色分段栏高对比与品牌色白字规则（`orange-core` / `orange-ui`）**：`OrangeColorScheme` 新增 `segmentedTrack`、`segmentedPill` 与 `segmentedPillBorder` 令牌并接入 `OrangeSegmentedTabRow`，消除暗黑模式下轨道比滑块更亮的反转问题；`orangeColorSchemeFromSeed` 对齐纯白文字优先策略，蓝/橘/绯红/翠绿/琥珀/紫等饱和品牌色在明暗双态均保持纯白文字且满足 `>= 4.5:1` 文本对比度与 `>= 3.0:1` 深色底面对比度，仅亮黄/浅青等高亮度色切换深黑字。
 - **头像缩写、紧凑指标卡、窄屏表格卡片与瀑布流网格（`orange-ui` / `orange-navigation`）**：`OrangeAvatar` 升级 Unicode/中文末两字缩写提取；`OrangeStatCard` 新增 `compact` 单行紧凑模式与 `emphasizeValue` 主色数值；`OrangeDataTable` 新增 `mobileMode = Table / Auto / Cards` 窄屏堆叠卡片展示（保留排序胶囊条与行点击）；`OrangeAdaptiveColumns` 新增 `masonry` 瀑布流分列与公开 `distributeMasonryColumns(...)`；新增公开组件 `OrangeField` 与 `OrangeScrollStrip`。
