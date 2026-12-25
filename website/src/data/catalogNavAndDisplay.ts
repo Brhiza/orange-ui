@@ -11,7 +11,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeAdaptiveScaffold',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '直板底部胶囊 · 折叠屏侧栏 · 平板常驻宽侧栏，支持 Duo / OS7 原版双风格',
+    summary: '三形态自适应脚手架，支持 Duo 与 OS7 双风格',
     snippet: `OrangeAdaptiveScaffold(
     navItems = items,
     selectedIndex = tab,
@@ -25,7 +25,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangePermanentSidebar',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '平板横屏 (>=900dp) 左侧 224dp 常驻宽侧栏，支持徽标与键鼠悬停',
+    summary: '平板左侧 224dp 常驻宽侧栏，支持徽标与悬停',
     snippet: `OrangePermanentSidebar(
     items = navItems,
     selectedIndex = selectedTab,
@@ -38,7 +38,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeClassicBottomBar / Rail',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: 'OS7 原版通栏贴底栏与折叠屏左侧全高 80dp 窄侧栏',
+    summary: 'OS7 通栏贴底导航与折叠屏 80dp 窄侧栏',
     snippet: `OrangeAdaptiveScaffold(
     navItems = items,
     selectedIndex = tab,
@@ -50,7 +50,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeFloatingBottomBar',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '54dp 手机端悬浮玻璃底栏，支持横向拖选与下滑收纳态',
+    summary: '54dp 悬浮玻璃底栏，支持拖选与下滑收纳',
     snippet: `OrangeFloatingBottomBar(
     items = navItems,
     selectedIndex = selectedTab,
@@ -62,7 +62,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeNavigationRail',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: 'Duo 右侧中下竖向玻璃胶囊，支持纯图标与长按提示',
+    summary: 'Duo 右侧竖向玻璃胶囊，支持纯图标提示',
     snippet: `OrangeNavigationRail(
     items = navItems,
     selectedIndex = selectedTab,
@@ -74,7 +74,7 @@ export const NAV_AND_DISPLAY_COMPONENTS: ComponentSpec[] = [
     name: 'OrangeTwoPaneLayout',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '内容驱动主从双栏（满足最小宽度才分栏），支持专注展开详情、拖拽调宽与默认 Ignore 悬停策略',
+    summary: '内容驱动主从双栏，支持拖拽调宽与专注全屏',
     snippet: `val paneState = rememberOrangeTwoPaneState()
 OrangeTwoPaneLayout(
     showDetailOnCompact = showDetail,
@@ -93,7 +93,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeSupportingPaneLayout',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '主画布 + 按需辅助面板：宽屏并排停靠，展开中等宽自动转侧栏，外屏/矮屏转底部面板',
+    summary: '主画布与辅助面板，宽屏停靠、窄屏转底部',
     snippet: `OrangeSupportingPaneLayout(
     showSupportingPane = inspectorOpen,
     onDismissSupportingPane = { inspectorOpen = false },
@@ -108,7 +108,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeTabletopLayout',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '悬停分屏布局：仅真实 TABLETOP 且上下两区满足最小高度时按折痕拆分，否则保持平铺',
+    summary: '悬停分屏布局，满足折痕与高度才上下拆分',
     snippet: `OrangeTabletopLayout(
     minPaneHeight = 180.dp,
     topContent = { VideoPlayerViewport() },
@@ -120,7 +120,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeAdaptiveColumns',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '内容驱动自适应多列网格（推荐 minItemWidth），也兼容按断点 1 / 2 / 3 列配置',
+    summary: '内容驱动多列网格，兼容 1 / 2 / 3 列布局',
     snippet: `OrangeAdaptiveColumns(
     itemCount = stats.size,
     minItemWidth = 260.dp,
@@ -132,7 +132,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeBreadcrumb',
     module: 'orange-ui',
     category: '导航脚手架',
-    summary: '可横向滚动的路径面包屑导航条，支持点击历史层级回跳',
+    summary: '可横向滚动的路径面包屑，支持点击层级回跳',
     snippet: `OrangeBreadcrumb(
     items = listOf("首页", "模块", "扩展套件"),
     onItemClick = { depth = it + 1 },
@@ -142,7 +142,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeTopAppBar',
     module: 'orange-ui',
     category: '导航脚手架',
-    summary: '支持大标题平滑折叠（28sp 到 18sp）与滚动渐显玻璃',
+    summary: '大标题平滑折叠（28sp→18sp）与滚动玻璃',
     snippet: `OrangeTopAppBar(
     title = "组件库",
     largeTitle = true,
@@ -154,7 +154,7 @@ OrangeTwoPaneLayout(
     name: 'OrangeNavHost',
     module: 'orange-navigation',
     category: '导航脚手架',
-    summary: '视差弹簧导航栈，兼容 Android 14+ 预测性返回手势',
+    summary: '视差弹簧导航栈，兼容预测性返回手势',
     snippet: `val navStack = rememberOrangeNavStack("home")
 OrangeNavHost(navStack = navStack) { route -> Screen(route) }`,
   },

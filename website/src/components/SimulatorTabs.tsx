@@ -16,6 +16,22 @@ const QUALITY_SCALE: Record<GlassQualityMode, { label: string; scale: number; sa
   LOW_POWER: { label: '省电 0.50x', scale: 0.5, satMul: 0.8 },
 }
 
+const GLASS_LAYERS = [
+  { level: 'L0', name: '底色画布', role: '背景容器', blurMul: 0, alphaDelta: 0.24 },
+  { level: 'L1', name: '基础卡片', role: '列表与磁贴', blurMul: 0.6, alphaDelta: 0.08 },
+  { level: 'L2', name: '分组面板', role: '输入框与槽位', blurMul: 0.8, alphaDelta: 0.02 },
+  { level: 'L3', name: '悬浮胶囊', role: '导航与热区钮', blurMul: 1.0, alphaDelta: -0.02 },
+  { level: 'L4', name: '临时浮层', role: '弹窗与操作表', blurMul: 1.15, alphaDelta: -0.06 },
+  { level: 'L5', name: '高光提示', role: '微光状态层', blurMul: 1.3, alphaDelta: -0.1 },
+] as const
+
+function parseRimStrength(rim: string): string {
+  const match = rim.match(/[\d.]+\)$/)
+  if (!match) return '—'
+  const val = parseFloat(match[0].slice(0, -1))
+  return `${Math.round(val * 100)}%`
+}
+
 export function GlassInspectorPanel(props: {
   simDark: boolean
   accent: string
@@ -27,7 +43,6 @@ export function GlassInspectorPanel(props: {
   divider: string
   glassTier: GlassTierSpec
   cornerPx: number
-  onCornerChange: (v: number) => void
   glassQuality: GlassQualityMode
   onGlassQualityChange: (q: GlassQualityMode) => void
   specularEnabled: boolean
@@ -45,7 +60,6 @@ export function GlassInspectorPanel(props: {
     divider,
     glassTier,
     cornerPx,
-    onCornerChange,
     glassQuality,
     onGlassQualityChange,
     specularEnabled,
@@ -55,7 +69,17 @@ export function GlassInspectorPanel(props: {
   } = props
   const qSpec = QUALITY_SCALE[glassQuality]
   const effBlur = glassTier.blurPx > 0 ? Math.round(glassTier.blurPx * qSpec.scale) : 0
+  const effSat = Math.max(1, Number((glassTier.saturate * qSpec.satMul).toFixed(2)))
   const effAlpha = simDark ? glassTier.darkAlpha : glassTier.lightAlpha
+  const rimStrength = parseRimStrength(simDark ? glassTier.rimDark : glassTier.rimLight)
+  const refractionLabel =
+    glassTier.id === 'REAL'
+      ? '1.45x'
+      : glassTier.id === 'NATURAL'
+        ? '1.30x'
+        : glassTier.id === 'SOFT'
+          ? '纯雾化'
+          : '关闭'
 
   return (
     <div className="space-y-3 text-xs">
@@ -66,10 +90,10 @@ export function GlassInspectorPanel(props: {
               参数面板
             </span>
             <span
-              className="rounded-full px-1.5 py-0.5 font-mono text-[10px]"
+              className="rounded-full px-2 py-0.5 text-[10px] font-medium"
               style={{ backgroundColor: `${accent}1A`, color: accent }}
             >
-              Side
+              侧栏停靠
             </span>
           </div>
           {onClose && (
@@ -112,25 +136,6 @@ export function GlassInspectorPanel(props: {
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between" style={{ color: textSecondary }}>
-          <span>G2 圆角</span>
-          <span className="font-mono" style={{ color: textPrimary }}>
-            {cornerPx} dp
-          </span>
-        </div>
-        <input
-          type="range"
-          min={8}
-          max={28}
-          value={cornerPx}
-          aria-label="参数面板圆角曲率"
-          onChange={(e) => onCornerChange(Number(e.target.value))}
-          className="mt-1.5 w-full cursor-pointer"
-          style={{ accentColor: accent }}
-        />
-      </div>
-
       <div className="flex items-center justify-between">
         <span style={{ color: textPrimary }}>边缘镜面高光</span>
         <button
@@ -149,18 +154,56 @@ export function GlassInspectorPanel(props: {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 pt-2 font-mono text-[10px]" style={{ borderTop: `1px solid ${divider}` }}>
-        <div className="rounded-[10px] px-2 py-1.5" style={{ backgroundColor: secondaryBg }}>
-          <div style={{ color: textSecondary }}>Blur</div>
-          <div className="font-semibold" style={{ color: textPrimary }}>
-            {effBlur} dp
+      <div className="pt-2.5" style={{ borderTop: `1px solid ${divider}` }}>
+        <div className="mb-1.5 font-medium" style={{ color: textSecondary }}>
+          光学遥测参数
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+          <div className="rounded-[10px] px-2.5 py-2" style={{ backgroundColor: secondaryBg }}>
+            <div style={{ color: textSecondary }}>模糊半径</div>
+            <div className="mt-0.5 font-mono font-semibold" style={{ color: textPrimary }}>
+              {effBlur} dp
+            </div>
+          </div>
+          <div className="rounded-[10px] px-2.5 py-2" style={{ backgroundColor: secondaryBg }}>
+            <div style={{ color: textSecondary }}>折射强度</div>
+            <div className="mt-0.5 font-mono font-semibold" style={{ color: textPrimary }}>
+              {refractionLabel}
+            </div>
+          </div>
+          <div className="rounded-[10px] px-2.5 py-2" style={{ backgroundColor: secondaryBg }}>
+            <div style={{ color: textSecondary }}>描边强度</div>
+            <div className="mt-0.5 font-mono font-semibold" style={{ color: textPrimary }}>
+              {specularEnabled ? rimStrength : '关闭'}
+            </div>
+          </div>
+          <div className="rounded-[10px] px-2.5 py-2" style={{ backgroundColor: secondaryBg }}>
+            <div style={{ color: textSecondary }}>采样倍率</div>
+            <div className="mt-0.5 font-mono font-semibold" style={{ color: textPrimary }}>
+              {qSpec.scale.toFixed(2)}x
+            </div>
           </div>
         </div>
-        <div className="rounded-[10px] px-2 py-1.5" style={{ backgroundColor: secondaryBg }}>
-          <div style={{ color: textSecondary }}>Alpha</div>
-          <div className="font-semibold" style={{ color: textPrimary }}>
-            {effAlpha.toFixed(2)}
-          </div>
+      </div>
+
+      <div className="space-y-1.5 pt-2 text-[11px]" style={{ borderTop: `1px solid ${divider}` }}>
+        <div className="flex items-center justify-between">
+          <span style={{ color: textSecondary }}>表面透明度</span>
+          <span className="font-mono font-medium" style={{ color: textPrimary }}>
+            {Math.round(effAlpha * 100)}%
+          </span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span style={{ color: textSecondary }}>色彩饱和倍率</span>
+          <span className="font-mono font-medium" style={{ color: textPrimary }}>
+            {effSat.toFixed(2)}x
+          </span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span style={{ color: textSecondary }}>当前 G2 圆角</span>
+          <span className="font-mono font-medium" style={{ color: textPrimary }}>
+            {cornerPx} dp
+          </span>
         </div>
       </div>
     </div>
@@ -253,12 +296,12 @@ export function SimulatorTabs(props: SimTabProps) {
   const divider = simDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,20,35,0.08)'
   const qSpec = QUALITY_SCALE[glassQuality]
 
-  const glassStyle = (alphaDelta = 0): CSSProperties => {
+  const glassStyle = (alphaDelta = 0, blurMul = 1, radiusOverride?: number): CSSProperties => {
     const baseAlpha = simDark ? glassTier.darkAlpha : glassTier.lightAlpha
-    const alpha = Math.min(0.98, Math.max(0.45, baseAlpha + alphaDelta))
+    const alpha = Math.min(0.98, Math.max(0.42, baseAlpha + alphaDelta))
     const bg = simDark ? `rgba(22, 23, 28, ${alpha})` : `rgba(255, 255, 255, ${alpha})`
     const rim = simDark ? glassTier.rimDark : glassTier.rimLight
-    const effBlur = glassTier.blurPx > 0 ? Math.round(glassTier.blurPx * qSpec.scale) : 0
+    const effBlur = glassTier.blurPx > 0 ? Math.round(glassTier.blurPx * qSpec.scale * blurMul) : 0
     const effSat = Math.max(1, Number((glassTier.saturate * qSpec.satMul).toFixed(2)))
     const specularShadow = specularEnabled
       ? simDark
@@ -270,7 +313,7 @@ export function SimulatorTabs(props: SimTabProps) {
       backdropFilter: effBlur > 0 ? `blur(${effBlur}px) saturate(${effSat})` : 'none',
       WebkitBackdropFilter: effBlur > 0 ? `blur(${effBlur}px) saturate(${effSat})` : 'none',
       border: `1px solid ${rim}`,
-      borderRadius: `${cornerPx}px`,
+      borderRadius: `${radiusOverride ?? cornerPx}px`,
       boxShadow: simDark
         ? `0 8px 24px rgba(0,0,0,0.48)${specularShadow}`
         : `0 6px 20px rgba(15,23,42,0.06)${specularShadow}`,
@@ -280,11 +323,15 @@ export function SimulatorTabs(props: SimTabProps) {
   if (tab === 'glass') {
     const showDockedInspector = inspectorOpen && formFactor !== 'phone'
     const effBlur = glassTier.blurPx > 0 ? Math.round(glassTier.blurPx * qSpec.scale) : 0
+    const effSat = Math.max(1, Number((glassTier.saturate * qSpec.satMul).toFixed(2)))
     const stackLayoutClass =
       formFactor === 'phone' || (showDockedInspector && formFactor === 'fold') ? 'space-y-2.5' : 'grid grid-cols-2 gap-2.5'
+    const layerGridClass =
+      formFactor === 'phone' || (showDockedInspector && formFactor === 'fold') ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2'
+    const cornerPct = ((cornerPx - 8) / (28 - 8)) * 100
 
     const mainCanvas = (
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate font-mono text-[11px]" style={{ color: textSecondary }}>
             {glassTier.refractionNote} · {qSpec.label}
@@ -304,12 +351,12 @@ export function SimulatorTabs(props: SimTabProps) {
           </button>
         </div>
 
-        <div style={glassStyle(0.04)} className="p-3.5 transition-[border-radius,background-color] duration-200">
+        <div style={glassStyle(0.04)} className="px-3.5 py-2.5 transition-[border-radius,background-color] duration-200">
           <div className="flex items-center justify-between text-xs font-medium" style={{ color: textSecondary }}>
             <span>界面质感</span>
             <span className="font-mono">{effBlur}dp</span>
           </div>
-          <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-full p-1" style={{ backgroundColor: secondaryBg }}>
+          <div className="mt-1.5 grid grid-cols-4 gap-1 rounded-full p-0.5" style={{ backgroundColor: secondaryBg }}>
             {(['REAL', 'NATURAL', 'SOFT', 'OFF'] as const).map((tierId) => {
               const labelMap = { REAL: '真实', NATURAL: '自然', SOFT: '柔和', OFF: '关闭' }
               const active = glassTier.id === tierId
@@ -318,7 +365,7 @@ export function SimulatorTabs(props: SimTabProps) {
                   key={tierId}
                   type="button"
                   onClick={() => onTierChange(tierId)}
-                  className="rounded-full py-1.5 text-xs font-medium transition-[background-color,color] duration-150"
+                  className="rounded-full py-1 text-xs font-medium transition-[background-color,color] duration-150"
                   style={{
                     backgroundColor: active ? (simDark ? '#2B2C32' : '#FFFFFF') : 'transparent',
                     color: active ? accent : textSecondary,
@@ -330,7 +377,7 @@ export function SimulatorTabs(props: SimTabProps) {
               )
             })}
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs" style={{ color: textSecondary }}>
+          <div className="mt-2 flex items-center justify-between text-xs" style={{ color: textSecondary }}>
             <span>G2 圆角曲率</span>
             <span className="font-mono">{cornerPx} dp</span>
           </div>
@@ -341,12 +388,12 @@ export function SimulatorTabs(props: SimTabProps) {
             value={cornerPx}
             aria-label="G2 圆角曲率"
             onChange={(e) => onCornerChange(Number(e.target.value))}
-            className="mt-1.5 w-full cursor-pointer"
-            style={{ accentColor: accent }}
+            className="orange-range mt-0.5 w-full"
+            style={{ '--range-accent': accent, '--range-pct': `${cornerPct}%` } as CSSProperties}
           />
         </div>
 
-        {/* AtomTile + Glass Stack */}
+        {/* AtomTile + Dual Glass Card */}
         <div className={stackLayoutClass}>
           <div
             role="button"
@@ -359,7 +406,7 @@ export function SimulatorTabs(props: SimTabProps) {
               ...glassStyle(0.02),
               border: `1px solid ${atomActive ? accent : simDark ? glassTier.rimDark : glassTier.rimLight}`,
             }}
-            className="cursor-pointer p-3.5 transition-[border-color] duration-150"
+            className="cursor-pointer px-3 py-2.5 transition-[border-color] duration-150"
           >
             <div className="flex items-center justify-between text-xs">
               <span style={{ color: atomActive ? accent : textSecondary }}>原子磁贴 · AtomTile</span>
@@ -370,22 +417,72 @@ export function SimulatorTabs(props: SimTabProps) {
                 {atomActive ? '高刷' : '标准'}
               </span>
             </div>
-            <div className="mt-1.5 text-lg font-semibold" style={{ color: textPrimary }}>
+            <div className="mt-0.5 text-lg font-semibold leading-tight" style={{ color: textPrimary }}>
               {atomActive ? '120 Hz' : '60 Hz'}
             </div>
-            <div className="mt-0.5 text-[11px]" style={{ color: textSecondary }}>
+            <div className="mt-0.5 text-[10.5px]" style={{ color: textSecondary }}>
               点击切换高刷状态
             </div>
           </div>
 
-          <div style={glassStyle(-0.04)} className="p-3.5">
-            <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
-              L1 / L4 双层液态玻璃
+          <div style={glassStyle(-0.04)} className="flex flex-col justify-between px-3 py-2.5">
+            <div>
+              <div className="flex items-center justify-between text-[12.5px] font-semibold" style={{ color: textPrimary }}>
+                <span>L1 / L4 双层液态玻璃</span>
+                <span className="font-mono text-[10px]" style={{ color: accent }}>
+                  AGSL
+                </span>
+              </div>
+              <div className="mt-0.5 text-[10.5px]" style={{ color: textSecondary }}>
+                折射与镜面随档位实时联动
+              </div>
             </div>
-            <div className="mt-1 text-xs" style={{ color: textSecondary }}>
-              模糊 {effBlur}dp · 饱和 {Math.max(1, Number((glassTier.saturate * qSpec.satMul).toFixed(2)))}x ·{' '}
-              {specularEnabled ? '镜面开启' : '镜面关闭'}
+            <div className="mt-1.5 flex flex-wrap gap-1 font-mono text-[10px]">
+              <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: secondaryBg, color: textPrimary }}>
+                模糊 {effBlur}dp
+              </span>
+              <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: secondaryBg, color: textPrimary }}>
+                饱和 {effSat}x
+              </span>
+              <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: secondaryBg, color: textPrimary }}>
+                {specularEnabled ? '镜面开' : '镜面关'}
+              </span>
             </div>
+          </div>
+        </div>
+
+        {/* L0-L5 Optical Glass Stack Preview */}
+        <div>
+          <div className="mb-1 flex items-center justify-between text-[11px]" style={{ color: textSecondary }}>
+            <span className="font-medium">L0–L5 材质层级预览</span>
+            <span className="font-mono">实时渲染</span>
+          </div>
+          <div className={layerGridClass}>
+            {GLASS_LAYERS.map((layer) => {
+              const layerBlur = layer.blurMul === 0 ? 0 : Math.round(effBlur * layer.blurMul)
+              return (
+                <div
+                  key={layer.level}
+                  style={glassStyle(layer.alphaDelta, layer.blurMul, Math.min(cornerPx, 16))}
+                  className="px-2.5 py-1.5 transition-[border-radius,background-color] duration-200"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10.5px] font-semibold" style={{ color: accent }}>
+                      {layer.level}
+                    </span>
+                    <span className="font-mono text-[10px]" style={{ color: textSecondary }}>
+                      {layerBlur}dp
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium leading-tight" style={{ color: textPrimary }}>
+                    {layer.name}
+                  </div>
+                  <div className="mt-0.5 text-[10px] leading-tight" style={{ color: textSecondary }}>
+                    {layer.role}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>
@@ -396,7 +493,7 @@ export function SimulatorTabs(props: SimTabProps) {
     }
 
     return (
-      <div className={formFactor === 'tablet' ? 'grid grid-cols-[minmax(0,1fr)_240px] gap-3' : 'grid grid-cols-[minmax(0,1fr)_206px] gap-2.5'}>
+      <div className={formFactor === 'tablet' ? 'grid grid-cols-[minmax(0,1fr)_236px] gap-3' : 'grid grid-cols-[minmax(0,1fr)_206px] gap-2.5'}>
         {mainCanvas}
         <aside
           aria-label="参数面板"
@@ -414,7 +511,6 @@ export function SimulatorTabs(props: SimTabProps) {
             divider={divider}
             glassTier={glassTier}
             cornerPx={cornerPx}
-            onCornerChange={onCornerChange}
             glassQuality={glassQuality}
             onGlassQualityChange={onGlassQualityChange}
             specularEnabled={specularEnabled}

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, GripVertical, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Check, ChevronRight, GripVertical, Maximize2, Minimize2, RotateCcw } from 'lucide-react'
 import type { SeedPreset } from '../data/themeAndMedia'
 import type { FormFactor } from './SimulatorTabs'
 
@@ -48,6 +48,9 @@ export function SimulatorSettingsTab(props: {
   const [detailFocused, setDetailFocused] = useState(false)
   const [splitRatio, setSplitRatio] = useState<number>(defaultRatio)
   const [dragging, setDragging] = useState(false)
+  const [hapticsEnabled, setHapticsEnabled] = useState(true)
+  const [reduceMotion, setReduceMotion] = useState(false)
+  const [langLabel, setLangLabel] = useState<'简体中文' | 'English'>('简体中文')
   const splitContainerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -59,6 +62,7 @@ export function SimulatorSettingsTab(props: {
   const clampRatio = (r: number) => Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, r))
   const masterPct = Math.round(splitRatio * 100)
   const detailPct = 100 - masterPct
+  const rangePct = ((masterPct - 30) / (62 - 30)) * 100
 
   const handleDividerPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -78,6 +82,14 @@ export function SimulatorSettingsTab(props: {
     }
     setDragging(false)
   }
+
+  const detailTitle = detailFocused
+    ? '详情专注全屏'
+    : formFactor === 'tablet'
+      ? '双栏可调 · 左 360dp 封顶'
+      : formFactor === 'fold'
+        ? `${masterPct}% / ${detailPct}% 主从双栏`
+        : '直板单栏布局'
 
   const masterContent = (
     <div className="min-w-0 space-y-2.5">
@@ -140,58 +152,150 @@ export function SimulatorSettingsTab(props: {
           })}
         </div>
       </div>
+
+      <div className="rounded-[18px] px-3.5 py-1" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
+        <button
+          type="button"
+          onClick={() => setLangLabel((cur) => (cur === '简体中文' ? 'English' : '简体中文'))}
+          className="flex w-full items-center justify-between py-2.5 text-left"
+        >
+          <span className="text-[13px]" style={{ color: textPrimary }}>
+            界面语言
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs" style={{ color: textSecondary }}>
+            {langLabel}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        </button>
+        <SettingToggleRow
+          title="触感反馈"
+          checked={hapticsEnabled}
+          accent={accent}
+          textPrimary={textPrimary}
+          divider={divider}
+          onToggle={() => setHapticsEnabled((v) => !v)}
+        />
+        <SettingToggleRow
+          title="减弱动态效果"
+          checked={reduceMotion}
+          accent={accent}
+          textPrimary={textPrimary}
+          divider={divider}
+          onToggle={() => setReduceMotion((v) => !v)}
+        />
+        <div
+          className="flex items-center justify-between py-2.5"
+          style={{ borderTop: `1px solid ${divider}` }}
+        >
+          <span className="text-[13px]" style={{ color: textPrimary }}>
+            渲染管线
+          </span>
+          <span className="font-mono text-[11px]" style={{ color: textSecondary }}>
+            AGSL · 120Hz
+          </span>
+        </div>
+      </div>
     </div>
   )
 
+  const effectiveMasterPct = detailFocused ? 0 : masterPct
+  const effectiveDetailPct = detailFocused ? 100 : detailPct
+
   const detailContent = (
-    <div className="min-w-0 rounded-[18px] p-3.5" style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
-          {formFactor === 'tablet' ? '双栏可调 · 左 360dp 封顶' : formFactor === 'fold' ? `${masterPct}:${detailPct} 主从双栏` : '直板单栏布局'}
+    <div
+      className="flex min-w-0 flex-col justify-between rounded-[18px] p-3.5"
+      style={{ backgroundColor: cardBg, border: `1px solid ${divider}` }}
+    >
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[13px] font-semibold" style={{ color: textPrimary }}>
+            {detailTitle}
+          </div>
+          {isSplitCapable && (
+            <button
+              type="button"
+              onClick={() => setDetailFocused((v) => !v)}
+              aria-pressed={detailFocused}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-[background-color,color] duration-150"
+              style={{
+                backgroundColor: detailFocused ? accent : secondaryBg,
+                color: detailFocused ? onAccent : textPrimary,
+              }}
+            >
+              {detailFocused ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+              <span>{detailFocused ? '恢复双栏' : '专注全屏'}</span>
+            </button>
+          )}
         </div>
+
+        <div className="mt-2.5 space-y-1.5 text-xs" style={{ color: textSecondary }}>
+          <div>
+            断点：{formFactor === 'tablet' ? 'EXPANDED >= 900dp' : formFactor === 'fold' ? 'MEDIUM 600–899dp' : 'COMPACT < 600dp'}
+          </div>
+          <div>
+            导航：{formFactor === 'tablet' ? '左侧 224dp 常驻宽侧栏' : formFactor === 'fold' ? '右侧 Duo 竖向胶囊' : '底部 54dp 悬浮胶囊'}
+          </div>
+          <div>
+            策略：{isSplitCapable ? (detailFocused ? '详情专注全屏（Alt+\\ 切换）' : 'OrangeTwoPaneLayout · 可拖拽调宽') : 'OrangeCenteredContent · 表单 560dp'}
+          </div>
+          <div>交互：{formFactor === 'tablet' ? '悬停高亮 · 焦点边框 · Esc 退栈' : '刚度 1500 · 阻尼 0.50'}</div>
+        </div>
+
         {isSplitCapable && (
-          <button
-            type="button"
-            onClick={() => setDetailFocused((v) => !v)}
-            aria-pressed={detailFocused}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-[background-color,color] duration-150"
-            style={{
-              backgroundColor: detailFocused ? accent : secondaryBg,
-              color: detailFocused ? onAccent : textPrimary,
-            }}
-          >
-            {detailFocused ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
-            <span>{detailFocused ? '恢复双栏' : '专注全屏'}</span>
-          </button>
+          <div className="mt-3 pt-2.5" style={{ borderTop: `1px solid ${divider}` }}>
+            <div className="mb-1.5 flex items-center justify-between text-[11px]" style={{ color: textSecondary }}>
+              <span>主从宽度分配</span>
+              <span className="font-mono font-semibold" style={{ color: textPrimary }}>
+                {effectiveMasterPct}% / {effectiveDetailPct}%
+              </span>
+            </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: secondaryBg }}>
+              <div
+                className="h-full transition-[width] duration-150"
+                style={{ width: `${effectiveMasterPct}%`, backgroundColor: accent }}
+              />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+              <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
+                <div style={{ color: textSecondary }}>主栏 Master</div>
+                <div className="font-semibold" style={{ color: textPrimary }}>
+                  {effectiveMasterPct}%
+                </div>
+              </div>
+              <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
+                <div style={{ color: textSecondary }}>详情 Detail</div>
+                <div className="font-semibold" style={{ color: textPrimary }}>
+                  {effectiveDetailPct}%
+                </div>
+              </div>
+            </div>
+          </div>
         )}
       </div>
 
-      <div className="mt-2.5 space-y-1.5 text-xs" style={{ color: textSecondary }}>
-        <div>
-          断点：{formFactor === 'tablet' ? 'EXPANDED >= 900dp' : formFactor === 'fold' ? 'MEDIUM 600–899dp' : 'COMPACT < 600dp'}
-        </div>
-        <div>
-          导航：{formFactor === 'tablet' ? '左侧 224dp 常驻宽侧栏' : formFactor === 'fold' ? '右侧 Duo 竖向胶囊' : '底部 54dp 悬浮胶囊'}
-        </div>
-        <div>
-          策略：{isSplitCapable ? (detailFocused ? '详情专注全屏（Alt+\\ 切换）' : 'OrangeTwoPaneLayout · resizable') : 'OrangeCenteredContent · Form 560dp'}
-        </div>
-        <div>交互：{formFactor === 'tablet' ? '悬停高亮 · 焦点边框 · Esc 退栈' : 'stiffness 1500 · 阻尼 0.50'}</div>
-      </div>
-
       {isSplitCapable && (
-        <div className="mt-3 grid grid-cols-2 gap-1.5 pt-2.5 font-mono text-[10px]" style={{ borderTop: `1px solid ${divider}` }}>
-          <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
-            <div style={{ color: textSecondary }}>Master</div>
-            <div className="font-semibold" style={{ color: textPrimary }}>
-              {detailFocused ? '0%' : `${masterPct}%`}
-            </div>
+        <div className="mt-3 space-y-2 pt-3" style={{ borderTop: `1px solid ${divider}` }}>
+          <div className="text-[11px] font-medium" style={{ color: textSecondary }}>
+            内容宽度与快捷键策略
           </div>
-          <div className="rounded-[10px] px-2.5 py-1.5" style={{ backgroundColor: secondaryBg }}>
-            <div style={{ color: textSecondary }}>Detail</div>
-            <div className="font-semibold" style={{ color: textPrimary }}>
-              {detailFocused ? '100%' : `${detailPct}%`}
-            </div>
+          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+            {[
+              { label: '表单容器', value: '560 dp' },
+              { label: '阅读容器', value: '720 dp' },
+              { label: '专注切换', value: 'Alt + \\' },
+              { label: '重置分栏', value: '双击中线' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between rounded-[10px] px-2.5 py-1.5"
+                style={{ backgroundColor: secondaryBg }}
+              >
+                <span style={{ color: textSecondary }}>{item.label}</span>
+                <span className="font-mono font-semibold" style={{ color: textPrimary }}>
+                  {item.value}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -227,8 +331,8 @@ export function SimulatorSettingsTab(props: {
             value={masterPct}
             aria-label="调整分栏比例"
             onChange={(e) => setSplitRatio(clampRatio(Number(e.target.value) / 100))}
-            className="min-w-20 flex-1 cursor-pointer"
-            style={{ accentColor: accent }}
+            className="orange-range min-w-20 flex-1"
+            style={{ '--range-accent': accent, '--range-pct': `${rangePct}%` } as CSSProperties}
           />
           <button
             type="button"
@@ -249,7 +353,7 @@ export function SimulatorSettingsTab(props: {
         <div
           ref={splitContainerRef}
           className="grid items-stretch"
-          style={{ gridTemplateColumns: `minmax(0, ${splitRatio}fr) 16px minmax(0, ${1 - splitRatio}fr)` }}
+          style={{ gridTemplateColumns: `minmax(0, ${splitRatio}fr) 18px minmax(0, ${1 - splitRatio}fr)` }}
         >
           {masterContent}
           <button
@@ -261,11 +365,19 @@ export function SimulatorSettingsTab(props: {
             onPointerUp={handleDividerPointerUp}
             onPointerCancel={handleDividerPointerUp}
             onDoubleClick={() => setSplitRatio(defaultRatio)}
-            className="group flex cursor-col-resize touch-none items-center justify-center rounded-full"
+            className="group relative flex h-full w-full cursor-col-resize touch-none items-center justify-center"
           >
             <span
-              className="flex h-12 w-3 items-center justify-center rounded-full transition-[background-color] duration-150"
-              style={{ backgroundColor: dragging ? `${accent}33` : secondaryBg }}
+              aria-hidden="true"
+              className="absolute inset-y-1.5 left-1/2 w-px -translate-x-1/2 transition-[background-color] duration-150"
+              style={{ backgroundColor: dragging ? accent : divider }}
+            />
+            <span
+              className="relative z-10 flex h-10 w-3.5 items-center justify-center rounded-full border transition-[border-color,background-color] duration-150"
+              style={{
+                backgroundColor: dragging ? `${accent}24` : cardBg,
+                borderColor: dragging ? accent : divider,
+              }}
             >
               <GripVertical className="h-3 w-3" style={{ color: dragging ? accent : textSecondary }} />
             </span>

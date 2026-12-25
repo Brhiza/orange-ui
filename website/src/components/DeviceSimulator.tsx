@@ -130,11 +130,12 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
           >
             <div>
               <div className="px-2 py-1">
-                <div className="text-sm font-semibold" style={{ color: simDark ? '#F3F4F8' : '#15161A' }}>
-                  🍊 Orange UI
+                <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: simDark ? '#F3F4F8' : '#15161A' }}>
+                  <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+                  <span>Orange UI</span>
                 </div>
-                <div className="text-[11px]" style={{ color: simDark ? '#8E93A2' : '#656976' }}>
-                  v0.5
+                <div className="mt-0.5 pl-[18px] font-mono text-[10.5px]" style={{ color: simDark ? '#8E93A2' : '#656976' }}>
+                  0.5.0-alpha03
                 </div>
               </div>
               <nav className="mt-4 space-y-1">
@@ -320,7 +321,6 @@ export function DeviceSimulator(props: DeviceSimulatorProps) {
             divider={divider}
             glassTier={glassTier}
             cornerPx={cornerPx}
-            onCornerChange={setCornerPx}
             glassQuality={glassQuality}
             onGlassQualityChange={setGlassQuality}
             specularEnabled={specularEnabled}

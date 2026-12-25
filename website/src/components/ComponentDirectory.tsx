@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy, Search } from 'lucide-react'
 import { COMPONENT_LIST, GRADLE_SNIPPET, type ComponentSpec } from '../data/componentCatalog'
 
@@ -16,6 +16,20 @@ export function ComponentDirectory() {
   const [query, setQuery] = useState('')
   const [selectedName, setSelectedName] = useState(COMPONENT_LIST[0].name)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [showRightFade, setShowRightFade] = useState(false)
+  const tabsScrollRef = useRef<HTMLDivElement>(null)
+
+  const updateTabFade = useCallback(() => {
+    const el = tabsScrollRef.current
+    if (!el) return
+    setShowRightFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 4)
+  }, [])
+
+  useEffect(() => {
+    updateTabFade()
+    window.addEventListener('resize', updateTabFade)
+    return () => window.removeEventListener('resize', updateTabFade)
+  }, [updateTabFade])
 
   const normalized = query.trim().toLowerCase()
   const filtered = COMPONENT_LIST.filter((c) => {
@@ -44,12 +58,12 @@ export function ComponentDirectory() {
   }
 
   return (
-    <section id="components" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <section id="components" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">全量组件与模块目录</h2>
           <p className="mt-1 text-sm text-[var(--orange-text-secondary)]">
-            5 个独立库模块 · 179/179 命名组件可跳过（Strong Skipping）
+            5 个独立库模块 · 189/189 命名组件可跳过（Strong Skipping）
           </p>
         </div>
 
@@ -66,35 +80,46 @@ export function ComponentDirectory() {
         </label>
       </div>
 
-      {/* Category Tabs */}
-      <div
-        role="tablist"
-        aria-label="组件分类"
-        className="mb-6 flex gap-1 overflow-x-auto border-b border-[var(--orange-divider)]"
-      >
-        {CATEGORIES.map((cat) => {
-          const selected = category === cat
-          return (
-            <button
-              key={cat}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setCategory(cat)}
-              className="orange-tab-btn shrink-0 px-3.5 py-2.5 text-sm font-medium transition-[color] duration-150"
-              style={{
-                color: selected ? 'var(--orange-text)' : 'var(--orange-text-secondary)',
-              }}
-            >
-              {cat}
-            </button>
-          )
-        })}
+      {/* Category Tabs with right-edge gradient fade cue */}
+      <div className="relative mb-6">
+        <div
+          ref={tabsScrollRef}
+          onScroll={updateTabFade}
+          role="tablist"
+          aria-label="组件分类"
+          className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--orange-divider)] pr-8"
+        >
+          {CATEGORIES.map((cat) => {
+            const selected = category === cat
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setCategory(cat)}
+                className="orange-tab-btn shrink-0 px-3.5 py-2.5 text-sm font-medium transition-[color] duration-150"
+                style={{
+                  color: selected ? 'var(--orange-text)' : 'var(--orange-text-secondary)',
+                }}
+              >
+                {cat}
+              </button>
+            )
+          })}
+        </div>
+        {showRightFade && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 bottom-px w-12"
+            style={{ background: 'linear-gradient(to left, var(--orange-page) 20%, transparent)' }}
+          />
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         {/* Component Grid */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {filtered.map((item) => {
             const active = activeSpec.name === item.name
             return (
@@ -109,15 +134,15 @@ export function ComponentDirectory() {
                   boxShadow: 'var(--orange-shadow-card)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-sm font-semibold text-[var(--orange-text)]">
+                <div>
+                  <div className="font-mono text-[13px] font-semibold leading-snug text-[var(--orange-text)] [overflow-wrap:anywhere]">
                     {item.name}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] text-[var(--orange-text-muted)]">
+                  </div>
+                  <div className="mt-1.5 inline-flex rounded-full bg-[var(--orange-surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[var(--orange-text-secondary)]">
                     {item.module}
-                  </span>
+                  </div>
                 </div>
-                <div className="mt-1.5 text-xs leading-relaxed text-[var(--orange-text-secondary)]">
+                <div className="mt-2.5 text-xs leading-relaxed text-[var(--orange-text-secondary)]">
                   {item.summary}
                 </div>
               </button>
@@ -130,52 +155,54 @@ export function ComponentDirectory() {
           )}
         </div>
 
-        {/* Code Preview + Install */}
-        <div className="space-y-4 lg:col-span-5">
+        {/* Sticky Code Preview + Install */}
+        <div className="space-y-4 self-start lg:sticky lg:top-20">
           <div
             className="rounded-[20px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] p-4"
             style={{ boxShadow: 'var(--orange-shadow-card)' }}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-mono text-sm font-semibold text-[var(--orange-text)]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-mono text-sm font-semibold leading-snug text-[var(--orange-text)] [overflow-wrap:anywhere]">
                   {activeSpec.name}
                 </div>
-                <div className="text-xs text-[var(--orange-text-secondary)]">{activeSpec.module}</div>
+                <div className="mt-1 inline-flex rounded-full bg-[var(--orange-surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--orange-text-secondary)]">
+                  {activeSpec.module}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => copyText('comp', activeSpec.snippet)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--orange-surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--orange-text)]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--orange-surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--orange-text)]"
               >
                 {copiedId === 'comp' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedId === 'comp' ? '已复制' : '复制示例'}
               </button>
             </div>
-            <pre className="mt-3 overflow-x-auto rounded-[14px] bg-[var(--orange-surface-tertiary)] p-3.5 font-mono text-xs leading-relaxed text-[var(--orange-text)]">
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-[14px] bg-[var(--orange-surface-tertiary)] p-3 font-mono text-[10.5px] leading-[1.6] text-[var(--orange-text)] [overflow-wrap:anywhere]">
               <code>{activeSpec.snippet}</code>
             </pre>
           </div>
 
           <div
             id="install"
-            className="rounded-[20px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] p-4"
+            className="scroll-mt-20 rounded-[20px] border border-[var(--orange-card-border)] bg-[var(--orange-surface)] p-4"
             style={{ boxShadow: 'var(--orange-shadow-card)' }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-semibold text-[var(--orange-text)]">
                 Gradle 接入（GitHub Pages Maven）
               </div>
               <button
                 type="button"
                 onClick={() => copyText('gradle', GRADLE_SNIPPET)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--orange-surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--orange-text)]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--orange-surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--orange-text)]"
               >
                 {copiedId === 'gradle' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedId === 'gradle' ? '已复制' : '复制依赖'}
               </button>
             </div>
-            <pre className="mt-3 overflow-x-auto rounded-[14px] bg-[var(--orange-surface-tertiary)] p-3.5 font-mono text-xs leading-relaxed text-[var(--orange-text)]">
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-[14px] bg-[var(--orange-surface-tertiary)] p-3 font-mono text-[10.5px] leading-[1.6] text-[var(--orange-text)] [overflow-wrap:anywhere]">
               <code>{GRADLE_SNIPPET}</code>
             </pre>
           </div>

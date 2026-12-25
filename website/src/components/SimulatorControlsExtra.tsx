@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Minus, Plus, Search, Send, Sparkles, Square, Star, X } from 'lucide-react'
 import { SimulatorOverlaysPanel } from './SimulatorControlsPickers'
 import { SimulatorProMedia } from './SimulatorProMedia'
@@ -212,8 +212,8 @@ export function SimulatorControlsTab(props: ControlsExtraProps) {
                   value={sliderVal}
                   aria-label="范围下限"
                   onChange={(e) => onSliderChange(Number(e.target.value))}
-                  className="w-full cursor-pointer"
-                  style={{ accentColor: accent }}
+                  className="orange-range w-full"
+                  style={{ '--range-accent': accent, '--range-pct': `${Math.max(0, Math.min(100, ((sliderVal - 10) / 50) * 100))}%` } as CSSProperties}
                 />
                 <input
                   type="range"
@@ -222,8 +222,8 @@ export function SimulatorControlsTab(props: ControlsExtraProps) {
                   value={rangeEnd}
                   aria-label="范围上限"
                   onChange={(e) => setRangeEnd(Number(e.target.value))}
-                  className="w-full cursor-pointer"
-                  style={{ accentColor: accent }}
+                  className="orange-range w-full"
+                  style={{ '--range-accent': accent, '--range-pct': `${Math.max(0, Math.min(100, ((rangeEnd - 61) / 39) * 100))}%` } as CSSProperties}
                 />
               </div>
             </div>
