@@ -130,6 +130,7 @@ fun ComponentsScreen(
     val bottomPad = contentPadding.calculateBottomPadding()
     val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
     val useWideTabletTabs = windowInfo.usePermanentSidebar && (tabIndex == 1 || tabIndex == 4)
+    val tabletFabEndClearance = if (windowInfo.usePermanentSidebar) 64.dp else 0.dp
 
     Box(
         modifier = Modifier
@@ -168,7 +169,7 @@ fun ComponentsScreen(
                         .verticalScroll(scrollState)
                         .padding(
                             start = startPad + windowInfo.adaptiveSpec.horizontalMargin,
-                            end = endPad + windowInfo.adaptiveSpec.horizontalMargin,
+                            end = endPad + windowInfo.adaptiveSpec.horizontalMargin + tabletFabEndClearance,
                         )
                         .padding(top = topBarHeightDp + 8.dp, bottom = bottomPad + 44.dp),
                 ) {

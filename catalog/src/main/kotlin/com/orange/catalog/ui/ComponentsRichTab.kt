@@ -3,6 +3,7 @@ package com.orange.catalog.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -68,7 +69,13 @@ internal fun ComponentsRichTab(
         OrangePagerIndicator(pageCount = channels.size, currentPage = channelIdx)
     }
 
-    OrangeAdaptiveColumns(itemCount = 4) { idx ->
+    OrangeAdaptiveColumns(
+        itemCount = 4,
+        compactColumns = 2,
+        mediumColumns = 2,
+        expandedColumns = 4,
+        equalRowHeight = true,
+    ) { idx ->
         when (idx) {
             0 -> OrangeStatCard(
                 title = "在线节点",
@@ -77,6 +84,7 @@ internal fun ComponentsRichTab(
                 deltaText = "100%",
                 deltaTone = OrangeTagTone.Success,
                 progress = 1f,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             )
             1 -> OrangeStatCard(
                 title = "GPU 负载",
@@ -85,6 +93,7 @@ internal fun ComponentsRichTab(
                 deltaText = "正常",
                 deltaTone = OrangeTagTone.Primary,
                 progress = 0.68f,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             )
             2 -> OrangeStatCard(
                 title = "P99 延迟",
@@ -92,6 +101,7 @@ internal fun ComponentsRichTab(
                 unit = "ms",
                 deltaText = "-3ms",
                 deltaTone = OrangeTagTone.Success,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             )
             else -> OrangeStatCard(
                 title = "待处理告警",
@@ -99,6 +109,7 @@ internal fun ComponentsRichTab(
                 unit = "条",
                 deltaText = "低风险",
                 deltaTone = OrangeTagTone.Warning,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             )
         }
     }

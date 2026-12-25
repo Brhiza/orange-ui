@@ -329,7 +329,7 @@ fun SettingsDemoScreen(
                     "G2 切入角 / 圆弧角" to "25° / 40°",
                 )
                 val runtimeSpecs = listOf(
-                    "可用宽度" to "${windowInfo.widthDp.value.roundToInt()} dp",
+                    "可用宽度" to "${windowInfo.widthDp.value.roundToInt()}dp",
                     "当前形态" to when {
                         windowInfo.usePermanentSidebar -> "宽屏平板 (常驻侧栏)"
                         windowInfo.useTwoPaneLayout -> "展开大屏 (4:6 双栏)"

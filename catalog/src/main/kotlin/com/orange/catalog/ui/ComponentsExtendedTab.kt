@@ -98,16 +98,16 @@ internal fun ComponentsExtendedTab(
         listOf(
             OrangeTableColumn("模块", width = 132.dp, sortable = true),
             OrangeTableColumn("组件数", width = 90.dp, sortable = true),
-            OrangeTableColumn("稳定性", width = 104.dp),
+            OrangeTableColumn("稳定性", width = 112.dp),
             OrangeTableColumn("状态", width = 88.dp),
         )
     }
     val rawRows = remember {
         listOf(
-            listOf("orange-ui", "55+", "100% Skip", "稳定"),
-            listOf("orange-navigation", "12", "100% Skip", "稳定"),
-            listOf("orange-core", "14", "100% Skip", "稳定"),
-            listOf("orange-preference", "12", "100% Skip", "稳定"),
+            listOf("orange-ui", "55+", "100% 可跳过", "稳定"),
+            listOf("orange-navigation", "12", "100% 可跳过", "稳定"),
+            listOf("orange-core", "14", "100% 可跳过", "稳定"),
+            listOf("orange-preference", "12", "100% 可跳过", "稳定"),
         )
     }
     val sortedRows = remember(rawRows, sortCol, sortDir) {

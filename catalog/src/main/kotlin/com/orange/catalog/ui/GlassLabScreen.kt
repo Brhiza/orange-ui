@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +44,7 @@ import com.orange.core.motion.orangeOverScroll
 import com.orange.core.motion.rememberOrangeTopAppBarScrollBehavior
 import com.orange.core.theme.OrangeTexturedTier
 import com.orange.core.theme.OrangeTheme
+import com.orange.glass.LocalOrangeGlassBackdrop
 import com.orange.glass.LocalOrangeGlassQuality
 import com.orange.glass.OrangeGlassBackdropState
 import com.orange.glass.OrangeGlassLevel
@@ -115,15 +117,17 @@ fun GlassLabScreen(
             OriginBackdropCanvas(isDark = darkTheme, accentColor = colors.primary)
         }
 
-        OrangeSupportingPaneLayout(
-            showSupportingPane = showInspector,
-            onDismissSupportingPane = { showInspector = false },
-            supportingTitle = "光学参数",
-            supportingWidth = 320.dp,
-            minMainWidth = 420.dp,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = startPad, end = endPad),
+        CompositionLocalProvider(LocalOrangeGlassBackdrop provides localBackdrop) {
+            OrangeSupportingPaneLayout(
+                showSupportingPane = showInspector,
+                onDismissSupportingPane = { showInspector = false },
+                supportingTitle = "光学参数",
+                supportingWidth = 320.dp,
+                minMainWidth = 420.dp,
+                useGlass = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = startPad, end = endPad),
             mainContent = {
                 OrangeTabletopLayout(
                     topContent = {
@@ -182,19 +186,21 @@ fun GlassLabScreen(
                                 .padding(top = 12.dp, bottom = bottomPad + 44.dp),
                         ) {
                             OrangeCenteredContent(policy = OrangeContentWidthPolicy.Form) {
-                                GlassQuickControlsCard(
-                                    glassQuality = glassQuality,
-                                    tiers = tiers,
-                                    texturedTier = texturedTier,
-                                    onTexturedTierChange = onTexturedTierChange,
-                                    darkTheme = darkTheme,
-                                    onDarkThemeChange = onDarkThemeChange,
-                                    touchLightEnabled = touchLightEnabled,
-                                    onTouchLightChange = onTouchLightChange,
-                                    cornerDp = cornerDp,
-                                    onCornerDpChange = { cornerDp = it },
-                                    backdropState = null,
-                                )
+                                CompositionLocalProvider(LocalOrangeGlassBackdrop provides null) {
+                                    GlassQuickControlsCard(
+                                        glassQuality = glassQuality,
+                                        tiers = tiers,
+                                        texturedTier = texturedTier,
+                                        onTexturedTierChange = onTexturedTierChange,
+                                        darkTheme = darkTheme,
+                                        onDarkThemeChange = onDarkThemeChange,
+                                        touchLightEnabled = touchLightEnabled,
+                                        onTouchLightChange = onTouchLightChange,
+                                        cornerDp = cornerDp,
+                                        onCornerDpChange = { cornerDp = it },
+                                        backdropState = null,
+                                    )
+                                }
                             }
                         }
                     },
@@ -285,7 +291,7 @@ fun GlassLabScreen(
                     )
                     OrangeListItem(
                         title = "模糊半径",
-                        metaText = "${selectedSpec.blurRadiusDp.roundToInt()} dp",
+                        metaText = "${selectedSpec.blurRadiusDp.roundToInt()}dp",
                     )
                     OrangeDivider()
                     OrangeListItem(
@@ -295,7 +301,7 @@ fun GlassLabScreen(
                     OrangeDivider()
                     OrangeListItem(
                         title = "折射范围",
-                        metaText = "${selectedSpec.refractionRangeDp.roundToInt()} dp",
+                        metaText = "${selectedSpec.refractionRangeDp.roundToInt()}dp",
                     )
                     OrangeDivider()
                     OrangeListItem(
@@ -318,6 +324,7 @@ fun GlassLabScreen(
                 }
             },
         )
+        }
     }
 }
 
@@ -390,7 +397,7 @@ private fun GlassQuickControlsCard(
         }
         Spacer(Modifier.height(10.dp))
         BasicText(
-            text = "G2 圆角：${cornerDp.roundToInt()} dp",
+            text = "G2 圆角：${cornerDp.roundToInt()}dp",
             style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
         )
         OrangeSlider(
