@@ -167,7 +167,7 @@ fun darkOrangeColorScheme(): OrangeColorScheme = OrangeColorScheme(
     focusRing = Color(0xFF7AA2FF),
     hoverOverlay = Color(0x12FFFFFF),
     outline = Color(0x26FFFFFF),
-    segmentedTrack = Color(0x14FFFFFF),
-    segmentedPill = Color(0xFF3F3F46),
-    segmentedPillBorder = Color(0x24FFFFFF),
+    segmentedTrack = Color(0x0FFFFFFF),
+    segmentedPill = Color(0xFF63636E),
+    segmentedPillBorder = Color(0x3DFFFFFF),
 )

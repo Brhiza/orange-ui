@@ -56,11 +56,19 @@ class OrangeDynamicColorTest {
         assertEquals(Color(0xFF0066EE), light.primary)
         assertEquals(Color(0xFF1C6FE6), dark.primary)
 
-        // 深色分段栏选中滑块亮度必须高于轨道（修复对比度反转）
+        // 深色分段栏选中滑块亮度必须高于轨道且具备可读对比度（修复对比度偏低）
         val darkTrackOnCard = dark.segmentedTrack.compositeOver(dark.cardSurface)
         assertTrue(
             "dark segmentedPill should be brighter than track",
             dark.segmentedPill.luminance() > darkTrackOnCard.luminance(),
+        )
+        assertTrue(
+            "dark segmentedPill/track contrast >= 2.2: ${contrastRatio(dark.segmentedPill, darkTrackOnCard)}",
+            contrastRatio(dark.segmentedPill, darkTrackOnCard) >= 2.2f,
+        )
+        assertTrue(
+            "dark textPrimary/segmentedPill contrast >= 4.5: ${contrastRatio(dark.textPrimary.compositeOver(dark.segmentedPill), dark.segmentedPill)}",
+            contrastRatio(dark.textPrimary.compositeOver(dark.segmentedPill), dark.segmentedPill) >= 4.5f,
         )
 
         // 深色 OLED 表面层级严格递增（防止弹出底板/Toast 比卡片更暗）
