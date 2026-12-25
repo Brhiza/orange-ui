@@ -35,6 +35,7 @@ data class OrangeTypography(
         fontSize = 16.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
+        fontFeatureSettings = "tnum",
     ),
     val listTitle: TextStyle = TextStyle(
         fontSize = 15.sp,
@@ -45,16 +46,19 @@ data class OrangeTypography(
         fontSize = 15.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
+        fontFeatureSettings = "tnum",
     ),
     val body: TextStyle = TextStyle(
         fontSize = 15.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     ),
     val listSummary: TextStyle = TextStyle(
         fontSize = 12.sp,
         lineHeight = 17.sp,
         fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     ),
     val sectionHeader: TextStyle = TextStyle(
         fontSize = 12.sp,
@@ -65,36 +69,48 @@ data class OrangeTypography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     ),
     val caption: TextStyle = TextStyle(
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     ),
     val display: TextStyle = TextStyle(
         fontSize = 34.sp,
         lineHeight = 40.sp,
         fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
     ),
     val headline: TextStyle = TextStyle(
         fontSize = 22.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
     ),
     val bodySmall: TextStyle = TextStyle(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     ),
     val label: TextStyle = TextStyle(
         fontSize = 13.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Medium,
+        fontFeatureSettings = "tnum",
     ),
     val code: TextStyle = TextStyle(
         fontSize = 13.sp,
         lineHeight = 19.sp,
         fontWeight = FontWeight.Normal,
         fontFamily = FontFamily.Monospace,
+        fontFeatureSettings = "tnum",
     ),
 )
+
+/**
+ * 为文本样式启用等宽数字特性（`tnum`），避免表格、滑块、仪表盘、计时器与计数器在数值变化时产生抖动。
+ */
+fun TextStyle.withTabularNums(): TextStyle = copy(fontFeatureSettings = "tnum")

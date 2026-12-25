@@ -6,7 +6,7 @@ import androidx.compose.runtime.compositionLocalOf
 /**
  * Orange 组件库共享文案与无障碍描述，支持按语言/品牌通过 [OrangeTheme] 整体覆盖。
  *
- * 带 `%d` 占位符的字段为格式模板，调用方应使用 `String.format(Locale.ROOT, template, ...)` 格式化。
+ * 带 `%d` / `%s` 占位符的字段为格式模板，调用方应使用 `String.format(Locale.ROOT, template, ...)` 格式化。
  */
 @Immutable
 data class OrangeStrings(
@@ -69,6 +69,42 @@ data class OrangeStrings(
     val focusDetail: String = "专注全屏",
     val restoreSplit: String = "恢复双栏",
     val resizeDivider: String = "调整分栏比例",
+    // 扩展无障碍、表单校验、日期时间、颜色与评分文案
+    val expandedState: String = "已展开",
+    val collapsedState: String = "已收起",
+    val swipeDownToClosePanel: String = "向下滑动关闭面板",
+    val generatingReply: String = "正在生成回复",
+    val inputPlaceholder: String = "输入内容...",
+    val expandFullText: String = "展开全文",
+    val getVerificationCode: String = "获取验证码",
+    val noOptions: String = "暂无选项",
+    val notice: String = "公告",
+    val processing: String = "处理中…",
+    val decimalPoint: String = "小数点",
+    val backspace: String = "退格",
+    val indeterminateState: String = "部分选中",
+    val addTagPlaceholder: String = "输入标签并添加",
+    val add: String = "添加",
+    val invalidFormat: String = "输入格式有误",
+    val invalidInput: String = "输入内容无效",
+    val invalidCode: String = "验证码有误",
+    val hour: String = "小时",
+    val minute: String = "分钟",
+    val monthHeaderTemplate: String = "%d 年 %d 月",
+    val dayAccessibilityTemplate: String = "%d年%d月%d日",
+    val weekdaysShort: OrangeImmutableList<String> = orangeImmutableListOf("日", "一", "二", "三", "四", "五", "六"),
+    val sideNavDrawer: String = "侧边导航抽屉",
+    val resetSplitRatio: String = "重置分栏比例",
+    val hue: String = "色相",
+    val saturation: String = "饱和度",
+    val brightness: String = "明度",
+    val alpha: String = "透明度",
+    val ratingStarsTemplate: String = "%s 星",
+    val selectedRange: String = "已选区间",
+    val rangeStart: String = "起始日",
+    val rangeEnd: String = "结束日",
+    val today: String = "今天",
+    val marked: String = "有标记",
 ) {
     companion object {
         /** 默认简体中文文案，与既有组件默认标签及无障碍描述 1:1 保持一致。 */
@@ -128,6 +164,41 @@ data class OrangeStrings(
             focusDetail = "Focus detail",
             restoreSplit = "Restore split",
             resizeDivider = "Resize split pane",
+            expandedState = "Expanded",
+            collapsedState = "Collapsed",
+            swipeDownToClosePanel = "Swipe down to close panel",
+            generatingReply = "Generating reply",
+            inputPlaceholder = "Enter text...",
+            expandFullText = "Show more",
+            getVerificationCode = "Get code",
+            noOptions = "No options",
+            notice = "Notice",
+            processing = "Processing…",
+            decimalPoint = "Decimal point",
+            backspace = "Backspace",
+            indeterminateState = "Partially selected",
+            addTagPlaceholder = "Type tag and add",
+            add = "Add",
+            invalidFormat = "Invalid format",
+            invalidInput = "Invalid input",
+            invalidCode = "Invalid code",
+            hour = "Hour",
+            minute = "Minute",
+            monthHeaderTemplate = "%2\$d/%1\$d",
+            dayAccessibilityTemplate = "%d-%02d-%02d",
+            weekdaysShort = orangeImmutableListOf("S", "M", "T", "W", "T", "F", "S"),
+            sideNavDrawer = "Navigation drawer",
+            resetSplitRatio = "Reset split ratio",
+            hue = "Hue",
+            saturation = "Saturation",
+            brightness = "Brightness",
+            alpha = "Opacity",
+            ratingStarsTemplate = "%s stars",
+            selectedRange = "Selected range",
+            rangeStart = "Start date",
+            rangeEnd = "End date",
+            today = "Today",
+            marked = "Marked",
         )
     }
 }

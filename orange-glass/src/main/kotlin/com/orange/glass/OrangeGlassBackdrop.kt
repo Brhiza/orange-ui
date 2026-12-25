@@ -19,11 +19,14 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalView
 
 internal object OrangeGlassRecordingGuard {
     private val depthLocal = object : ThreadLocal<Int>() {
@@ -42,8 +45,16 @@ internal object OrangeGlassRecordingGuard {
     }
 }
 
+internal fun isCompatibleWindowToken(sourceToken: Any?, targetToken: Any?): Boolean {
+    if (sourceToken == null && targetToken == null) return true
+    if (sourceToken == null || targetToken == null) return false
+    return sourceToken == targetToken
+}
+
 internal class BackdropRecordTracker {
     var hasRecorded: Boolean = false
+        private set
+    var recordVersion: Long = 0L
         private set
     private var recordedBy: Any? = null
     private val firstRecordListeners = LinkedHashSet<() -> Unit>()
@@ -60,6 +71,7 @@ internal class BackdropRecordTracker {
 
     fun markRecorded(source: Any) {
         recordedBy = source
+        recordVersion += 1L
         if (!hasRecorded) {
             hasRecorded = true
             if (firstRecordListeners.isNotEmpty()) {
@@ -70,11 +82,14 @@ internal class BackdropRecordTracker {
         }
     }
 
-    fun clearRecording(source: Any) {
+    fun clearRecording(source: Any): Boolean {
         if (recordedBy === source) {
             recordedBy = null
             hasRecorded = false
+            recordVersion += 1L
+            return true
         }
+        return false
     }
 }
 
@@ -89,11 +104,16 @@ class OrangeGlassBackdropState internal constructor(
     // 严格仅在 onGloballyPositioned 布局阶段更新，避免绘制阶段写入 Snapshot 状态
     internal var sourceOffsetInWindow by mutableStateOf(Offset.Unspecified)
     internal var recordingDepth: Int = 0
+    internal var windowToken: Any? = null
     private val tracker = BackdropRecordTracker()
 
-    // 非 Snapshot 普通标志位，避免在 draw() 中触发 Snapshot 写状态警告与额外重绘帧
+    // 非 Snapshot 普通标志位与版本号，避免在 draw() 中触发 Snapshot 写状态警告与额外重绘帧
     internal val hasRecorded: Boolean
         get() = tracker.hasRecorded
+
+    /** 背景图层成功录制或失效时递增，供消费端跳过无变化的重复离屏回放。 */
+    val recordVersion: Long
+        get() = tracker.recordVersion
 
     internal fun addFirstRecordListener(listener: () -> Unit) = tracker.addFirstRecordListener(listener)
 
@@ -101,7 +121,11 @@ class OrangeGlassBackdropState internal constructor(
 
     internal fun markRecorded(source: Any) = tracker.markRecorded(source)
 
-    internal fun clearRecording(source: Any) = tracker.clearRecording(source)
+    internal fun clearRecording(source: Any) {
+        if (tracker.clearRecording(source)) {
+            windowToken = null
+        }
+    }
 }
 
 val LocalOrangeGlassBackdrop = compositionLocalOf<OrangeGlassBackdropState?> { null }
@@ -167,7 +191,10 @@ private data class OrangeGlassSourceElement(
 private class OrangeGlassSourceNode(
     private var state: OrangeGlassBackdropState,
     private var enabled: Boolean,
-) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+) : Modifier.Node(),
+    CompositionLocalConsumerModifierNode,
+    DrawModifierNode,
+    GlobalPositionAwareModifierNode {
     private var sourcePosition = Offset.Unspecified
 
     fun update(state: OrangeGlassBackdropState, enabled: Boolean) {
@@ -189,7 +216,10 @@ private class OrangeGlassSourceNode(
         val position = coordinates.positionInWindow()
         if (position.isFinite) {
             sourcePosition = position
-            if (enabled) state.sourceOffsetInWindow = position
+            if (enabled) {
+                state.sourceOffsetInWindow = position
+                state.windowToken = currentValueOf(LocalView).windowToken
+            }
         }
     }
 
@@ -204,6 +234,7 @@ private class OrangeGlassSourceNode(
             drawContent()
             return
         }
+        state.windowToken = currentValueOf(LocalView).windowToken
         OrangeGlassRecordingGuard.increment()
         state.recordingDepth += 1
         try {

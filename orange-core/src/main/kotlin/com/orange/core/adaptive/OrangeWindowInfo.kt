@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
@@ -84,19 +83,31 @@ fun classifyOrangeHeight(heightDp: Dp): OrangeHeightClass = when {
     else -> OrangeHeightClass.EXPANDED
 }
 
+private fun resolveOrangeFormFactor(
+    widthDp: Dp,
+    heightDp: Dp,
+    widthClass: OrangeWidthClass,
+    heightClass: OrangeHeightClass,
+): OrangeFormFactor = when {
+    heightClass == OrangeHeightClass.COMPACT -> OrangeFormFactor.PHONE_LANDSCAPE
+    widthClass == OrangeWidthClass.COMPACT -> OrangeFormFactor.PHONE_PORTRAIT
+    (widthDp >= 900.dp && heightDp >= 500.dp) ||
+        (minOf(widthDp, heightDp) >= 600.dp && maxOf(widthDp, heightDp) >= 1000.dp) -> OrangeFormFactor.TABLET
+    else -> OrangeFormFactor.FOLDABLE
+}
+
 fun resolveOrangeAdaptiveSpec(
     widthDp: Dp,
     heightDp: Dp,
     widthClass: OrangeWidthClass,
     heightClass: OrangeHeightClass,
 ): OrangeAdaptiveSpec {
-    val formFactor = when {
-        heightClass == OrangeHeightClass.COMPACT -> OrangeFormFactor.PHONE_LANDSCAPE
-        widthClass == OrangeWidthClass.COMPACT -> OrangeFormFactor.PHONE_PORTRAIT
-        (widthDp >= 900.dp && heightDp >= 500.dp) ||
-            (minOf(widthDp, heightDp) >= 600.dp && maxOf(widthDp, heightDp) >= 1000.dp) -> OrangeFormFactor.TABLET
-        else -> OrangeFormFactor.FOLDABLE
-    }
+    val formFactor = resolveOrangeFormFactor(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        widthClass = widthClass,
+        heightClass = heightClass,
+    )
     val compactHeight = heightClass == OrangeHeightClass.COMPACT
     return when (formFactor) {
         OrangeFormFactor.PHONE_PORTRAIT -> OrangeAdaptiveSpec(
@@ -372,15 +383,30 @@ fun classifyOrangeWindow(
         else -> OrangeWidthClass.EXPANDED
     }
     val heightClass = classifyOrangeHeight(heightDp)
+    val formFactor = resolveOrangeFormFactor(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        widthClass = widthClass,
+        heightClass = heightClass,
+    )
     return OrangeWindowInfo(
         widthDp = widthDp,
         heightDp = heightDp,
         widthClass = widthClass,
-        isFoldInner = widthDp >= 600.dp && heightDp >= 480.dp,
+        isFoldInner = formFactor == OrangeFormFactor.FOLDABLE,
         posture = posture,
         hinge = hinge,
         heightClass = heightClass,
     )
+}
+
+internal fun resolveWindowDensityScale(localDensity: Float, configDensityDpi: Int): Float {
+    val raw = when {
+        localDensity.isFinite() && localDensity > 0f -> localDensity
+        configDensityDpi > 0 -> configDensityDpi / 160f
+        else -> 1f
+    }
+    return raw.coerceAtLeast(0.5f)
 }
 
 @Immutable
@@ -399,11 +425,10 @@ private data class RawHingeMetrics(
 fun rememberOrangeWindowInfo(): OrangeWindowInfo {
     val config = LocalConfiguration.current
     val context = LocalContext.current
-    val fallbackDensity = LocalDensity.current.density
-    val atomicDensity = if (config.densityDpi > 0) config.densityDpi / 160f else fallbackDensity
-    val currentDensity by rememberUpdatedState(atomicDensity)
+    val localDensity = LocalDensity.current.density
+    val densityScale = resolveWindowDensityScale(localDensity, config.densityDpi)
     val activity = remember(context) { context.findOrangeActivity() }
-    var rawHinge by remember { mutableStateOf(RawHingeMetrics()) }
+    var rawHinge by remember(activity) { mutableStateOf(RawHingeMetrics()) }
 
     LaunchedEffect(activity) {
         val host = activity ?: return@LaunchedEffect
@@ -439,15 +464,14 @@ fun rememberOrangeWindowInfo(): OrangeWindowInfo {
             }
     }
 
-    val hingePair = remember(rawHinge, currentDensity) {
-        val scale = currentDensity.coerceAtLeast(0.5f)
+    val hingePair = remember(rawHinge, densityScale) {
         rawHinge.posture to OrangeHingeInfo(
             isSeparating = rawHinge.isSeparating,
             orientation = rawHinge.orientation,
-            hingeWidthDp = (rawHinge.widthPx / scale).dp,
-            hingeHeightDp = (rawHinge.heightPx / scale).dp,
-            boundsLeftDp = (rawHinge.leftPx / scale).dp,
-            boundsTopDp = (rawHinge.topPx / scale).dp,
+            hingeWidthDp = (rawHinge.widthPx / densityScale).dp,
+            hingeHeightDp = (rawHinge.heightPx / densityScale).dp,
+            boundsLeftDp = (rawHinge.leftPx / densityScale).dp,
+            boundsTopDp = (rawHinge.topPx / densityScale).dp,
             isOccluding = rawHinge.isOccluding,
         )
     }
@@ -460,8 +484,7 @@ fun rememberOrangeWindowInfo(): OrangeWindowInfo {
         }
     }
     val (w, h) = if (windowBounds != null && windowBounds.width() > 0 && windowBounds.height() > 0) {
-        val scale = atomicDensity.coerceAtLeast(0.5f)
-        (windowBounds.width() / scale).dp to (windowBounds.height() / scale).dp
+        (windowBounds.width() / densityScale).dp to (windowBounds.height() / densityScale).dp
     } else {
         config.screenWidthDp.dp to config.screenHeightDp.dp
     }

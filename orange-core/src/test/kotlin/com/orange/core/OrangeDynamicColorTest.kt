@@ -56,6 +56,31 @@ class OrangeDynamicColorTest {
         assertEquals(Color(0xFF0066EE), light.primary)
         assertEquals(Color(0xFF1C6FE6), dark.primary)
 
+        // 深色 OLED 表面层级严格递增（防止弹出底板/Toast 比卡片更暗）
+        assertTrue("page < card", dark.pageBackground.luminance() < dark.cardSurface.luminance())
+        assertTrue("card < sheet", dark.cardSurface.luminance() < dark.sheetSurface.luminance())
+        assertTrue("sheet < bottomNav", dark.sheetSurface.luminance() < dark.bottomNavSurface.luminance())
+        assertTrue("bottomNav < dialog", dark.bottomNavSurface.luminance() < dark.dialogSurface.luminance())
+        assertTrue("dialog < toast", dark.dialogSurface.luminance() < dark.toastSurface.luminance())
+        assertTrue("toast < floating", dark.toastSurface.luminance() < dark.floatingSurface.luminance())
+
+        // 深色激活导航胶囊上的蓝字/图标满足 WCAG AA >= 4.5:1
+        val pillOnBottomNav = dark.navSelectionPill.compositeOver(dark.bottomNavSurface)
+        val pillOnPage = dark.navSelectionPill.compositeOver(dark.pageBackground)
+        val pillOnCard = dark.navSelectionPill.compositeOver(dark.cardSurface)
+        assertTrue(
+            "dark actionLink on pill/bottomNav < 4.5: ${contrastRatio(dark.actionLink, pillOnBottomNav)}",
+            contrastRatio(dark.actionLink, pillOnBottomNav) >= 4.5f,
+        )
+        assertTrue(
+            "dark actionLink on pill/page < 4.5: ${contrastRatio(dark.actionLink, pillOnPage)}",
+            contrastRatio(dark.actionLink, pillOnPage) >= 4.5f,
+        )
+        assertTrue(
+            "dark actionLink on pill/card < 4.5: ${contrastRatio(dark.actionLink, pillOnCard)}",
+            contrastRatio(dark.actionLink, pillOnCard) >= 4.5f,
+        )
+
         val customDefault = OrangeColorScheme(
             pageBackground = dark.pageBackground,
             cardSurface = dark.cardSurface,

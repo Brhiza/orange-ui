@@ -1,9 +1,12 @@
 package com.orange.core
 
+import androidx.compose.ui.text.TextStyle
 import com.orange.core.theme.OrangeImmutableList
 import com.orange.core.theme.OrangeStrings
+import com.orange.core.theme.OrangeTypography
 import com.orange.core.theme.orangeImmutableListOf
 import com.orange.core.theme.toOrangeImmutableList
+import com.orange.core.theme.withTabularNums
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
@@ -67,6 +70,40 @@ class OrangeStringsAndCollectionsTest {
         "focusDetail" to focusDetail,
         "restoreSplit" to restoreSplit,
         "resizeDivider" to resizeDivider,
+        "expandedState" to expandedState,
+        "collapsedState" to collapsedState,
+        "swipeDownToClosePanel" to swipeDownToClosePanel,
+        "generatingReply" to generatingReply,
+        "inputPlaceholder" to inputPlaceholder,
+        "expandFullText" to expandFullText,
+        "getVerificationCode" to getVerificationCode,
+        "noOptions" to noOptions,
+        "notice" to notice,
+        "processing" to processing,
+        "decimalPoint" to decimalPoint,
+        "backspace" to backspace,
+        "indeterminateState" to indeterminateState,
+        "addTagPlaceholder" to addTagPlaceholder,
+        "add" to add,
+        "invalidFormat" to invalidFormat,
+        "invalidInput" to invalidInput,
+        "invalidCode" to invalidCode,
+        "hour" to hour,
+        "minute" to minute,
+        "monthHeaderTemplate" to monthHeaderTemplate,
+        "dayAccessibilityTemplate" to dayAccessibilityTemplate,
+        "sideNavDrawer" to sideNavDrawer,
+        "resetSplitRatio" to resetSplitRatio,
+        "hue" to hue,
+        "saturation" to saturation,
+        "brightness" to brightness,
+        "alpha" to alpha,
+        "ratingStarsTemplate" to ratingStarsTemplate,
+        "selectedRange" to selectedRange,
+        "rangeStart" to rangeStart,
+        "rangeEnd" to rangeEnd,
+        "today" to today,
+        "marked" to marked,
     )
 
     @Test
@@ -78,8 +115,12 @@ class OrangeStringsAndCollectionsTest {
         OrangeStrings.English.allFields().forEach { (name, value) ->
             assertTrue("English.$name must not be blank", value.isNotBlank())
         }
-        assertEquals(52, OrangeStrings.Chinese.allFields().size)
-        assertEquals(52, OrangeStrings.English.allFields().size)
+        assertEquals(86, OrangeStrings.Chinese.allFields().size)
+        assertEquals(86, OrangeStrings.English.allFields().size)
+        assertEquals(7, OrangeStrings.Chinese.weekdaysShort.size)
+        assertEquals(7, OrangeStrings.English.weekdaysShort.size)
+        assertTrue(OrangeStrings.Chinese.weekdaysShort.all { it.isNotBlank() })
+        assertTrue(OrangeStrings.English.weekdaysShort.all { it.isNotBlank() })
     }
 
     @Test
@@ -126,6 +167,32 @@ class OrangeStringsAndCollectionsTest {
 
         assertEquals("5 条未读", String.format(Locale.ROOT, zh.unreadCount, 5))
         assertEquals("5 unread", String.format(Locale.ROOT, en.unreadCount, 5))
+
+        assertEquals("2026 年 12 月", String.format(Locale.ROOT, zh.monthHeaderTemplate, 2026, 12))
+        assertEquals("12/2026", String.format(Locale.ROOT, en.monthHeaderTemplate, 2026, 12))
+
+        assertEquals("2026年12月5日", String.format(Locale.ROOT, zh.dayAccessibilityTemplate, 2026, 12, 5))
+        assertEquals("2026-12-05", String.format(Locale.ROOT, en.dayAccessibilityTemplate, 2026, 12, 5))
+
+        assertEquals("4.5 星", String.format(Locale.ROOT, zh.ratingStarsTemplate, "4.5"))
+        assertEquals("4.5 stars", String.format(Locale.ROOT, en.ratingStarsTemplate, "4.5"))
+    }
+
+    @Test
+    fun typographyEnablesTabularNumsForNumericAndBodyStyles() {
+        val type = OrangeTypography()
+        assertEquals("tnum", type.display.fontFeatureSettings)
+        assertEquals("tnum", type.headline.fontFeatureSettings)
+        assertEquals("tnum", type.dialogButton.fontFeatureSettings)
+        assertEquals("tnum", type.button.fontFeatureSettings)
+        assertEquals("tnum", type.body.fontFeatureSettings)
+        assertEquals("tnum", type.bodySmall.fontFeatureSettings)
+        assertEquals("tnum", type.listSummary.fontFeatureSettings)
+        assertEquals("tnum", type.subtitle.fontFeatureSettings)
+        assertEquals("tnum", type.label.fontFeatureSettings)
+        assertEquals("tnum", type.caption.fontFeatureSettings)
+        assertEquals("tnum", type.code.fontFeatureSettings)
+        assertEquals("tnum", TextStyle.Default.withTabularNums().fontFeatureSettings)
     }
 
     @Test

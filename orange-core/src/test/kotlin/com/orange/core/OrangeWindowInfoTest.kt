@@ -17,6 +17,7 @@ import com.orange.core.adaptive.classifyOrangeWindow
 import com.orange.core.adaptive.resolveOrangeAdaptiveSpec
 import com.orange.core.adaptive.resolveOrangeSidePanelWidth
 import com.orange.core.adaptive.resolveOrangeVerticalHingeSafeRegion
+import com.orange.core.adaptive.resolveWindowDensityScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +56,7 @@ class OrangeWindowInfoTest {
 
         val tabletLandscape = classifyOrangeWindow(widthDp = 1280.dp, heightDp = 800.dp)
         assertEquals(OrangeWidthClass.EXPANDED, tabletLandscape.widthClass)
+        assertFalse(tabletLandscape.isFoldInner)
         assertTrue(tabletLandscape.isLargeScreen)
         assertTrue(tabletLandscape.isExpanded)
         assertTrue(tabletLandscape.useNavigationRail)
@@ -162,6 +164,7 @@ class OrangeWindowInfoTest {
 
         val tabletPortrait = classifyOrangeWindow(widthDp = 800.dp, heightDp = 1280.dp)
         assertEquals(OrangeFormFactor.TABLET, tabletPortrait.formFactor)
+        assertFalse(tabletPortrait.isFoldInner)
         assertEquals(OrangeHeightClass.EXPANDED, tabletPortrait.heightClass)
         assertFalse(tabletPortrait.usePermanentSidebar)
         assertEquals(480.dp, tabletPortrait.adaptiveSpec.dialogMaxWidth)
@@ -170,6 +173,7 @@ class OrangeWindowInfoTest {
 
         val tabletLandscape = classifyOrangeWindow(widthDp = 1280.dp, heightDp = 800.dp)
         assertEquals(OrangeFormFactor.TABLET, tabletLandscape.formFactor)
+        assertFalse(tabletLandscape.isFoldInner)
         assertTrue(tabletLandscape.usePermanentSidebar)
         assertEquals(24.dp, tabletLandscape.adaptiveSpec.horizontalMargin)
         assertEquals(980.dp, tabletLandscape.adaptiveSpec.contentMaxWidth)
@@ -609,5 +613,14 @@ class OrangeWindowInfoTest {
                 hinge = centeredHinge,
             ),
         )
+    }
+
+    @Test
+    fun windowDensityScaleUsesLocalDensityWithSafeFallback() {
+        assertEquals(3.25f, resolveWindowDensityScale(localDensity = 3.25f, configDensityDpi = 480), 1e-4f)
+        assertEquals(3.0f, resolveWindowDensityScale(localDensity = Float.NaN, configDensityDpi = 480), 1e-4f)
+        assertEquals(2.5f, resolveWindowDensityScale(localDensity = 0f, configDensityDpi = 400), 1e-4f)
+        assertEquals(1.0f, resolveWindowDensityScale(localDensity = Float.POSITIVE_INFINITY, configDensityDpi = 0), 1e-4f)
+        assertEquals(0.5f, resolveWindowDensityScale(localDensity = 0.1f, configDensityDpi = 160), 1e-4f)
     }
 }

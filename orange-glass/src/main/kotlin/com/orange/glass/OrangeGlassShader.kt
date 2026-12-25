@@ -131,28 +131,149 @@ internal object OrangeGlassShader {
     """
 }
 
+internal fun sanitizeFiniteFloat(value: Float, fallback: Float = 0f): Float =
+    if (value.isFinite()) value else fallback
+
+internal fun sanitizePositiveSizePx(value: Float, fallback: Float = 1f): Float =
+    if (value.isFinite()) value.coerceAtLeast(1f) else fallback
+
+internal fun sanitizeNonNegativeFinite(value: Float): Float =
+    if (value.isFinite()) value.coerceAtLeast(0f) else 0f
+
+internal fun sanitizeClampedUnit(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
+
+internal fun clampCornerRadiusPx(radiusPx: Float, widthPx: Float, heightPx: Float): Float {
+    val maxRadius = (minOf(sanitizePositiveSizePx(widthPx), sanitizePositiveSizePx(heightPx)) * 0.5f)
+        .coerceAtLeast(0f)
+    return sanitizeNonNegativeFinite(radiusPx).coerceAtMost(maxRadius)
+}
+
+internal data class OrangeGlassUniforms(
+    val widthPx: Float,
+    val heightPx: Float,
+    val topRightRadiusPx: Float,
+    val bottomRightRadiusPx: Float,
+    val topLeftRadiusPx: Float,
+    val bottomLeftRadiusPx: Float,
+    val blurPx: Float,
+    val refractionRangePx: Float,
+    val refractionIntensity: Float,
+    val saturation: Float,
+    val innerLightIntensity: Float,
+    val innerLightStrokePx: Float,
+    val intensity: Float,
+    val pointerX: Float,
+    val pointerY: Float,
+    val pointerGlow: Float,
+    val mask1R: Float,
+    val mask1G: Float,
+    val mask1B: Float,
+    val mask1A: Float,
+    val mask2R: Float,
+    val mask2G: Float,
+    val mask2B: Float,
+    val mask2A: Float,
+    val mask3R: Float,
+    val mask3G: Float,
+    val mask3B: Float,
+    val mask3A: Float,
+    val isDark: Float,
+)
+
+internal fun sanitizeGlassUniforms(
+    spec: OrangeGlassSpec,
+    widthPx: Float,
+    heightPx: Float,
+    topRightRadiusPx: Float,
+    bottomRightRadiusPx: Float,
+    topLeftRadiusPx: Float,
+    bottomLeftRadiusPx: Float,
+    blurPx: Float,
+    refractionRangePx: Float,
+    intensity: Float,
+    pointerX: Float,
+    pointerY: Float,
+    pointerGlow: Float,
+    strokeScale: Float,
+    refractionScale: Float,
+    skipRefraction: Boolean,
+): OrangeGlassUniforms {
+    val safeW = sanitizePositiveSizePx(widthPx)
+    val safeH = sanitizePositiveSizePx(heightPx)
+    val alpha = sanitizeClampedUnit(intensity)
+    val safeGlow = if (spec.tier == OrangeTexturedTier.SOFT) 0f else sanitizeClampedUnit(pointerGlow)
+    val effectiveBlur = (sanitizeNonNegativeFinite(blurPx) * alpha).coerceAtLeast(1f)
+    val effectiveRange = if (skipRefraction) 0f else sanitizeNonNegativeFinite(refractionRangePx)
+    val safeRefractionScale = sanitizeFiniteFloat(refractionScale, 1f).coerceAtLeast(0.1f)
+    val safeStrokeScale = sanitizeFiniteFloat(strokeScale, 1f).coerceAtLeast(0.1f)
+    val effectiveRefraction = if (skipRefraction) {
+        0f
+    } else {
+        sanitizeNonNegativeFinite(spec.refractionIntensity) * alpha * safeRefractionScale
+    }
+    val effectiveLight = sanitizeNonNegativeFinite(spec.innerLightIntensity) * alpha
+    val effectiveStroke = (sanitizeNonNegativeFinite(spec.innerLightStrokeWidthPx) * safeStrokeScale)
+        .coerceAtLeast(1.25f)
+    return OrangeGlassUniforms(
+        widthPx = safeW,
+        heightPx = safeH,
+        topRightRadiusPx = clampCornerRadiusPx(topRightRadiusPx, safeW, safeH),
+        bottomRightRadiusPx = clampCornerRadiusPx(bottomRightRadiusPx, safeW, safeH),
+        topLeftRadiusPx = clampCornerRadiusPx(topLeftRadiusPx, safeW, safeH),
+        bottomLeftRadiusPx = clampCornerRadiusPx(bottomLeftRadiusPx, safeW, safeH),
+        blurPx = effectiveBlur,
+        refractionRangePx = effectiveRange,
+        refractionIntensity = sanitizeNonNegativeFinite(effectiveRefraction),
+        saturation = sanitizeFiniteFloat(spec.saturationBoost, 0f) * alpha,
+        innerLightIntensity = sanitizeNonNegativeFinite(effectiveLight),
+        innerLightStrokePx = sanitizePositiveSizePx(effectiveStroke, 1.25f),
+        intensity = alpha,
+        pointerX = sanitizeFiniteFloat(pointerX, 0f),
+        pointerY = sanitizeFiniteFloat(pointerY, 0f),
+        pointerGlow = sanitizeClampedUnit(safeGlow * alpha),
+        mask1R = sanitizeClampedUnit(spec.mask1.color.red),
+        mask1G = sanitizeClampedUnit(spec.mask1.color.green),
+        mask1B = sanitizeClampedUnit(spec.mask1.color.blue),
+        mask1A = sanitizeClampedUnit(sanitizeNonNegativeFinite(spec.mask1.opacity) * alpha),
+        mask2R = sanitizeClampedUnit(spec.mask2.color.red),
+        mask2G = sanitizeClampedUnit(spec.mask2.color.green),
+        mask2B = sanitizeClampedUnit(spec.mask2.color.blue),
+        mask2A = sanitizeClampedUnit(sanitizeNonNegativeFinite(spec.mask2.opacity) * alpha),
+        mask3R = sanitizeClampedUnit(spec.mask3.color.red),
+        mask3G = sanitizeClampedUnit(spec.mask3.color.green),
+        mask3B = sanitizeClampedUnit(spec.mask3.color.blue),
+        mask3A = sanitizeClampedUnit(sanitizeNonNegativeFinite(spec.mask3.opacity) * alpha),
+        isDark = if (spec.isDark) 1f else 0f,
+    )
+}
+
 /**
- * 复用同一个 [RuntimeShader] 并按几何与材质参数缓存 [ComposeRenderEffect]，避免滚动时逐帧重编译着色器。
+ * 线程隔离的共享 [RuntimeShader] 缓存池。
+ * UI 主线程上的所有玻璃节点共享同一份按 AGSL 源码编译的着色器实例，避免列表滚动时逐节点重复编译；
+ * `RenderEffect.createRuntimeShaderEffect` 会在创建时立即快照 uniform 参数，因此按线程隔离即可安全复用。
+ */
+@RequiresApi(33)
+internal object OrangeGlassShaderPool {
+    private val threadShaders = object : ThreadLocal<HashMap<String, RuntimeShader>>() {
+        override fun initialValue(): HashMap<String, RuntimeShader> = HashMap(2)
+    }
+
+    fun acquire(source: String = OrangeGlassShader.AGSL_SOURCE): RuntimeShader {
+        val map = threadShaders.get() ?: HashMap<String, RuntimeShader>(2).also { threadShaders.set(it) }
+        return map.getOrPut(source) { RuntimeShader(source) }
+    }
+}
+
+/**
+ * 复用 [OrangeGlassShaderPool] 中的共享 [RuntimeShader] 并按几何与材质参数缓存 [ComposeRenderEffect]，
+ * 避免滚动时逐帧重编译着色器。
  */
 @RequiresApi(33)
 internal class OrangeGlassEffectCache {
-    private val shader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(OrangeGlassShader.AGSL_SOURCE) }
     private var lastSpec: OrangeGlassSpec? = null
-    private var lastWidthPx: Float = -1f
-    private var lastHeightPx: Float = -1f
-    private var lastTopRightRadiusPx: Float = -1f
-    private var lastBottomRightRadiusPx: Float = -1f
-    private var lastTopLeftRadiusPx: Float = -1f
-    private var lastBottomLeftRadiusPx: Float = -1f
-    private var lastBlurPx: Float = -1f
-    private var lastRefractionRangePx: Float = -1f
-    private var lastIntensity: Float = -1f
-    private var lastRefractionScale: Float = -1f
-    private var lastPointerX: Float = -1f
-    private var lastPointerY: Float = -1f
-    private var lastPointerGlow: Float = -1f
-    private var lastStrokeScale: Float = -1f
     private var lastSkipRefraction: Boolean = false
+    private var lastUniforms: OrangeGlassUniforms? = null
     private var lastBlurOnlyPx: Float = -1f
     private var cachedBlurEffect: RenderEffect? = null
     private var cachedEffect: ComposeRenderEffect? = null
@@ -162,6 +283,7 @@ internal class OrangeGlassEffectCache {
         cachedBlurEffect = null
         lastBlurOnlyPx = -1f
         lastSpec = null
+        lastUniforms = null
     }
 
     fun getOrCreate(
@@ -182,48 +304,39 @@ internal class OrangeGlassEffectCache {
         refractionScale: Float = 1f,
         skipRefraction: Boolean = false,
     ): ComposeRenderEffect {
-        val alpha = intensity.coerceIn(0f, 1f)
-        val glow = if (spec.tier == OrangeTexturedTier.SOFT) 0f else pointerGlow.coerceIn(0f, 1f)
+        val u = sanitizeGlassUniforms(
+            spec = spec,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            topRightRadiusPx = topRightRadiusPx,
+            bottomRightRadiusPx = bottomRightRadiusPx,
+            topLeftRadiusPx = topLeftRadiusPx,
+            bottomLeftRadiusPx = bottomLeftRadiusPx,
+            blurPx = blurPx,
+            refractionRangePx = refractionRangePx,
+            intensity = intensity,
+            pointerX = pointerX,
+            pointerY = pointerY,
+            pointerGlow = pointerGlow,
+            strokeScale = strokeScale,
+            refractionScale = refractionScale,
+            skipRefraction = skipRefraction,
+        )
         val existing = cachedEffect
-        val glowMatches = if (glow == 0f || glow == 1f) {
-            lastPointerGlow == glow
-        } else {
-            abs(lastPointerGlow - glow) < 0.02f
-        }
-        val pointerMatches = glow <= 0.01f ||
-            (abs(lastPointerX - pointerX) < 2f && abs(lastPointerY - pointerY) < 2f)
+        val prev = lastUniforms
         if (existing != null &&
+            prev != null &&
             lastSpec == spec &&
             lastSkipRefraction == skipRefraction &&
-            abs(lastWidthPx - widthPx) < 0.25f &&
-            abs(lastHeightPx - heightPx) < 0.25f &&
-            abs(lastTopRightRadiusPx - topRightRadiusPx) < 0.25f &&
-            abs(lastBottomRightRadiusPx - bottomRightRadiusPx) < 0.25f &&
-            abs(lastTopLeftRadiusPx - topLeftRadiusPx) < 0.25f &&
-            abs(lastBottomLeftRadiusPx - bottomLeftRadiusPx) < 0.25f &&
-            abs(lastBlurPx - blurPx) < 0.25f &&
-            abs(lastRefractionRangePx - refractionRangePx) < 0.25f &&
-            abs(lastIntensity - alpha) < 0.01f &&
-            abs(lastRefractionScale - refractionScale) < 0.01f &&
-            glowMatches &&
-            abs(lastStrokeScale - strokeScale) < 0.01f &&
-            pointerMatches
+            matchesCachedUniforms(prev, u)
         ) {
             return existing
         }
 
-        val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
-        val effectiveRange = if (skipRefraction) 0f else refractionRangePx
-        val effectiveRefraction = if (skipRefraction) {
-            0f
-        } else {
-            spec.refractionIntensity * alpha * refractionScale.coerceAtLeast(0.1f)
-        }
-        val effectiveLight = spec.innerLightIntensity * alpha
-        val blurEffect = cachedBlurEffect?.takeIf { abs(lastBlurOnlyPx - effectiveBlur) < 0.1f }
-            ?: RenderEffect.createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.CLAMP).also {
+        val blurEffect = cachedBlurEffect?.takeIf { abs(lastBlurOnlyPx - u.blurPx) < 0.1f }
+            ?: RenderEffect.createBlurEffect(u.blurPx, u.blurPx, Shader.TileMode.CLAMP).also {
                 cachedBlurEffect = it
-                lastBlurOnlyPx = effectiveBlur
+                lastBlurOnlyPx = u.blurPx
             }
 
         val hasVisibleMask = spec.mask1.opacity > 0.001f ||
@@ -231,48 +344,32 @@ internal class OrangeGlassEffectCache {
             spec.mask3.opacity > 0.001f
         val rawEffect = if (
             spec.tier == OrangeTexturedTier.SOFT ||
-            (!hasVisibleMask && effectiveRefraction <= 0.1f && effectiveLight <= 0.01f && glow <= 0.01f && alpha >= 0.99f)
+            (!hasVisibleMask && u.refractionIntensity <= 0.1f && u.innerLightIntensity <= 0.01f &&
+                u.pointerGlow <= 0.01f && u.intensity >= 0.99f)
         ) {
             blurEffect
         } else {
-            shader.setFloatUniform("resolution", widthPx, heightPx)
+            val shader = OrangeGlassShaderPool.acquire()
+            shader.setFloatUniform("resolution", u.widthPx, u.heightPx)
             shader.setFloatUniform(
                 "cornerRadii",
-                topRightRadiusPx.coerceAtLeast(0f),
-                bottomRightRadiusPx.coerceAtLeast(0f),
-                topLeftRadiusPx.coerceAtLeast(0f),
-                bottomLeftRadiusPx.coerceAtLeast(0f),
+                u.topRightRadiusPx,
+                u.bottomRightRadiusPx,
+                u.topLeftRadiusPx,
+                u.bottomLeftRadiusPx,
             )
-            shader.setFloatUniform("refractionRange", effectiveRange)
-            shader.setFloatUniform("refractionIntensity", effectiveRefraction)
-            shader.setFloatUniform(
-                "mask1",
-                spec.mask1.color.red,
-                spec.mask1.color.green,
-                spec.mask1.color.blue,
-                spec.mask1.opacity * alpha,
-            )
-            shader.setFloatUniform(
-                "mask2",
-                spec.mask2.color.red,
-                spec.mask2.color.green,
-                spec.mask2.color.blue,
-                spec.mask2.opacity * alpha,
-            )
-            shader.setFloatUniform(
-                "mask3",
-                spec.mask3.color.red,
-                spec.mask3.color.green,
-                spec.mask3.color.blue,
-                spec.mask3.opacity * alpha,
-            )
-            shader.setFloatUniform("saturation", spec.saturationBoost * alpha)
-            shader.setFloatUniform("innerLightIntensity", effectiveLight)
-            shader.setFloatUniform("innerLightStrokePx", (spec.innerLightStrokeWidthPx * strokeScale).coerceAtLeast(1.25f))
-            shader.setFloatUniform("isDark", if (spec.isDark) 1f else 0f)
-            shader.setFloatUniform("intensity", alpha)
-            shader.setFloatUniform("pointerPos", pointerX, pointerY)
-            shader.setFloatUniform("pointerGlow", glow * alpha)
+            shader.setFloatUniform("refractionRange", u.refractionRangePx)
+            shader.setFloatUniform("refractionIntensity", u.refractionIntensity)
+            shader.setFloatUniform("mask1", u.mask1R, u.mask1G, u.mask1B, u.mask1A)
+            shader.setFloatUniform("mask2", u.mask2R, u.mask2G, u.mask2B, u.mask2A)
+            shader.setFloatUniform("mask3", u.mask3R, u.mask3G, u.mask3B, u.mask3A)
+            shader.setFloatUniform("saturation", u.saturation)
+            shader.setFloatUniform("innerLightIntensity", u.innerLightIntensity)
+            shader.setFloatUniform("innerLightStrokePx", u.innerLightStrokePx)
+            shader.setFloatUniform("isDark", u.isDark)
+            shader.setFloatUniform("intensity", u.intensity)
+            shader.setFloatUniform("pointerPos", u.pointerX, u.pointerY)
+            shader.setFloatUniform("pointerGlow", u.pointerGlow)
             val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
             RenderEffect.createChainEffect(glassEffect, blurEffect)
         }
@@ -280,21 +377,31 @@ internal class OrangeGlassEffectCache {
         val composed = rawEffect.asComposeRenderEffect()
         lastSpec = spec
         lastSkipRefraction = skipRefraction
-        lastWidthPx = widthPx
-        lastHeightPx = heightPx
-        lastTopRightRadiusPx = topRightRadiusPx
-        lastBottomRightRadiusPx = bottomRightRadiusPx
-        lastTopLeftRadiusPx = topLeftRadiusPx
-        lastBottomLeftRadiusPx = bottomLeftRadiusPx
-        lastBlurPx = blurPx
-        lastRefractionRangePx = refractionRangePx
-        lastIntensity = alpha
-        lastRefractionScale = refractionScale
-        lastPointerX = pointerX
-        lastPointerY = pointerY
-        lastPointerGlow = glow
-        lastStrokeScale = strokeScale
+        lastUniforms = u
         cachedEffect = composed
         return composed
+    }
+
+    private fun matchesCachedUniforms(prev: OrangeGlassUniforms, next: OrangeGlassUniforms): Boolean {
+        val glowMatches = if (next.pointerGlow == 0f || next.pointerGlow == 1f) {
+            prev.pointerGlow == next.pointerGlow
+        } else {
+            abs(prev.pointerGlow - next.pointerGlow) < 0.02f
+        }
+        val pointerMatches = next.pointerGlow <= 0.01f ||
+            (abs(prev.pointerX - next.pointerX) < 2f && abs(prev.pointerY - next.pointerY) < 2f)
+        return abs(prev.widthPx - next.widthPx) < 0.25f &&
+            abs(prev.heightPx - next.heightPx) < 0.25f &&
+            abs(prev.topRightRadiusPx - next.topRightRadiusPx) < 0.25f &&
+            abs(prev.bottomRightRadiusPx - next.bottomRightRadiusPx) < 0.25f &&
+            abs(prev.topLeftRadiusPx - next.topLeftRadiusPx) < 0.25f &&
+            abs(prev.bottomLeftRadiusPx - next.bottomLeftRadiusPx) < 0.25f &&
+            abs(prev.blurPx - next.blurPx) < 0.25f &&
+            abs(prev.refractionRangePx - next.refractionRangePx) < 0.25f &&
+            abs(prev.refractionIntensity - next.refractionIntensity) < 0.05f &&
+            abs(prev.intensity - next.intensity) < 0.01f &&
+            abs(prev.innerLightStrokePx - next.innerLightStrokePx) < 0.05f &&
+            glowMatches &&
+            pointerMatches
     }
 }

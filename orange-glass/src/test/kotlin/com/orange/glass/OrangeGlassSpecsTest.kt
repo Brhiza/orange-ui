@@ -105,15 +105,19 @@ class OrangeGlassSpecsTest {
         assertTrue(tracker.hasRecorded)
         assertEquals(1, notified)
 
-        // Repeated markRecorded should not fire listener again
+        // Repeated markRecorded should bump recordVersion without firing first-record listener again
+        assertEquals(1L, tracker.recordVersion)
         tracker.markRecorded(sourceA)
         assertEquals(1, notified)
+        assertEquals(2L, tracker.recordVersion)
 
         // Clearing from non-owner is ignored
-        tracker.clearRecording(sourceB)
+        assertFalse(tracker.clearRecording(sourceB))
         assertTrue(tracker.hasRecorded)
-        tracker.clearRecording(sourceA)
+        assertEquals(2L, tracker.recordVersion)
+        assertTrue(tracker.clearRecording(sourceA))
         assertFalse(tracker.hasRecorded)
+        assertEquals(3L, tracker.recordVersion)
 
         // Guard tracks nested recording depth
         assertEquals(0, OrangeGlassRecordingGuard.current())
@@ -125,5 +129,99 @@ class OrangeGlassSpecsTest {
         assertEquals(0, OrangeGlassRecordingGuard.current())
         OrangeGlassRecordingGuard.decrement()
         assertEquals(0, OrangeGlassRecordingGuard.current())
+    }
+
+    @Test
+    fun shaderUniformSanitizationHandlesNonFiniteAndOversizedRadii() {
+        val spec = OrangeGlassSpecs.resolve(OrangeGlassLevel.L2, OrangeTexturedTier.NATURAL, isDark = false)
+        val u = sanitizeGlassUniforms(
+            spec = spec,
+            widthPx = Float.NaN,
+            heightPx = Float.POSITIVE_INFINITY,
+            topRightRadiusPx = 999f,
+            bottomRightRadiusPx = Float.NaN,
+            topLeftRadiusPx = Float.NEGATIVE_INFINITY,
+            bottomLeftRadiusPx = -12f,
+            blurPx = Float.NaN,
+            refractionRangePx = Float.POSITIVE_INFINITY,
+            intensity = Float.NaN,
+            pointerX = Float.NaN,
+            pointerY = Float.NEGATIVE_INFINITY,
+            pointerGlow = Float.POSITIVE_INFINITY,
+            strokeScale = Float.NaN,
+            refractionScale = Float.POSITIVE_INFINITY,
+            skipRefraction = false,
+        )
+        assertTrue(u.widthPx.isFinite() && u.widthPx >= 1f)
+        assertTrue(u.heightPx.isFinite() && u.heightPx >= 1f)
+        assertEquals(0.5f, u.topRightRadiusPx, 1e-4f)
+        assertEquals(0f, u.bottomRightRadiusPx, 1e-4f)
+        assertEquals(0f, u.topLeftRadiusPx, 1e-4f)
+        assertEquals(0f, u.bottomLeftRadiusPx, 1e-4f)
+        assertEquals(1f, u.blurPx, 1e-4f)
+        assertEquals(0f, u.refractionRangePx, 1e-4f)
+        assertEquals(0f, u.refractionIntensity, 1e-4f)
+        assertEquals(0f, u.intensity, 1e-4f)
+        assertEquals(0f, u.pointerX, 1e-4f)
+        assertEquals(0f, u.pointerY, 1e-4f)
+        assertEquals(0f, u.pointerGlow, 1e-4f)
+        assertTrue(u.innerLightStrokePx.isFinite() && u.innerLightStrokePx >= 1.25f)
+
+        val clamped = clampCornerRadiusPx(radiusPx = 200f, widthPx = 120f, heightPx = 80f)
+        assertEquals(40f, clamped, 1e-4f)
+        assertEquals(0f, computeLowProgressAlphaRamp(Float.NaN), 1e-4f)
+    }
+
+    @Test
+    fun oversizedCaptureDownscalesGracefullyWithoutDroppingOut() {
+        val downscaled = resolveGlassCaptureSize(
+            widthPx = 6000f,
+            heightPx = 3000f,
+            requestedScale = 1f,
+            maxDimPx = 4096,
+        )
+        assertTrue(downscaled != null)
+        assertEquals(4096, downscaled!!.widthPx)
+        assertEquals(2048, downscaled.heightPx)
+        assertEquals(4096f / 6000f, downscaled.effectiveScaleX, 1e-4f)
+        assertEquals(2048f / 3000f, downscaled.effectiveScaleY, 1e-4f)
+
+        assertEquals(null, resolveGlassCaptureSize(Float.NaN, 100f, 1f))
+        assertEquals(null, resolveGlassCaptureSize(100f, Float.POSITIVE_INFINITY, 1f))
+        assertEquals(null, resolveGlassCaptureSize(2f, 100f, 1f))
+        assertEquals(null, resolveGlassCaptureSize(100f, 100f, Float.NaN))
+        assertEquals(null, resolveGlassCaptureSize(100f, 100f, 0f))
+    }
+
+    @Test
+    fun captureReuseAndWindowTokenGuardsRejectStaleOrCrossWindowBackdrops() {
+        assertTrue(isCompatibleWindowToken(null, null))
+        assertFalse(isCompatibleWindowToken(null, "winA"))
+        assertFalse(isCompatibleWindowToken("winA", null))
+        assertTrue(isCompatibleWindowToken("winA", "winA"))
+        assertFalse(isCompatibleWindowToken("winA", "winB"))
+
+        val backdropA = Any()
+        val backdropB = Any()
+        val base = GlassCaptureKey(
+            backdropIdentity = backdropA,
+            recordVersion = 4L,
+            windowToken = "winA",
+            widthPx = 300,
+            heightPx = 120,
+            dx = 10f,
+            dy = 20f,
+            scaleX = 0.5f,
+            scaleY = 0.5f,
+        )
+        assertFalse(canReuseCapturedLayer(null, base))
+        assertTrue(canReuseCapturedLayer(base, base.copy(dx = 10.2f, dy = 19.8f)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(recordVersion = 5L)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(backdropIdentity = backdropB)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(windowToken = "winB")))
+        assertFalse(canReuseCapturedLayer(base, base.copy(widthPx = 301)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(dx = 10.6f)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(scaleX = 0.6f)))
+        assertFalse(canReuseCapturedLayer(base, base.copy(dx = Float.NaN)))
     }
 }

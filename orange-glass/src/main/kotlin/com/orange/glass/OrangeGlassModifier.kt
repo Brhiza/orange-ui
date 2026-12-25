@@ -44,6 +44,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -56,11 +57,73 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+internal const val MAX_GLASS_CAPTURE_DIM_PX = 4096
+
+internal data class GlassCaptureSize(
+    val widthPx: Int,
+    val heightPx: Int,
+    val effectiveScaleX: Float,
+    val effectiveScaleY: Float,
+)
+
+internal fun resolveGlassCaptureSize(
+    widthPx: Float,
+    heightPx: Float,
+    requestedScale: Float,
+    maxDimPx: Int = MAX_GLASS_CAPTURE_DIM_PX,
+): GlassCaptureSize? {
+    if (!widthPx.isFinite() || !heightPx.isFinite() || widthPx <= 2f || heightPx <= 2f) return null
+    if (!requestedScale.isFinite() || requestedScale <= 0f) return null
+    val safeMax = maxDimPx.coerceAtLeast(1)
+    val rawMaxDim = maxOf(widthPx * requestedScale, heightPx * requestedScale)
+    val clampedScale = if (rawMaxDim > safeMax.toFloat()) {
+        requestedScale * (safeMax.toFloat() / rawMaxDim)
+    } else {
+        requestedScale
+    }
+    val scaledW = (widthPx * clampedScale).roundToInt().coerceIn(1, safeMax)
+    val scaledH = (heightPx * clampedScale).roundToInt().coerceIn(1, safeMax)
+    return GlassCaptureSize(
+        widthPx = scaledW,
+        heightPx = scaledH,
+        effectiveScaleX = scaledW.toFloat() / widthPx,
+        effectiveScaleY = scaledH.toFloat() / heightPx,
+    )
+}
+
+internal data class GlassCaptureKey(
+    val backdropIdentity: Any,
+    val recordVersion: Long,
+    val windowToken: Any?,
+    val widthPx: Int,
+    val heightPx: Int,
+    val dx: Float,
+    val dy: Float,
+    val scaleX: Float,
+    val scaleY: Float,
+)
+
+internal fun canReuseCapturedLayer(previous: GlassCaptureKey?, current: GlassCaptureKey): Boolean {
+    if (previous == null) return false
+    if (!current.dx.isFinite() || !current.dy.isFinite()) return false
+    if (!current.scaleX.isFinite() || !current.scaleY.isFinite()) return false
+    return previous.backdropIdentity === current.backdropIdentity &&
+        previous.recordVersion == current.recordVersion &&
+        isCompatibleWindowToken(previous.windowToken, current.windowToken) &&
+        previous.widthPx == current.widthPx &&
+        previous.heightPx == current.heightPx &&
+        abs(previous.dx - current.dx) < 0.5f &&
+        abs(previous.dy - current.dy) < 0.5f &&
+        abs(previous.scaleX - current.scaleX) < 0.001f &&
+        abs(previous.scaleY - current.scaleY) < 0.001f
+}
+
 internal fun shouldUseL4FastPath(spec: OrangeGlassSpec): Boolean =
     spec.level == OrangeGlassLevel.L4 && spec.mask1.opacity >= 0.95f
 
 internal fun computeLowProgressAlphaRamp(intensity: Float): Float {
-    val t = (intensity / 0.15f).coerceIn(0f, 1f)
+    val safeIntensity = sanitizeClampedUnit(intensity)
+    val t = (safeIntensity / 0.15f).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
 
@@ -199,6 +262,8 @@ private class OrangeGlassNode(
     private var pointerGlowValue by mutableFloatStateOf(0f)
     private var glowJob: Job? = null
     private var captureLayer: GraphicsLayer? = null
+    private var lastCapturedLayer: GraphicsLayer? = null
+    private var lastCaptureKey: GlassCaptureKey? = null
     private var subscribedBackdrop: OrangeGlassBackdropState? = null
     private val onFirstBackdropRecorded: () -> Unit = {
         if (isAttached) invalidateDraw()
@@ -315,6 +380,8 @@ private class OrangeGlassNode(
             requireGraphicsContext().releaseGraphicsLayer(layer)
         }
         captureLayer = null
+        lastCapturedLayer = null
+        lastCaptureKey = null
     }
 
     override fun onPointerEvent(
@@ -454,7 +521,7 @@ private class OrangeGlassNode(
             drawContent()
             return
         }
-        val alpha = intensity.coerceIn(0f, 1f)
+        val alpha = sanitizeClampedUnit(intensity)
         if (alpha <= 0.01f) {
             drawContent()
             return
@@ -465,6 +532,7 @@ private class OrangeGlassNode(
         } else {
             null
         }
+        val nodeWindowToken = currentValueOf(LocalView).windowToken
         val activeTier = tier ?: currentValueOf(LocalOrangeTexturedTier)
         val activeQuality = quality ?: currentValueOf(LocalOrangeGlassQuality)
         val effectiveTier = if (activeQuality == OrangeGlassQuality.LowPower && activeTier != OrangeTexturedTier.OFF) {
@@ -475,7 +543,7 @@ private class OrangeGlassNode(
         val isDark = currentValueOf(LocalOrangeIsDark)
         val spec = OrangeGlassSpecs.resolve(level, effectiveTier, isDark)
         val layer = captureLayer
-        val glow = if (interactiveSpecular) pointerGlowValue else 0f
+        val glow = if (interactiveSpecular) sanitizeClampedUnit(pointerGlowValue) else 0f
 
         updateBackdropSubscription(
             if (activeBackdrop != null && !activeBackdrop.hasRecorded) activeBackdrop else null,
@@ -490,6 +558,7 @@ private class OrangeGlassNode(
             layer != null &&
             !layer.isReleased &&
             activeBackdrop.hasRecorded &&
+            isCompatibleWindowToken(activeBackdrop.windowToken, nodeWindowToken) &&
             !activeBackdrop.graphicsLayer.isReleased &&
             activeBackdrop.recordingDepth == 0 &&
             OrangeGlassRecordingGuard.current() == 0 &&
@@ -505,23 +574,30 @@ private class OrangeGlassNode(
             }
             val dx = widgetOffsetInWindow.x - activeBackdrop.sourceOffsetInWindow.x
             val dy = widgetOffsetInWindow.y - activeBackdrop.sourceOffsetInWindow.y
-            val scaledW = (size.width * captureScale).roundToInt()
-            val scaledH = (size.height * captureScale).roundToInt()
-            if (dx.isFinite() && dy.isFinite() && scaledW in 1..4096 && scaledH in 1..4096) {
-                val renderScaleX = scaledW.toFloat() / size.width
-                val renderScaleY = scaledH.toFloat() / size.height
-                val blurPx = (spec.blurRadiusDp.dp.toPx() * captureScale).coerceAtLeast(1f)
-                val rangePx = spec.refractionRangeDp.dp.toPx() * captureScale
+            val captureSize = resolveGlassCaptureSize(
+                widthPx = size.width,
+                heightPx = size.height,
+                requestedScale = captureScale,
+            )
+            if (dx.isFinite() && dy.isFinite() && captureSize != null) {
+                val renderScaleX = captureSize.effectiveScaleX
+                val renderScaleY = captureSize.effectiveScaleY
+                val effectiveUniformScale = minOf(renderScaleX, renderScaleY)
+                val scaledW = captureSize.widthPx
+                val scaledH = captureSize.heightPx
+                val blurPx = (sanitizeNonNegativeFinite(spec.blurRadiusDp.dp.toPx()) * effectiveUniformScale)
+                    .coerceAtLeast(1f)
+                val rangePx = sanitizeNonNegativeFinite(spec.refractionRangeDp.dp.toPx()) * effectiveUniformScale
                 val topLeftPx: Float
                 val topRightPx: Float
                 val bottomRightPx: Float
                 val bottomLeftPx: Float
                 val currentShape = shape
                 if (currentShape is CornerBasedShape) {
-                    val ts = currentShape.topStart.toPx(size, this) * captureScale
-                    val te = currentShape.topEnd.toPx(size, this) * captureScale
-                    val be = currentShape.bottomEnd.toPx(size, this) * captureScale
-                    val bs = currentShape.bottomStart.toPx(size, this) * captureScale
+                    val ts = sanitizeNonNegativeFinite(currentShape.topStart.toPx(size, this)) * effectiveUniformScale
+                    val te = sanitizeNonNegativeFinite(currentShape.topEnd.toPx(size, this)) * effectiveUniformScale
+                    val be = sanitizeNonNegativeFinite(currentShape.bottomEnd.toPx(size, this)) * effectiveUniformScale
+                    val bs = sanitizeNonNegativeFinite(currentShape.bottomStart.toPx(size, this)) * effectiveUniformScale
                     if (layoutDirection == LayoutDirection.Rtl) {
                         topLeftPx = te
                         topRightPx = ts
@@ -534,37 +610,37 @@ private class OrangeGlassNode(
                         bottomLeftPx = bs
                     }
                 } else {
-                    val r = cornerRadius.toPx() * captureScale
+                    val r = sanitizeNonNegativeFinite(cornerRadius.toPx()) * effectiveUniformScale
                     topLeftPx = r
                     topRightPx = r
                     bottomRightPx = r
                     bottomLeftPx = r
                 }
-                val refractionScale = (density / 3f).coerceIn(0.5f, 1.5f) * captureScale
+                val refractionScale = (density / 3f).coerceIn(0.5f, 1.5f) * effectiveUniformScale
                 val targetEffect = if (Build.VERSION.SDK_INT >= 33 && effectCache != null) {
                     runCatching {
                         effectCache.getOrCreate(
                             spec = spec,
                             widthPx = scaledW.toFloat(),
                             heightPx = scaledH.toFloat(),
-                            topRightRadiusPx = topRightPx,
-                            bottomRightRadiusPx = bottomRightPx,
-                            topLeftRadiusPx = topLeftPx,
-                            bottomLeftRadiusPx = bottomLeftPx,
+                            topRightRadiusPx = clampCornerRadiusPx(topRightPx, scaledW.toFloat(), scaledH.toFloat()),
+                            bottomRightRadiusPx = clampCornerRadiusPx(bottomRightPx, scaledW.toFloat(), scaledH.toFloat()),
+                            topLeftRadiusPx = clampCornerRadiusPx(topLeftPx, scaledW.toFloat(), scaledH.toFloat()),
+                            bottomLeftRadiusPx = clampCornerRadiusPx(bottomLeftPx, scaledW.toFloat(), scaledH.toFloat()),
                             blurPx = blurPx,
                             refractionRangePx = rangePx,
                             intensity = alpha,
-                            pointerX = pointerOffset.x * renderScaleX,
-                            pointerY = pointerOffset.y * renderScaleY,
+                            pointerX = sanitizeFiniteFloat(pointerOffset.x * renderScaleX),
+                            pointerY = sanitizeFiniteFloat(pointerOffset.y * renderScaleY),
                             pointerGlow = glow,
-                            strokeScale = captureScale,
+                            strokeScale = effectiveUniformScale,
                             refractionScale = refractionScale,
                             skipRefraction = l4FastPath,
                         )
                     }.getOrNull()
                 } else {
                     runCatching {
-                        val effectiveBlur = (blurPx * alpha).coerceAtLeast(1f)
+                        val effectiveBlur = (sanitizeNonNegativeFinite(blurPx) * alpha).coerceAtLeast(1f)
                         AndroidRenderEffect.createBlurEffect(
                             effectiveBlur,
                             effectiveBlur,
@@ -574,12 +650,27 @@ private class OrangeGlassNode(
                 }
                 if (targetEffect != null) {
                     val useShaderAlpha = Build.VERSION.SDK_INT >= 33 && effectiveTier != OrangeTexturedTier.SOFT
-                    layer.record(size = IntSize(scaledW, scaledH)) {
-                        scale(scaleX = renderScaleX, scaleY = renderScaleY, pivot = Offset.Zero) {
-                            translate(-dx, -dy) {
-                                drawLayer(activeBackdrop.graphicsLayer)
+                    val captureKey = GlassCaptureKey(
+                        backdropIdentity = activeBackdrop,
+                        recordVersion = activeBackdrop.recordVersion,
+                        windowToken = nodeWindowToken,
+                        widthPx = scaledW,
+                        heightPx = scaledH,
+                        dx = dx,
+                        dy = dy,
+                        scaleX = renderScaleX,
+                        scaleY = renderScaleY,
+                    )
+                    if (lastCapturedLayer !== layer || !canReuseCapturedLayer(lastCaptureKey, captureKey)) {
+                        layer.record(size = IntSize(scaledW, scaledH)) {
+                            scale(scaleX = renderScaleX, scaleY = renderScaleY, pivot = Offset.Zero) {
+                                translate(-dx, -dy) {
+                                    drawLayer(activeBackdrop.graphicsLayer)
+                                }
                             }
                         }
+                        lastCapturedLayer = layer
+                        lastCaptureKey = captureKey
                     }
                     if (layer.renderEffect !== targetEffect) {
                         layer.renderEffect = targetEffect
@@ -634,6 +725,10 @@ private class OrangeGlassNode(
             }
         }
         if (!drewLive) {
+            if (lastCaptureKey != null) {
+                lastCaptureKey = null
+                lastCapturedLayer = null
+            }
             val isFlatBar = shape == RectangleShape && cornerRadius <= 0.dp
             val specFallbackAlpha = if (effectiveTier == OrangeTexturedTier.OFF) {
                 spec.mask1.opacity
