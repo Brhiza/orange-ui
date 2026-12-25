@@ -1,0 +1,154 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-core",
+    "version": "0.5.0-alpha04",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose",
+          "module": "compose-bom",
+          "version": {
+            "requires": "2025.02.00"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          }
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "androidx.compose.foundation",
+          "module": "foundation"
+        },
+        {
+          "group": "androidx.compose.animation",
+          "module": "animation-core"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-core-0.5.0-alpha04.aar",
+          "url": "orange-core-0.5.0-alpha04.aar",
+          "size": 200154,
+          "sha512": "eed6b5fe043004580649bda70bebf76e202767d0272513ff24c3bbff44f82cc1148c729ad2d1c5412d13f19df47824e799d0ba920105f02d07dff06c700933ef",
+          "sha256": "c7ccf83a90de304b20140be134094e458ac833a6c64c8af5b0344607795f6fd8",
+          "sha1": "2d39a867985e752936c3dd6c73aed5e10657f1c3",
+          "md5": "f1907ff19b7c8411972ae0418e0e4ff0"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.15.0"
+          }
+        },
+        {
+          "group": "androidx.window",
+          "module": "window",
+          "version": {
+            "requires": "1.3.0"
+          }
+        },
+        {
+          "group": "androidx.compose",
+          "module": "compose-bom",
+          "version": {
+            "requires": "2025.02.00"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          }
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "androidx.compose.foundation",
+          "module": "foundation"
+        },
+        {
+          "group": "androidx.compose.animation",
+          "module": "animation-core"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-core-0.5.0-alpha04.aar",
+          "url": "orange-core-0.5.0-alpha04.aar",
+          "size": 200154,
+          "sha512": "eed6b5fe043004580649bda70bebf76e202767d0272513ff24c3bbff44f82cc1148c729ad2d1c5412d13f19df47824e799d0ba920105f02d07dff06c700933ef",
+          "sha256": "c7ccf83a90de304b20140be134094e458ac833a6c64c8af5b0344607795f6fd8",
+          "sha1": "2d39a867985e752936c3dd6c73aed5e10657f1c3",
+          "md5": "f1907ff19b7c8411972ae0418e0e4ff0"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-core-0.5.0-alpha04-sources.jar",
+          "url": "orange-core-0.5.0-alpha04-sources.jar",
+          "size": 36040,
+          "sha512": "e0723b4ade8eabb435f505d66bb5e2fcd8956f3b706d1ce4601acb033309325cb2c5a0125e76be265ff39e5c8f910213d8b701953015b0495cd6917f5be621bb",
+          "sha256": "40c25bf280b3a730ede9798019f076b9610af402ae7b643af98875079ae59bf7",
+          "sha1": "74380958d3d25add19e2227913748eee75a269da",
+          "md5": "781d870f57dcf00b9d52f0e9a551c383"
+        }
+      ]
+    }
+  ]
+}
