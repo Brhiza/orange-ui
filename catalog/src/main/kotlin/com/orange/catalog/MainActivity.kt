@@ -7,9 +7,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,7 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.TextStyle
@@ -170,7 +177,7 @@ private fun OrangeCatalogRoot(
                     Image(
                         imageVector = CatalogIcons.AutoAwesome,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
+                        colorFilter = ColorFilter.tint(if (selected) colors.actionLink else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
                     )
                 },
@@ -182,7 +189,7 @@ private fun OrangeCatalogRoot(
                     Image(
                         imageVector = CatalogIcons.Widgets,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
+                        colorFilter = ColorFilter.tint(if (selected) colors.actionLink else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
                     )
                 },
@@ -194,7 +201,7 @@ private fun OrangeCatalogRoot(
                     Image(
                         imageVector = CatalogIcons.Settings,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(if (selected) colors.primary else colors.navNormalText),
+                        colorFilter = ColorFilter.tint(if (selected) colors.actionLink else colors.navNormalText),
                         modifier = Modifier.size(22.dp),
                     )
                 },
@@ -213,17 +220,28 @@ private fun OrangeCatalogRoot(
         navScrollBehavior = if (autoMinimizeNav) navScrollBehavior else null,
         snackbarHostState = snackbarHostState,
         sidebarHeader = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFF6A1A)),
+                    )
+                    BasicText(
+                        text = "Orange UI",
+                        style = TextStyle(
+                            color = colors.textPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
                 BasicText(
-                    text = "🍊 Orange UI",
-                    style = TextStyle(
-                        color = colors.textPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                BasicText(
-                    text = "OriginOS 7 · v0.5",
+                    text = "OriginOS 7 · 0.5.0-alpha03",
                     style = TextStyle(
                         color = colors.textSecondary,
                         fontSize = 12.sp,
@@ -268,7 +286,7 @@ private fun OrangeCatalogRoot(
                     Image(
                         imageVector = CatalogIcons.SwapHoriz,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(colors.primary),
+                        colorFilter = ColorFilter.tint(colors.actionLink),
                         modifier = Modifier.size(22.dp),
                     )
                 }

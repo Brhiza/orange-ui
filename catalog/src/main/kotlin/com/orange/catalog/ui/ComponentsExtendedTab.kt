@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -136,6 +137,7 @@ internal fun ComponentsExtendedTab(
                 value = if (focusModeActive) "120 Hz" else "60 Hz",
                 subtitle = "1500/0.50 弹簧 · 点击开关调节",
                 active = focusModeActive,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                 trailing = {
                     OrangeSwitch(
                         checked = focusModeActive,
@@ -146,6 +148,7 @@ internal fun ComponentsExtendedTab(
             ) {
                 OrangeSparkline(
                     values = if (focusModeActive) sparkValues else listOf(60f, 58f, 60f, 59f, 60f, 60f),
+                    height = 48.dp,
                 )
             }
         } else {
@@ -154,8 +157,14 @@ internal fun ComponentsExtendedTab(
                 value = if (turboModeActive) "已预加载" else "待触发",
                 subtitle = "支持同窗 L4 模糊与 Esc 退层",
                 active = turboModeActive,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                 trailing = {
-                    OrangeTag(text = "L4 Glass", tone = OrangeTagTone.Primary)
+                    Box(
+                        modifier = Modifier.height(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OrangeTag(text = "L4 Glass", tone = OrangeTagTone.Primary)
+                    }
                 },
                 onClick = {
                     turboModeActive = true
@@ -213,6 +222,7 @@ internal fun ComponentsExtendedTab(
                     calYear = y
                     calMonth = m
                 },
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                 rangeStart = calStart,
                 rangeEnd = calEnd,
                 markedDays = setOf(10, 16, 24),
@@ -233,6 +243,7 @@ internal fun ComponentsExtendedTab(
             OrangeDataTable(
                 columns = columns,
                 rows = sortedRows,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                 sortColumnIndex = sortCol,
                 sortDirection = sortDir,
                 onColumnClick = { clickedCol ->

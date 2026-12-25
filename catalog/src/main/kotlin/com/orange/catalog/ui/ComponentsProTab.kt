@@ -1,11 +1,14 @@
 package com.orange.catalog.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
@@ -93,20 +98,25 @@ internal fun ComponentsProTab(
             OrangeBarDatum("日", 62f),
         )
     }
-    val donutSlices = remember(colors) {
+    val fourthSeriesColor = if (colors.pageBackground.luminance() < 0.5f) {
+        Color(0xFF9B84FF)
+    } else {
+        Color(0xFF7B61FF)
+    }
+    val donutSlices = remember(colors, fourthSeriesColor) {
         listOf(
             OrangeDonutSlice("orange-ui", 42f, colors.primary),
             OrangeDonutSlice("navigation", 16f, colors.success),
             OrangeDonutSlice("core/glass", 18f, colors.warning),
-            OrangeDonutSlice("preference", 9f, colors.buttonGrayText),
+            OrangeDonutSlice("preference", 9f, fourthSeriesColor),
         )
     }
-    val comparisonSegments = remember(colors) {
+    val comparisonSegments = remember(colors, fourthSeriesColor) {
         listOf(
             OrangeSegmentItem("UI 控件", 52f, colors.primary),
             OrangeSegmentItem("可视化", 20f, colors.success),
             OrangeSegmentItem("导航", 18f, colors.warning),
-            OrangeSegmentItem("配置", 10f, colors.buttonGrayText),
+            OrangeSegmentItem("配置", 10f, fourthSeriesColor),
         )
     }
     val ringMetrics = remember(colors) {
@@ -206,7 +216,7 @@ internal fun ComponentsProTab(
         OrangeSectionHeader(title = "数据可视化与指标图表", count = 6)
         OrangeAdaptiveColumns(itemCount = 2, compactColumns = 1, mediumColumns = 1, expandedColumns = 2) { idx ->
             if (idx == 0) {
-                OrangeCard(modifier = Modifier.fillMaxWidth()) {
+                OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     BasicText(
                         text = "胶囊柱状图（OrangeBarChart）",
                         style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
@@ -216,40 +226,58 @@ internal fun ComponentsProTab(
                         items = barItems,
                         selectedIndex = selectedBar,
                         onBarClick = { selectedBar = it },
+                        chartHeight = 128.dp,
                     )
                 }
             } else {
-                OrangeCard(modifier = Modifier.fillMaxWidth()) {
+                OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     BasicText(
                         text = "多段环形占比（OrangeDonutChart）",
                         style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
                     )
                     Spacer(Modifier.height(10.dp))
-                    OrangeDonutChart(slices = donutSlices, centerValue = "85+", centerLabel = "已封装控件")
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 178.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        OrangeDonutChart(
+                            slices = donutSlices,
+                            centerValue = "85+",
+                            centerLabel = "已封装控件",
+                            ringSize = 148.dp,
+                        )
+                    }
                 }
             }
         }
 
         OrangeAdaptiveColumns(itemCount = 2, compactColumns = 1, mediumColumns = 1, expandedColumns = 2) { idx ->
             if (idx == 0) {
-                OrangeCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        OrangeGauge(progress = 0.88f, valueText = "88%", label = "硬件加速", gaugeSize = 118.dp)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BasicText(
-                                text = "构成占比（ComparisonBar）",
-                                style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
-                            )
-                            OrangeComparisonBar(segments = comparisonSegments)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OrangeGauge(progress = 0.88f, valueText = "88%", label = "硬件加速", gaugeSize = 140.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                BasicText(
+                                    text = "构成占比（ComparisonBar）",
+                                    style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                                )
+                                OrangeComparisonBar(segments = comparisonSegments)
+                            }
                         }
                     }
                 }
             } else {
-                OrangeCard(modifier = Modifier.fillMaxWidth()) {
+                OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     OrangeMetricRing(metrics = ringMetrics, centerValue = "100%", centerLabel = "可跳过")
                     Spacer(Modifier.height(12.dp))
                     OrangeHeatmapGrid(levels = heatmapLevels, columns = 7)

@@ -2,6 +2,7 @@ package com.orange.catalog.ui
 
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeContentWidthPolicy
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.theme.OrangeColorSeedPreset
 import com.orange.core.theme.OrangeTexturedTier
@@ -178,7 +181,7 @@ fun SettingsDemoScreen(
                         OrangePreferenceDivider()
                         OrangeDropdownPreference(
                             title = "界面语言",
-                            summary = "实时切换组件库内置文案与无障碍描述",
+                            summary = "实时切换内置中文 / 英文默认文案",
                             options = languages,
                             selectedIndex = languageIndex.coerceIn(0, languages.lastIndex),
                             onSelectedIndexChange = onLanguageIndexChange,
@@ -336,67 +339,88 @@ fun SettingsDemoScreen(
                     "AGSL 实时着色" to if (Build.VERSION.SDK_INT >= 33) "已启用" else "降级纯模糊",
                 )
                 val lazyDemoCount = 12
-                LazyColumn(
+                val isDetailExpanded = twoPaneState.isDetailExpanded
+                val constrainDetailForm = !isDetailExpanded
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .orangeOverScroll(),
-                    contentPadding = PaddingValues(bottom = bottomPad + 40.dp),
+                        .fillMaxWidth(),
                 ) {
-                    when (selectedCategory) {
-                        0 -> {
-                            orangePreferenceCategory(
-                                title = "质感档位",
-                                footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
-                                count = tiers.size,
-                                key = { "tier_${tiers[it].name}" },
-                                constrainWidthOnLargeScreen = true,
-                            ) { idx ->
-                                val tier = tiers[idx]
-                                OrangeRadioPreference(
-                                    title = tier.displayName,
-                                    selected = texturedTier == tier,
-                                    onClick = { onTexturedTierChange(tier) },
-                                )
-                            }
-                        }
-                        1 -> {
-                            orangePreferenceCategory(
-                                title = "物理参数",
-                                count = motionSpecs.size,
-                                key = { "motion_$it" },
-                                constrainWidthOnLargeScreen = true,
-                            ) { idx ->
-                                val (label, value) = motionSpecs[idx]
-                                OrangeTextPreference(title = label, value = value)
-                            }
-                        }
-                        else -> {
-                            orangePreferenceCategory(
-                                title = "当前运行态",
-                                count = runtimeSpecs.size,
-                                key = { "runtime_$it" },
-                                constrainWidthOnLargeScreen = true,
-                            ) { idx ->
-                                val (label, value) = runtimeSpecs[idx]
-                                OrangeTextPreference(title = label, value = value)
-                            }
-                            orangePreferenceCategory(
-                                title = "懒加载分组演示",
-                                footer = "使用 LazyColumn + orangePreferenceCategory 渲染，支持视图回收与大屏表单限宽。",
-                                count = lazyDemoCount,
-                                key = { "lazy_demo_$it" },
-                                constrainWidthOnLargeScreen = true,
-                            ) { idx ->
-                                val positionLabel = when (idx) {
-                                    0 -> "顶部圆角"
-                                    lazyDemoCount - 1 -> "底部圆角"
-                                    else -> "中间直角"
+                    val readingMaxWidth = if (isDetailExpanded) {
+                        windowInfo.adaptiveSpec.maxWidthFor(OrangeContentWidthPolicy.Reading)
+                    } else {
+                        Dp.Unspecified
+                    }
+                    val detailHorizontalPad = if (readingMaxWidth != Dp.Unspecified && maxWidth > readingMaxWidth) {
+                        (maxWidth - readingMaxWidth) / 2
+                    } else {
+                        0.dp
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .orangeOverScroll(),
+                        contentPadding = PaddingValues(
+                            start = detailHorizontalPad,
+                            end = detailHorizontalPad,
+                            bottom = bottomPad + 40.dp,
+                        ),
+                    ) {
+                        when (selectedCategory) {
+                            0 -> {
+                                orangePreferenceCategory(
+                                    title = "质感档位",
+                                    footer = "真实档具备高光学折射，自然档均衡可读性，柔和档仅保留纯模糊。",
+                                    count = tiers.size,
+                                    key = { "tier_${tiers[it].name}" },
+                                    constrainWidthOnLargeScreen = constrainDetailForm,
+                                ) { idx ->
+                                    val tier = tiers[idx]
+                                    OrangeRadioPreference(
+                                        title = tier.displayName,
+                                        selected = texturedTier == tier,
+                                        onClick = { onTexturedTierChange(tier) },
+                                    )
                                 }
-                                OrangeTextPreference(
-                                    title = "分组条目 #${idx + 1}",
-                                    value = positionLabel,
-                                )
+                            }
+                            1 -> {
+                                orangePreferenceCategory(
+                                    title = "物理参数",
+                                    count = motionSpecs.size,
+                                    key = { "motion_$it" },
+                                    constrainWidthOnLargeScreen = constrainDetailForm,
+                                ) { idx ->
+                                    val (label, value) = motionSpecs[idx]
+                                    OrangeTextPreference(title = label, value = value)
+                                }
+                            }
+                            else -> {
+                                orangePreferenceCategory(
+                                    title = "当前运行态",
+                                    count = runtimeSpecs.size,
+                                    key = { "runtime_$it" },
+                                    constrainWidthOnLargeScreen = constrainDetailForm,
+                                ) { idx ->
+                                    val (label, value) = runtimeSpecs[idx]
+                                    OrangeTextPreference(title = label, value = value)
+                                }
+                                orangePreferenceCategory(
+                                    title = "懒加载分组演示",
+                                    footer = "使用 LazyColumn + orangePreferenceCategory 渲染，支持视图回收与大屏表单限宽。",
+                                    count = lazyDemoCount,
+                                    key = { "lazy_demo_$it" },
+                                    constrainWidthOnLargeScreen = constrainDetailForm,
+                                ) { idx ->
+                                    val positionLabel = when (idx) {
+                                        0 -> "顶部圆角"
+                                        lazyDemoCount - 1 -> "底部圆角"
+                                        else -> "中间直角"
+                                    }
+                                    OrangeTextPreference(
+                                        title = "分组条目 #${idx + 1}",
+                                        value = positionLabel,
+                                    )
+                                }
                             }
                         }
                     }

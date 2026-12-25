@@ -1,5 +1,6 @@
 package com.orange.catalog
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -197,17 +199,25 @@ class OrangeCatalogUiTest {
 
     @Test
     fun foldablePatternsAndAdaptiveSheetWork() {
-        // GlassLabScreen：「参数面板」/「隐藏面板」切换辅助面板
+        // GlassLabScreen：「参数面板」切换辅助面板（兼容手机 BottomSheet / 折叠屏 SideSheet / 宽屏 SideBySide）
         rule.onNodeWithText("参数面板").assertIsDisplayed().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("光学参数").assertIsDisplayed()
-        rule.onNodeWithText("隐藏面板").assertExists()
 
-        val hasInlineClose = rule.onAllNodesWithContentDescription("关闭面板").fetchSemanticsNodes().isNotEmpty()
-        if (hasInlineClose) {
-            rule.onNodeWithText("隐藏面板").performClick()
-        } else {
-            rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        when {
+            rule.onAllNodesWithContentDescription("关闭面板").fetchSemanticsNodes().isNotEmpty() -> {
+                rule.onNodeWithContentDescription("关闭面板").performClick()
+            }
+            rule.onAllNodesWithContentDescription("关闭").fetchSemanticsNodes().isNotEmpty() -> {
+                rule.onNodeWithContentDescription("关闭").performClick()
+            }
+            rule.onAllNodesWithContentDescription("向下滑动关闭面板").fetchSemanticsNodes().isNotEmpty() -> {
+                rule.onNodeWithContentDescription("向下滑动关闭面板")
+                    .performSemanticsAction(SemanticsActions.OnClick)
+            }
+            else -> {
+                rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            }
         }
         rule.waitForIdle()
         rule.onNodeWithText("参数面板").assertIsDisplayed()

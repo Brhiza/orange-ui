@@ -7,8 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -34,6 +40,7 @@ import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeImageViewer
 import com.orange.ui.OrangeListItem
 import com.orange.ui.OrangeSideSheet
+import com.orange.ui.OrangeSwitch
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeTextField
@@ -73,6 +80,9 @@ internal fun ComponentsOverlays(
     onNotify: (String) -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    var preferSideOnFoldable by rememberSaveable { mutableStateOf(true) }
+    var adaptiveUseGlass by rememberSaveable { mutableStateOf(true) }
+    var adaptiveDragEnabled by rememberSaveable { mutableStateOf(true) }
 
     OrangeDialog(
         visible = showDialog,
@@ -161,30 +171,82 @@ internal fun ComponentsOverlays(
         visible = showAdaptiveSheet,
         onDismissRequest = onDismissAdaptiveSheet,
         title = "自适应面板",
+        preferBottomSheetOnFoldable = !preferSideOnFoldable,
+        useGlass = adaptiveUseGlass,
+        dragEnabled = adaptiveDragEnabled,
     ) {
         val windowInfo = OrangeTheme.windowInfo
         val isSidePresentation = resolveAdaptiveSheetPresentation(
             windowInfo = windowInfo,
             presentation = OrangeAdaptiveSheetPresentation.Auto,
+            preferBottomSheetOnFoldable = !preferSideOnFoldable,
         ) == OrangeAdaptiveSheetPresentation.SideSheet
-        val modeText = if (isSidePresentation) "侧边面板（展开大屏 / 平板）" else "底部面板（窄屏 / 横屏矮屏）"
-        BasicText(
-            text = "当前形态自动切换为：$modeText。",
-            style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
-        )
+        val modeText = if (isSidePresentation) "侧边面板 · 宽屏展开" else "底部面板 · 窄屏单手"
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            BasicText(
+                text = "当前已自动切换为：$modeText",
+                style = OrangeTheme.typography.body.merge(TextStyle(color = colors.textSecondary)),
+            )
+            Spacer(Modifier.height(12.dp))
+            OrangeListItem(
+                title = "窗口宽度",
+                subtitle = if (windowInfo.preferSideSheet) "已达到侧边面板阈值" else "窄屏优先底部弹出",
+                metaText = "${windowInfo.widthDp.value.toInt()}dp",
+            )
+            OrangeDivider()
+            OrangeListItem(
+                title = "默认策略",
+                subtitle = "按宽度与高度自动切换",
+                metaText = if (isSidePresentation) "Side" else "Bottom",
+            )
+            OrangeDivider()
+            OrangeListItem(
+                title = "折叠屏优先侧边",
+                subtitle = "展开态自动停靠右侧",
+                trailing = {
+                    OrangeSwitch(
+                        checked = preferSideOnFoldable,
+                        onCheckedChange = { preferSideOnFoldable = it },
+                    )
+                },
+                onClick = { preferSideOnFoldable = !preferSideOnFoldable },
+            )
+            OrangeDivider()
+            OrangeListItem(
+                title = "保留实时玻璃",
+                subtitle = "启用 L4 背景折射模糊",
+                trailing = {
+                    OrangeSwitch(
+                        checked = adaptiveUseGlass,
+                        onCheckedChange = { adaptiveUseGlass = it },
+                    )
+                },
+                onClick = { adaptiveUseGlass = !adaptiveUseGlass },
+            )
+            OrangeDivider()
+            OrangeListItem(
+                title = "手势拖曳关闭",
+                subtitle = "支持阻尼与震动反馈",
+                trailing = {
+                    OrangeSwitch(
+                        checked = adaptiveDragEnabled,
+                        onCheckedChange = { adaptiveDragEnabled = it },
+                    )
+                },
+                onClick = { adaptiveDragEnabled = !adaptiveDragEnabled },
+            )
+        }
         Spacer(Modifier.height(12.dp))
-        OrangeListItem(
-            title = "窗口宽度",
-            subtitle = if (windowInfo.preferSideSheet) "满足侧边面板阈值" else "保持底部弹出更顺手",
-            metaText = "${windowInfo.widthDp.value.toInt()}dp",
-        )
-        OrangeDivider()
-        OrangeListItem(
-            title = "默认策略",
-            subtitle = "Auto（支持 preferBottomSheetOnFoldable）",
-            metaText = if (isSidePresentation) "Side" else "Bottom",
-        )
-        Spacer(Modifier.height(16.dp))
+        if (isSidePresentation) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Spacer(Modifier.height(4.dp))
+        }
         OrangeButton(
             text = "关闭自适应面板",
             style = OrangeButtonStyle.Secondary,
