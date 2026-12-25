@@ -375,6 +375,34 @@ class OrangeFoldableLayoutTest {
     }
 
     @Test
+    fun distributeMasonryColumnsHandlesRoundRobinWeightsAndEdgeCases() {
+        assertEquals(emptyList<List<Int>>(), distributeMasonryColumns(itemCount = 0, columnCount = 3))
+        assertEquals(listOf(listOf(0, 1, 2)), distributeMasonryColumns(itemCount = 3, columnCount = 1))
+        assertEquals(
+            listOf(listOf(0, 3), listOf(1, 4), listOf(2)),
+            distributeMasonryColumns(itemCount = 5, columnCount = 3),
+        )
+        // Trace 2 cols with weights [5, 1, 2, 1]: 0->col0(5), 1->col1(1), 2->col1(3), 3->col1(4)
+        assertEquals(
+            listOf(listOf(0), listOf(1, 2, 3)),
+            distributeMasonryColumns(itemCount = 4, columnCount = 2) { idx ->
+                listOf(5f, 1f, 2f, 1f)[idx]
+            },
+        )
+        // Invalid weights (NaN, <= 0) fall back to 1f
+        assertEquals(
+            listOf(listOf(0, 2), listOf(1, 3)),
+            distributeMasonryColumns(itemCount = 4, columnCount = 2) { idx ->
+                when (idx) {
+                    0 -> Float.NaN
+                    1 -> -3f
+                    else -> 0f
+                }
+            },
+        )
+    }
+
+    @Test
     fun normalizeDetailExpandedForWidthClearsExpandedWhenLeavingSplitWidth() {
         assertTrue(normalizeDetailExpandedForWidth(isDetailExpanded = true, canSplit = true))
         assertFalse(normalizeDetailExpandedForWidth(isDetailExpanded = true, canSplit = false))

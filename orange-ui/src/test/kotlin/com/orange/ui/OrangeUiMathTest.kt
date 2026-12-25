@@ -116,9 +116,12 @@ class OrangeUiMathTest {
 
     @Test
     fun avatarStepperOtpAndImageViewerMathWorkCleanly() {
-        assertEquals("N", resolveAvatarMonogram("nas"))
-        assertEquals("A", resolveAvatarMonogram("alice"))
+        assertEquals("NA", resolveAvatarMonogram("nas"))
+        assertEquals("AL", resolveAvatarMonogram("alice"))
         assertEquals("AB", resolveAvatarMonogram("Alice Bob"))
+        assertEquals("小明", resolveAvatarMonogram("张小明"))
+        assertEquals("张三", resolveAvatarMonogram("Dr. 张三"))
+        assertEquals("ÉM", resolveAvatarMonogram("Élodie Martin"))
         assertEquals("?", resolveAvatarMonogram("   "))
 
         assertEquals(10, stepOrangeValue(9, +1, 1..10))
@@ -140,7 +143,7 @@ class OrangeUiMathTest {
         val minHashColor = resolveAvatarColor("polygenelubricants")
         assertTrue(minHashColor.alpha > 0f)
         assertEquals("😀", resolveAvatarMonogram("😀"))
-        assertEquals("😀", resolveAvatarMonogram("😀 Alice"))
+        assertEquals("AL", resolveAvatarMonogram("😀 Alice"))
         assertEquals("AB", resolveAvatarMonogram("Alice\t  Bob"))
         assertEquals("A😀", "A😀B".takeCodePoints(2))
         assertEquals("", "😀".takeCodePoints(0))

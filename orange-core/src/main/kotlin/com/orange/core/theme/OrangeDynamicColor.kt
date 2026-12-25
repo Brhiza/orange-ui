@@ -60,7 +60,14 @@ fun orangeColorSchemeFromSeed(
     val onPrimary = accessibleOnColor(primary)
     val actionLink = shiftHueAndClamp(primary, hueDelta = 10f, surface = tintedCardSurface, darkTheme = darkTheme)
     val infoBase = if (darkTheme) Color(0xFF4797FF) else Color(0xFF0066EE)
-    val info = ensureWcagContrast(infoBase, surface = tintedCardSurface, darkTheme = darkTheme, minContrast = 4.5f)
+    val info = ensureWcagContrast(
+        color = infoBase,
+        surface = tintedCardSurface,
+        darkTheme = darkTheme,
+        minSurfaceContrast = if (darkTheme) 3.0f else 4.5f,
+        minOnColorContrast = 4.5f,
+        preferWhite = true,
+    )
     val onInfo = accessibleOnColor(info)
 
     return base.copy(
@@ -117,9 +124,13 @@ private fun normalizePrimaryForMode(
     darkTheme: Boolean,
 ): Color {
     val hsl = colorToHsl(seedColor)
+    val seedLum = seedColor.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    // Prefer crisp white text on saturated brand colors (aligned with orange-ui-web v0.4.0);
+    // only bright yellow/pastel cyan seeds switch to dark ink when remaining bright on dark surfaces.
+    val preferWhite = seedLum <= 0.45f
     val saturation = if (hsl[1] < 0.08f) hsl[1] else max(hsl[1], 0.55f)
     val initialLightness = if (darkTheme) {
-        hsl[2].coerceIn(0.50f, 0.72f)
+        if (preferWhite) hsl[2].coerceIn(0.32f, 0.54f) else hsl[2].coerceIn(0.45f, 0.72f)
     } else {
         hsl[2].coerceIn(0.32f, 0.50f)
     }
@@ -129,7 +140,9 @@ private fun normalizePrimaryForMode(
         initialLightness = initialLightness,
         surface = surface,
         darkTheme = darkTheme,
-        minContrast = 4.5f,
+        minSurfaceContrast = if (darkTheme) 3.0f else 4.5f,
+        minOnColorContrast = 4.5f,
+        preferWhite = preferWhite,
     )
 }
 
@@ -149,7 +162,9 @@ private fun shiftHueAndClamp(
         initialLightness = initialLightness,
         surface = surface,
         darkTheme = darkTheme,
-        minContrast = 4.5f,
+        minSurfaceContrast = 4.5f,
+        minOnColorContrast = 1.0f,
+        preferWhite = false,
     )
 }
 
@@ -157,7 +172,9 @@ private fun ensureWcagContrast(
     color: Color,
     surface: Color,
     darkTheme: Boolean,
-    minContrast: Float,
+    minSurfaceContrast: Float,
+    minOnColorContrast: Float = 4.5f,
+    preferWhite: Boolean = false,
 ): Color {
     val hsl = colorToHsl(color)
     return ensureHslWcagContrast(
@@ -166,7 +183,9 @@ private fun ensureWcagContrast(
         initialLightness = hsl[2],
         surface = surface,
         darkTheme = darkTheme,
-        minContrast = minContrast,
+        minSurfaceContrast = minSurfaceContrast,
+        minOnColorContrast = minOnColorContrast,
+        preferWhite = preferWhite,
     )
 }
 
@@ -176,36 +195,45 @@ private fun ensureHslWcagContrast(
     initialLightness: Float,
     surface: Color,
     darkTheme: Boolean,
-    minContrast: Float,
+    minSurfaceContrast: Float,
+    minOnColorContrast: Float,
+    preferWhite: Boolean,
 ): Color {
+    fun matches(candidate: Color, requireWhite: Boolean): Boolean {
+        val on = accessibleOnColor(candidate)
+        if (requireWhite && on != Color.White) return false
+        return contrastBetween(candidate, surface) >= minSurfaceContrast &&
+            contrastBetween(candidate, on) >= minOnColorContrast
+    }
+
     val initial = hslToColor(hue, saturation, initialLightness)
-    if (contrastBetween(initial, surface) >= minContrast &&
-        contrastBetween(initial, accessibleOnColor(initial)) >= minContrast
-    ) {
+    if (matches(initial, requireWhite = preferWhite)) {
         return initial
     }
-    // 浅底向深色方向二分搜索，深底向亮色方向二分搜索，以相对亮度同时满足对底面与 onColor >= 4.5:1
-    var low = if (darkTheme) initialLightness.coerceIn(0f, 0.96f) else 0f
-    var high = if (darkTheme) 0.96f else initialLightness.coerceIn(0.02f, 1f)
-    var best = initial
-    repeat(18) {
-        val mid = (low + high) * 0.5f
-        val candidate = hslToColor(hue, saturation, mid)
-        val surfaceOk = contrastBetween(candidate, surface) >= minContrast
-        val onOk = contrastBetween(candidate, accessibleOnColor(candidate)) >= minContrast
-        if (surfaceOk && onOk) {
-            best = candidate
-            if (darkTheme) high = mid else low = mid
-        } else {
-            if (darkTheme) low = mid else high = mid
+
+    fun findClosestLightness(requireWhite: Boolean): Color? {
+        var best: Color? = null
+        var bestDist = Float.POSITIVE_INFINITY
+        // Dense scan guarantees finding the closest feasible band when dark-mode white-ink window is narrow.
+        for (step in 1..199) {
+            val l = step / 200f
+            val candidate = hslToColor(hue, saturation, l)
+            if (matches(candidate, requireWhite)) {
+                val dist = abs(l - initialLightness)
+                if (dist < bestDist) {
+                    bestDist = dist
+                    best = candidate
+                }
+            }
         }
+        return best
     }
-    val onBest = accessibleOnColor(best)
-    return if (contrastBetween(best, surface) >= minContrast && contrastBetween(best, onBest) >= minContrast) {
-        best
-    } else {
-        hslToColor(hue, saturation, if (darkTheme) high else low)
+
+    if (preferWhite) {
+        findClosestLightness(requireWhite = true)?.let { return it }
     }
+    findClosestLightness(requireWhite = false)?.let { return it }
+    return hslToColor(hue, saturation, if (darkTheme) 0.85f else 0.25f)
 }
 
 private fun contrastBetween(a: Color, b: Color): Float {
@@ -256,11 +284,8 @@ private fun hslToColor(hue: Float, saturation: Float, lightness: Float): Color {
 }
 
 private fun accessibleOnColor(background: Color): Color {
-    val srgb = background.convert(ColorSpaces.Srgb)
-    val bgLum = srgb.luminance().coerceIn(0f, 1f)
-    val whiteContrast = 1.05f / (bgLum + 0.05f)
-    val darkColor = Color(0xFF0A0A0A)
-    val darkLum = darkColor.luminance()
-    val darkContrast = (bgLum + 0.05f) / (darkLum + 0.05f)
-    return if (darkContrast > whiteContrast) darkColor else Color.White
+    val bgLum = background.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    // Only genuinely bright colors (yellow, bright gold, pastel cyan) switch to dark ink;
+    // keep crisp pure white on standard saturated brand colors (blue, orange, red, green, amber, purple).
+    return if (bgLum > 0.45f) Color(0xFF0A0A0A) else Color.White
 }

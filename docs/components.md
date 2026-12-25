@@ -19,7 +19,7 @@
 | `OrangeSupportingPaneLayout` | `orange-navigation` | 主画布 + 按需辅助面板（宽屏并排停靠 / 展开中等宽转 `OrangeSideSheet` / 外屏与矮屏转 `OrangeBottomSheet`；Fold6 `< 900dp` 停靠时自动请求收起 Duo `84dp` 侧栏，支持 `useGlass`、`imePadding` 与 `Back`/`Esc`） |
 | `OrangeTabletopLayout` | `orange-navigation` | 悬停分屏布局（仅真实 `TABLETOP` 且上下两区均满足 `minPaneHeight` 时按折痕拆分，`movableContentOf` 跨形态保活） |
 | `OrangeCenteredContent` | `orange-navigation` | 大屏单栏居中限宽容器，支持 `policy = OrangeContentWidthPolicy`（`Form 560dp` / `Reading 640·680·720dp` / `Content 760·840·980dp` / `FullBleed`） |
-| `OrangeAdaptiveColumns` | `orange-navigation` | 自适应卡片网格，支持 `minItemWidth` 内容驱动算列数（兼顾按断点 1 / 2 / 3 列配置） |
+| `OrangeAdaptiveColumns` | `orange-navigation` | 自适应卡片网格，支持 `minItemWidth` 内容驱动算列数、`equalRowHeight` 等高及 `masonry` 瀑布流分列（`distributeMasonryColumns`） |
 | `OrangeModalDrawer` | `orange-navigation` | 自适应限宽（`320/360/400dp`）同窗实时玻璃模态侧滑抽屉，支持 `scrollable = true`、`union` 安全区、`imePadding` 与手势关闭 |
 | `OrangeNavHost` | `orange-navigation` | 轻量栈式路由容器，带视差弹簧与 Android 14+ 预测性返回手势 |
 | `OrangePermanentSidebar` | `orange-navigation` | 平板横屏（`>= 900dp`）左侧 `224dp` 常驻宽侧边栏，支持头部标题与徽标 |
@@ -35,16 +35,16 @@
 |---|---|
 | `OrangeListItem` | 通用 1–3 行列表项，支持 `overline`、`subtitle`、`metaText`、`badgeCount`、`selected` 高亮底纹、`showChevron` 与长按回调 |
 | `OrangeSectionHeader` | 列表分组标题栏，支持总数展示与右侧操作链接 |
-| `OrangeAvatar` | 圆形或 G2 圆角方形头像，无外部图片依赖，自动按 `name` 生成单/双字首字与柔和配色，支持 `statusColor` 状态圆点 |
+| `OrangeAvatar` | 圆形或 G2 圆角方形头像，无外部图片依赖，自动按 `name` 生成 Unicode 缩写（中文取末 2 汉字、拉丁多词取首字母、支持 Emoji 代理对）与柔和配色，支持 `statusColor` 状态圆点 |
 | `OrangeAvatarGroup` | 叠放头像组，超出 `maxVisible` 自动渲染 `+N` 胶囊 |
 | `OrangeCard` / `OrangeGlassCard` | G2 `12dp` 圆角基础卡与搭载 `AGSL` + 点触光感的悬浮玻璃卡 |
 | `OrangeExpandableCard` | 标题栏点击展开/收起内容的折叠卡片（带旋转指示箭头与弹簧显隐） |
 | `OrangeAtomTile` | 交互状态原子磁贴卡片，支持大字数值、微色激活底纹、开关槽位与趋势微图 |
 | `OrangeSparkline` | 轻量零依赖平滑趋势折线与渐变面积微图 |
-| `OrangeDataTable` | 可横向滚动数据表格，支持列头排序指示、行点击与大屏等比自动扩列（可用宽度超出 `minTableWidth` 时按比例撑满卡片消除右侧留白，窄屏保留 `col.width` 横滑） |
+| `OrangeDataTable` | 可横向滚动数据表格，支持列头排序指示、行点击、大屏等比自动扩列与窄屏卡片条目切换（`mobileMode = Table / Auto / Cards`） |
 | `OrangeTimeline` | 纵向流程时间线（已完成、进行中、待处理、告警四态节点） |
 | `OrangeIndexBar` | 侧边 A–Z 字母快速定位条，支持拖拽滑动并左侧浮出气泡提示 |
-| `OrangeStatCard` | 仪表盘指标卡，支持大字数值、单位、涨跌/状态 `OrangeTag` 与内嵌进度条 |
+| `OrangeStatCard` | 仪表盘指标卡，支持大字数值、单位、涨跌/状态 `OrangeTag`、内嵌进度条、`compact` 单行紧凑模式与 `emphasizeValue` 主色强调 |
 | `OrangeTag` | 5 种语义色调（`Neutral / Primary / Success / Warning / Destructive`）胶囊标签，支持填充与描边两种样式 |
 | `OrangeStatusDot` | 运行状态指示圆点，支持 `pulsing = true` 呼吸动画 |
 | `OrangeKeyValueRow` | 规整键值对展示行，支持等宽数字/代码字形 `monospace = true` |
@@ -65,6 +65,8 @@
 | `OrangeFloatingActionButton` / `OrangeExtendedFloatingActionButton` | 圆形 FAB 与可展开/收起的图标+文案扩展悬浮动作按钮 |
 | `OrangeIconButton` | `40dp` 圆形图标按钮 |
 | `OrangeChip` / `OrangeFilterChip` | G2 胶囊标签与可勾选筛选胶囊 |
+| `OrangeField` | 统一表单项外壳（标题、必填 `*` 标、右侧辅助槽、说明文字与无障碍错误实时播报） |
+| `OrangeScrollStrip` | 无滚动条横向滑动条容器，绘制阶段自动渲染 RTL 感知首尾边缘渐隐（零滚动重组） |
 | `OrangeTextField` / `OrangeSearchBar` | 单行表单输入框（焦点/错误动画描边、密码显隐切换、码点安全计数、错误无障碍语义）与胶囊玻璃搜索框 |
 | `OrangeTextArea` | 多行文本编辑域，支持 `minLines / maxLines / maxLength`、字数统计与底部自定义操作槽 |
 | `OrangeOtpField` | 4–8 位验证码 / PIN 分格输入框，兼容系统短信填充与整串粘贴，支持 `masked = true` 密文圆点 |
@@ -86,7 +88,7 @@
 
 | 组件 | 核心用途与特性 |
 |---|---|
-| `OrangeSegmentedTabRow` | 锁定 `40dp` 高度的 2–4 项分段胶囊页签，支持手指横向拖拽扫选与弹性微拉伸 |
+| `OrangeSegmentedTabRow` | 锁定 `40dp` 高度的 2–4 项分段胶囊页签，支持独立深浅色轨道/滑块高对比令牌、手指横向拖拽扫选与弹性微拉伸 |
 | `OrangeScrollableTabRow` | 面向 5–12+ 分类的横向滚动胶囊页签，选中项自动平滑滚入视野中心 |
 | `OrangePagerIndicator` | 当前页平滑拉长成 `20dp` 的液态胶囊分页点（支持 `pageOffsetFraction` 实时跟手） |
 | `OrangeCarousel` | 整合 `HorizontalPager`、`OrangePagerIndicator` 与 G2 圆角裁剪的横向轮播容器（支持自动轮播） |

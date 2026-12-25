@@ -37,30 +37,59 @@ private val AvatarPalette = listOf(
     Color(0xFF3F51B5),
 )
 
-private val AvatarWhitespaceRegex = Regex("\\s+")
-
 private fun firstCodePoint(text: String): Int =
     if (text.isEmpty()) 0 else text.codePointAt(0)
 
 private fun codePointString(cp: Int): String =
     String(Character.toChars(cp))
 
+private fun extractCodePoints(text: String): List<Int> {
+    val result = ArrayList<Int>(text.length)
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        result.add(cp)
+        i += Character.charCount(cp)
+    }
+    return result
+}
+
 internal fun resolveAvatarMonogram(name: String): String {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "?"
-    val words = trimmed.split(AvatarWhitespaceRegex).filter { it.isNotEmpty() }
-    val firstCp = firstCodePoint(words[0])
-    val isAsciiFirst = firstCp in 0x21..0x7E
-    return if (words.size >= 2 && isAsciiFirst) {
-        val secondCp = firstCodePoint(words[1])
-        if (secondCp in 0x21..0x7E) {
-            "${codePointString(firstCp).uppercase()}${codePointString(secondCp).uppercase()}"
-        } else {
-            codePointString(firstCp).uppercase()
+    val codePoints = extractCodePoints(trimmed)
+
+    // Match orange-ui-web v0.4.0: Han names prefer the trailing 2 Han characters ("张小明" -> "小明", "Dr. 张三" -> "张三").
+    val hanChars = codePoints.filter { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }
+    if (hanChars.isNotEmpty()) {
+        val chosen = if (hanChars.size <= 2) hanChars else hanChars.takeLast(2)
+        return buildString {
+            chosen.forEach { append(codePointString(it)) }
         }
-    } else {
-        codePointString(firstCp).uppercase()
     }
+
+    // Unicode letter/digit words ("Alice Bob" -> "AB", "Élodie Martin" -> "ÉM", "Alice" -> "AL").
+    val words = mutableListOf<List<Int>>()
+    var current = mutableListOf<Int>()
+    for (cp in codePoints) {
+        if (Character.isLetterOrDigit(cp)) {
+            current.add(cp)
+        } else if (current.isNotEmpty()) {
+            words.add(current)
+            current = mutableListOf()
+        }
+    }
+    if (current.isNotEmpty()) words.add(current)
+
+    if (words.size >= 2) {
+        return "${codePointString(words[0][0]).uppercase()}${codePointString(words[1][0]).uppercase()}"
+    }
+    if (words.size == 1) {
+        return buildString {
+            words[0].take(2).forEach { append(codePointString(it).uppercase()) }
+        }
+    }
+    return codePointString(codePoints[0]).uppercase()
 }
 
 internal fun resolveAvatarColor(seed: String): Color {

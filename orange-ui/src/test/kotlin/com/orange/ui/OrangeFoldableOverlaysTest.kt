@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.classifyOrangeWindow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -252,6 +253,15 @@ class OrangeFoldableOverlaysTest {
             mins,
             resolveTableColumnWidths(availableWidth = 376.dp, columnMinWidths = mins, horizontalPadding = 16.dp),
         )
+    }
+
+    @Test
+    fun resolveUseDataTableCardsRespectsModesAndBreakpoint() {
+        assertTrue(resolveUseDataTableCards(OrangeDataTableMobileMode.Cards, availableWidth = 900.dp, minTableWidth = 400.dp))
+        assertFalse(resolveUseDataTableCards(OrangeDataTableMobileMode.Table, availableWidth = 360.dp, minTableWidth = 600.dp))
+        assertTrue(resolveUseDataTableCards(OrangeDataTableMobileMode.Auto, availableWidth = 390.dp, minTableWidth = 500.dp))
+        assertFalse(resolveUseDataTableCards(OrangeDataTableMobileMode.Auto, availableWidth = 390.dp, minTableWidth = 360.dp))
+        assertFalse(resolveUseDataTableCards(OrangeDataTableMobileMode.Auto, availableWidth = 600.dp, minTableWidth = 900.dp))
     }
 
     @Test

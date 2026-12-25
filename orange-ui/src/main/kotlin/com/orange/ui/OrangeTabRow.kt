@@ -88,12 +88,14 @@ fun OrangeSegmentedTabRow(
     val latestIdx by rememberUpdatedState(clampedIdx)
     val outerBorderMod = if (borderColor != null) Modifier.border(0.5.dp, borderColor, outerShape) else Modifier
     val resolvedThumbBg by animateColorAsState(
-        targetValue = thumbColor ?: if (accentSelected) colors.primary.copy(alpha = 0.16f) else colors.cardSurface,
+        targetValue = thumbColor ?: if (accentSelected) colors.primary.copy(alpha = 0.16f) else colors.segmentedPill,
         animationSpec = OrangeMotion.snappySpring(),
         label = "tab_thumb_bg",
     )
-    val resolvedThumbBorder = if (selectedBorderColor != null) {
-        Modifier.border(0.6.dp, selectedBorderColor, pillShape)
+    val effectiveSelectedBorder = selectedBorderColor
+        ?: if (accentSelected) null else colors.segmentedPillBorder.takeIf { it.alpha > 0f }
+    val resolvedThumbBorder = if (effectiveSelectedBorder != null) {
+        Modifier.border(0.6.dp, effectiveSelectedBorder, pillShape)
     } else {
         Modifier
     }
@@ -109,7 +111,7 @@ fun OrangeSegmentedTabRow(
                 .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
                 .heightIn(min = height)
                 .clip(outerShape)
-                .background(trackColor ?: colors.inputSurface)
+                .background(trackColor ?: colors.segmentedTrack)
                 .then(outerBorderMod)
                 .selectableGroup()
                 .padding(OrangeSpacing.SegmentedTabPadding),

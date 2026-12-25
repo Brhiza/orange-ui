@@ -55,6 +55,9 @@ data class OrangeColorScheme(
     val focusRing: Color = primary,
     val hoverOverlay: Color = textPrimary.copy(alpha = 0.05f),
     val outline: Color = divider,
+    val segmentedTrack: Color = inputSurface,
+    val segmentedPill: Color = cardSurface,
+    val segmentedPillBorder: Color = Color.Transparent,
 )
 
 /**
@@ -108,6 +111,9 @@ fun lightOrangeColorScheme(): OrangeColorScheme = OrangeColorScheme(
     focusRing = Color(0xFF0066EE),
     hoverOverlay = Color(0x0D000000),
     outline = Color(0x26000000),
+    segmentedTrack = Color(0x0E000000),
+    segmentedPill = Color(0xFFFFFFFF),
+    segmentedPillBorder = Color(0x0F000000),
 )
 
 /**
@@ -161,4 +167,7 @@ fun darkOrangeColorScheme(): OrangeColorScheme = OrangeColorScheme(
     focusRing = Color(0xFF7AA2FF),
     hoverOverlay = Color(0x12FFFFFF),
     outline = Color(0x26FFFFFF),
+    segmentedTrack = Color(0x14FFFFFF),
+    segmentedPill = Color(0xFF3F3F46),
+    segmentedPillBorder = Color(0x24FFFFFF),
 )

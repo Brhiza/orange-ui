@@ -37,11 +37,30 @@ import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.withTabularNums
 
 enum class OrangeTableSortDirection {
     None,
     Ascending,
     Descending,
+}
+
+/** 窄屏展示策略：[Table] 横向滚表；[Cards] 堆叠卡片条目；[Auto] 小于 600dp 且表宽超出时切卡片。 */
+enum class OrangeDataTableMobileMode {
+    Table,
+    Auto,
+    Cards,
+}
+
+internal fun resolveUseDataTableCards(
+    mobileMode: OrangeDataTableMobileMode,
+    availableWidth: Dp,
+    minTableWidth: Dp,
+): Boolean = when (mobileMode) {
+    OrangeDataTableMobileMode.Cards -> true
+    OrangeDataTableMobileMode.Table -> false
+    OrangeDataTableMobileMode.Auto ->
+        availableWidth.value.isFinite() && availableWidth < 600.dp && minTableWidth > availableWidth
 }
 
 @Immutable
@@ -99,6 +118,7 @@ fun OrangeDataTable(
     onColumnClick: ((Int) -> Unit)? = null,
     onRowClick: ((Int) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
+    mobileMode: OrangeDataTableMobileMode = OrangeDataTableMobileMode.Table,
 ) {
     if (columns.isEmpty()) return
     val colors = OrangeTheme.colors
@@ -116,6 +136,139 @@ fun OrangeDataTable(
             .clip(cardShape)
             .background(colors.cardSurface),
     ) {
+        val useCards = resolveUseDataTableCards(
+            mobileMode = mobileMode,
+            availableWidth = maxWidth,
+            minTableWidth = minTableWidth,
+        )
+        if (useCards) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val hasSortable = onColumnClick != null && columns.any { it.sortable }
+                if (hasSortable) {
+                    OrangeScrollStrip(
+                        fadeColor = colors.cardSurface,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        columns.forEachIndexed { colIdx, col ->
+                            if (!col.sortable) return@forEachIndexed
+                            val isSorted = colIdx == sortColumnIndex && sortDirection != OrangeTableSortDirection.None
+                            val arrow = when {
+                                isSorted && sortDirection == OrangeTableSortDirection.Ascending -> " ↑"
+                                isSorted && sortDirection == OrangeTableSortDirection.Descending -> " ↓"
+                                else -> " ⇅"
+                            }
+                            OrangeChip(
+                                label = "${col.title}$arrow",
+                                selected = isSorted,
+                                onClick = {
+                                    haptics.perform(OrangeHapticType.Tick)
+                                    onColumnClick?.invoke(colIdx)
+                                },
+                            )
+                        }
+                    }
+                    OrangeDivider(modifier = Modifier.fillMaxWidth())
+                }
+                if (rows.isEmpty()) {
+                    if (emptyContent != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp, horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            emptyContent()
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = strings.emptyDefault,
+                                style = OrangeTheme.typography.listSummary.copy(color = colors.textTertiary),
+                            )
+                        }
+                    }
+                } else {
+                    rows.forEachIndexed { rowIdx, row ->
+                        if (rowIdx > 0) OrangeDivider(modifier = Modifier.fillMaxWidth())
+                        val rowClick = if (onRowClick != null) {
+                            Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .orangeHoverFocus(
+                                    cornerRadius = 0.dp,
+                                    hoverColor = colors.hoverOverlay,
+                                    focusRingColor = colors.focusRing,
+                                )
+                                .clickable(
+                                    role = Role.Button,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        haptics.perform(OrangeHapticType.Click)
+                                        onRowClick(rowIdx)
+                                    },
+                                )
+                        } else {
+                            Modifier
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(rowClick)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        ) {
+                            BasicText(
+                                text = row.getOrElse(0) { "" },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    color = colors.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ).withTabularNums(),
+                            )
+                            for (colIdx in 1 until columns.size) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                                ) {
+                                    BasicText(
+                                        text = columns[colIdx].title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            color = colors.textSecondary,
+                                            fontSize = 12.sp,
+                                        ),
+                                        modifier = Modifier.weight(0.45f, fill = false),
+                                    )
+                                    androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                                    BasicText(
+                                        text = row.getOrElse(colIdx) { "" },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            color = colors.textPrimary,
+                                            fontSize = 13.sp,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                        ).withTabularNums(),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return@BoxWithConstraints
+        }
         val resolvedColumnWidths = remember(maxWidth, columnMinWidths) {
             resolveTableColumnWidths(
                 availableWidth = maxWidth,
@@ -284,3 +437,27 @@ fun OrangeDataTable(
         }
     }
 }
+
+/** Retains the original JVM signature prior to adding `mobileMode`. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+@Composable
+fun OrangeDataTable(
+    columns: List<OrangeTableColumn>,
+    rows: List<List<String>>,
+    modifier: Modifier = Modifier,
+    sortColumnIndex: Int = -1,
+    sortDirection: OrangeTableSortDirection = OrangeTableSortDirection.None,
+    onColumnClick: ((Int) -> Unit)? = null,
+    onRowClick: ((Int) -> Unit)? = null,
+    emptyContent: (@Composable () -> Unit)? = null,
+) = OrangeDataTable(
+    columns = columns,
+    rows = rows,
+    modifier = modifier,
+    sortColumnIndex = sortColumnIndex,
+    sortDirection = sortDirection,
+    onColumnClick = onColumnClick,
+    onRowClick = onRowClick,
+    emptyContent = emptyContent,
+    mobileMode = OrangeDataTableMobileMode.Table,
+)

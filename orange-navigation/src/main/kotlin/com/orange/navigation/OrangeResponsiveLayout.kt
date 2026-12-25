@@ -57,6 +57,43 @@ internal fun resolveContentDrivenColumns(
 }
 
 /**
+ * 将 [itemCount] 个条目按瀑布流（最短列优先或轮询）分配到 [columnCount] 列中，返回每列包含的原始索引列表。
+ * 对齐 `orange-ui-web` v0.4.2 `distributeMasonryColumns`，非有限或非正权重按 `1f` 处理。
+ */
+fun distributeMasonryColumns(
+    itemCount: Int,
+    columnCount: Int,
+    getItemWeight: ((Int) -> Float)? = null,
+): List<List<Int>> {
+    if (itemCount <= 0) return emptyList()
+    val cols = columnCount.coerceAtLeast(1)
+    if (cols == 1) return listOf((0 until itemCount).toList())
+    val buckets = List(cols) { mutableListOf<Int>() }
+    if (getItemWeight == null) {
+        for (idx in 0 until itemCount) {
+            buckets[idx % cols].add(idx)
+        }
+        return buckets
+    }
+    val heights = FloatArray(cols)
+    for (idx in 0 until itemCount) {
+        var targetCol = 0
+        var minHeight = heights[0]
+        for (c in 1 until cols) {
+            if (heights[c] < minHeight) {
+                minHeight = heights[c]
+                targetCol = c
+            }
+        }
+        val raw = getItemWeight(idx)
+        val weight = if (raw.isFinite() && raw > 0f) raw else 1f
+        buckets[targetCol].add(idx)
+        heights[targetCol] += weight
+    }
+    return buckets
+}
+
+/**
  * 大屏/折叠屏单栏表单居中限宽容器（外屏窄屏全宽铺满，展开大屏自动限宽居中防一行过长）。
  * 若指定 [policy]，则优先按 `OrangeTheme.windowInfo.adaptiveSpec.maxWidthFor(policy)` 解析最大宽度。
  */
@@ -109,6 +146,8 @@ fun OrangeAdaptiveColumns(
     minColumns: Int = 1,
     maxColumns: Int = 6,
     equalRowHeight: Boolean = false,
+    masonry: Boolean = false,
+    getItemWeight: ((Int) -> Float)? = null,
     itemContent: @Composable (index: Int) -> Unit,
 ) {
     if (itemCount <= 0) return
@@ -139,6 +178,30 @@ fun OrangeAdaptiveColumns(
                 mediumColumns = mediumColumns,
                 expandedColumns = expandedColumns,
             )
+        }
+
+        if (masonry && columns > 1) {
+            val buckets = distributeMasonryColumns(
+                itemCount = itemCount,
+                columnCount = columns,
+                getItemWeight = getItemWeight,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
+            ) {
+                buckets.forEach { indices ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+                    ) {
+                        indices.forEach { idx ->
+                            itemContent(idx)
+                        }
+                    }
+                }
+            }
+            return@BoxWithConstraints
         }
 
         val applyEqualRowHeight = equalRowHeight && columns > 1
@@ -174,3 +237,38 @@ fun OrangeAdaptiveColumns(
         }
     }
 }
+
+/** Retains the original JVM signature prior to adding `masonry` and `getItemWeight`. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+@Composable
+fun OrangeAdaptiveColumns(
+    itemCount: Int,
+    modifier: Modifier = Modifier,
+    compactColumns: Int = 1,
+    mediumColumns: Int = 2,
+    expandedColumns: Int = 3,
+    horizontalSpacing: Dp = OrangeSpacing.SpaceMd,
+    verticalSpacing: Dp = OrangeSpacing.SpaceMd,
+    useContainerWidth: Boolean = true,
+    minItemWidth: Dp = Dp.Unspecified,
+    minColumns: Int = 1,
+    maxColumns: Int = 6,
+    equalRowHeight: Boolean = false,
+    itemContent: @Composable (index: Int) -> Unit,
+) = OrangeAdaptiveColumns(
+    itemCount = itemCount,
+    modifier = modifier,
+    compactColumns = compactColumns,
+    mediumColumns = mediumColumns,
+    expandedColumns = expandedColumns,
+    horizontalSpacing = horizontalSpacing,
+    verticalSpacing = verticalSpacing,
+    useContainerWidth = useContainerWidth,
+    minItemWidth = minItemWidth,
+    minColumns = minColumns,
+    maxColumns = maxColumns,
+    equalRowHeight = equalRowHeight,
+    masonry = false,
+    getItemWeight = null,
+    itemContent = itemContent,
+)

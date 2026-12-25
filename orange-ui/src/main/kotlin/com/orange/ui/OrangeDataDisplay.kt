@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -184,8 +185,68 @@ fun OrangeStatCard(
     deltaTone: OrangeTagTone = OrangeTagTone.Success,
     progress: Float? = null,
     onClick: (() -> Unit)? = null,
+    compact: Boolean = false,
+    emphasizeValue: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
+    val valueColor = if (emphasizeValue) colors.primary else colors.textPrimary
+    if (compact) {
+        OrangeCard(
+            modifier = modifier,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            onClick = onClick,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                BasicText(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.listSummary.merge(TextStyle(color = colors.textSecondary)),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    BasicText(
+                        text = value,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = OrangeTheme.typography.largeTitle.merge(
+                            TextStyle(
+                                color = valueColor,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        ).withTabularNums(),
+                    )
+                    if (!unit.isNullOrEmpty()) {
+                        Spacer(Modifier.width(3.dp))
+                        BasicText(
+                            text = unit,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = OrangeTheme.typography.caption.merge(
+                                TextStyle(color = colors.textTertiary, fontWeight = FontWeight.Medium),
+                            ),
+                            modifier = Modifier.padding(bottom = 1.dp),
+                        )
+                    }
+                    if (!deltaText.isNullOrEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        OrangeTag(text = deltaText, tone = deltaTone)
+                    }
+                }
+            }
+            if (progress != null) {
+                Spacer(Modifier.height(8.dp))
+                OrangeLinearProgressIndicator(progress = progress.coerceFiniteIn(0f, 1f), height = 4.dp)
+            }
+        }
+        return
+    }
     OrangeCard(
         modifier = modifier,
         onClick = onClick,
@@ -216,7 +277,7 @@ fun OrangeStatCard(
                 overflow = TextOverflow.Ellipsis,
                 style = OrangeTheme.typography.largeTitle.merge(
                     TextStyle(
-                        color = colors.textPrimary,
+                        color = valueColor,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                     ),
@@ -241,6 +302,31 @@ fun OrangeStatCard(
         }
     }
 }
+
+/** Retains the original JVM signature prior to adding `compact` and `emphasizeValue`. */
+@Deprecated("Retains the original JVM signature", level = DeprecationLevel.HIDDEN)
+@Composable
+fun OrangeStatCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    deltaText: String? = null,
+    deltaTone: OrangeTagTone = OrangeTagTone.Success,
+    progress: Float? = null,
+    onClick: (() -> Unit)? = null,
+) = OrangeStatCard(
+    title = title,
+    value = value,
+    modifier = modifier,
+    unit = unit,
+    deltaText = deltaText,
+    deltaTone = deltaTone,
+    progress = progress,
+    onClick = onClick,
+    compact = false,
+    emphasizeValue = false,
+)
 
 /**
  * 规整键值明细展示行（适合详情页、硬件参数、单据明细）。

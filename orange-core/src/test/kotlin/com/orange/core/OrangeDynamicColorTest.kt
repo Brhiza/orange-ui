@@ -56,6 +56,13 @@ class OrangeDynamicColorTest {
         assertEquals(Color(0xFF0066EE), light.primary)
         assertEquals(Color(0xFF1C6FE6), dark.primary)
 
+        // 深色分段栏选中滑块亮度必须高于轨道（修复对比度反转）
+        val darkTrackOnCard = dark.segmentedTrack.compositeOver(dark.cardSurface)
+        assertTrue(
+            "dark segmentedPill should be brighter than track",
+            dark.segmentedPill.luminance() > darkTrackOnCard.luminance(),
+        )
+
         // 深色 OLED 表面层级严格递增（防止弹出底板/Toast 比卡片更暗）
         assertTrue("page < card", dark.pageBackground.luminance() < dark.cardSurface.luminance())
         assertTrue("card < sheet", dark.cardSurface.luminance() < dark.sheetSurface.luminance())
@@ -161,14 +168,15 @@ class OrangeDynamicColorTest {
         seeds.forEach { (name, seed) ->
             listOf(false, true).forEach { dark ->
                 val scheme = orangeColorSchemeFromSeed(seed, darkTheme = dark)
+                val minCardContrast = if (dark) 3.0f else 4.5f
                 assertEquals(scheme.primary, scheme.focusRing)
                 assertTrue(
                     "$name (dark=$dark) primary/onPrimary < 4.5: ${contrastRatio(scheme.primary, scheme.onPrimary)}",
                     contrastRatio(scheme.primary, scheme.onPrimary) >= 4.5f,
                 )
                 assertTrue(
-                    "$name (dark=$dark) primary/cardSurface < 4.5: ${contrastRatio(scheme.primary, scheme.cardSurface)}",
-                    contrastRatio(scheme.primary, scheme.cardSurface) >= 4.5f,
+                    "$name (dark=$dark) primary/cardSurface < $minCardContrast: ${contrastRatio(scheme.primary, scheme.cardSurface)}",
+                    contrastRatio(scheme.primary, scheme.cardSurface) >= minCardContrast,
                 )
                 assertTrue(
                     "$name (dark=$dark) actionLink/cardSurface < 4.5: ${contrastRatio(scheme.actionLink, scheme.cardSurface)}",
@@ -179,10 +187,25 @@ class OrangeDynamicColorTest {
                     contrastRatio(scheme.info, scheme.onInfo) >= 4.5f,
                 )
                 assertTrue(
-                    "$name (dark=$dark) info/cardSurface < 4.5: ${contrastRatio(scheme.info, scheme.cardSurface)}",
-                    contrastRatio(scheme.info, scheme.cardSurface) >= 4.5f,
+                    "$name (dark=$dark) info/cardSurface < $minCardContrast: ${contrastRatio(scheme.info, scheme.cardSurface)}",
+                    contrastRatio(scheme.info, scheme.cardSurface) >= minCardContrast,
                 )
             }
         }
+        // Saturated brand seeds keep crisp white ink in both light and dark modes (orange-ui-web v0.4.0 parity).
+        listOf(
+            OrangeColorSeedPreset.Tangerine.seedColor!!,
+            OrangeColorSeedPreset.Crimson.seedColor!!,
+            OrangeColorSeedPreset.Emerald.seedColor!!,
+            OrangeColorSeedPreset.Amber.seedColor!!,
+            Color(0xFF6750A4),
+            Color(0xFF0066EE),
+            Color(0xFF1C6FE6),
+        ).forEach { seed ->
+            assertEquals(Color.White, orangeColorSchemeFromSeed(seed, darkTheme = false).onPrimary)
+            assertEquals(Color.White, orangeColorSchemeFromSeed(seed, darkTheme = true).onPrimary)
+        }
+        // Genuinely bright yellow keeps dark ink in dark mode.
+        assertEquals(Color(0xFF0A0A0A), orangeColorSchemeFromSeed(Color(0xFFFFEE33), darkTheme = true).onPrimary)
     }
 }
