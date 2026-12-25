@@ -130,6 +130,7 @@ internal fun ComponentsExtendedTab(
         compactColumns = 1,
         mediumColumns = 2,
         expandedColumns = 2,
+        equalRowHeight = true,
     ) { idx ->
         if (idx == 0) {
             OrangeAtomTile(
@@ -213,6 +214,7 @@ internal fun ComponentsExtendedTab(
         compactColumns = 1,
         mediumColumns = 1,
         expandedColumns = 2,
+        equalRowHeight = true,
     ) { col ->
         if (col == 0) {
             OrangeCalendar(

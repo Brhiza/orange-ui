@@ -214,7 +214,13 @@ internal fun ComponentsProTab(
 
     if (filterId == "all" || filterId == "charts") {
         OrangeSectionHeader(title = "数据可视化与指标图表", count = 6)
-        OrangeAdaptiveColumns(itemCount = 2, compactColumns = 1, mediumColumns = 1, expandedColumns = 2) { idx ->
+        OrangeAdaptiveColumns(
+            itemCount = 2,
+            compactColumns = 1,
+            mediumColumns = 1,
+            expandedColumns = 2,
+            equalRowHeight = true,
+        ) { idx ->
             if (idx == 0) {
                 OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     BasicText(
@@ -253,7 +259,13 @@ internal fun ComponentsProTab(
             }
         }
 
-        OrangeAdaptiveColumns(itemCount = 2, compactColumns = 1, mediumColumns = 1, expandedColumns = 2) { idx ->
+        OrangeAdaptiveColumns(
+            itemCount = 2,
+            compactColumns = 1,
+            mediumColumns = 1,
+            expandedColumns = 2,
+            equalRowHeight = true,
+        ) { idx ->
             if (idx == 0) {
                 OrangeCard(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     Box(

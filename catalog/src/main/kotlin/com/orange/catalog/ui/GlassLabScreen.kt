@@ -271,7 +271,7 @@ fun GlassLabScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = bottomPad + 16.dp),
+                        .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     BasicText(
