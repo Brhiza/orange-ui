@@ -1,8 +1,12 @@
 package com.orange.ui
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.classifyOrangeWindow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrangeFoldableOverlaysTest {
@@ -273,5 +277,108 @@ class OrangeFoldableOverlaysTest {
         assertEquals(1000.0, total, 0.01)
         assertEquals(expandedTablet[0].value * 2f, expandedTablet[1].value, 0.05f)
         assertEquals(expandedTablet[0].value, expandedTablet[2].value, 0.05f)
+    }
+
+    @Test
+    fun resolveOrangeSideSheetWidthAvoidsMagicSentinelAndHonorsExplicitFraction() {
+        val tabletSpec = tabletLandscape.adaptiveSpec
+        // Default NaN uses spec.sidePanelWidthFraction (0.42f on tablet => capped at 400.dp).
+        assertEquals(
+            400.dp,
+            resolveOrangeSideSheetWidth(
+                availableWidth = 1000.dp,
+                spec = tabletSpec,
+            ),
+        )
+        // Passing maxWidth alone must NOT force widthFraction = 0.80f.
+        // 600.dp * 0.42f = 252.dp (not 480.dp!).
+        assertEquals(
+            252f,
+            resolveOrangeSideSheetWidth(
+                availableWidth = 600.dp,
+                spec = tabletSpec,
+                maxWidth = 480.dp,
+            ).value,
+            0.05f,
+        )
+        // Explicitly passing widthFraction = 0.80f MUST be honored (not discarded by sentinel).
+        assertEquals(
+            480f,
+            resolveOrangeSideSheetWidth(
+                availableWidth = 600.dp,
+                spec = tabletSpec,
+                widthFraction = 0.80f,
+                maxWidth = 480.dp,
+            ).value,
+            0.05f,
+        )
+        // NaN or extreme values are handled safely.
+        assertEquals(
+            252f,
+            resolveOrangeSideSheetWidth(
+                availableWidth = 600.dp,
+                spec = tabletSpec,
+                widthFraction = Float.POSITIVE_INFINITY,
+                maxWidth = 480.dp,
+            ).value,
+            0.05f,
+        )
+    }
+
+    @Test
+    fun resolveSideSheetOutwardSignMatchesPhysicalEdgeInLtrAndRtl() {
+        assertEquals(-1, resolveSideSheetOutwardSign(OrangeSideSheetEdge.Start, LayoutDirection.Ltr))
+        assertEquals(1, resolveSideSheetOutwardSign(OrangeSideSheetEdge.End, LayoutDirection.Ltr))
+        assertEquals(1, resolveSideSheetOutwardSign(OrangeSideSheetEdge.Start, LayoutDirection.Rtl))
+        assertEquals(-1, resolveSideSheetOutwardSign(OrangeSideSheetEdge.End, LayoutDirection.Rtl))
+    }
+
+    @Test
+    fun resolveStandaloneAnchoredPopupPositionAnchorsWithoutHingeAndClampsWithHinge() {
+        val anchor = Rect(left = 300f, top = 120f, right = 360f, bottom = 160f)
+        // Flat screen (no hinge): must anchor to anchor bounds, NOT (0, 0).
+        val flatPos = resolveStandaloneAnchoredPopupPosition(
+            anchorBoundsInWindow = anchor,
+            menuWidth = 200,
+            menuHeight = 140,
+            windowWidth = 800,
+            windowHeight = 1200,
+            marginPx = 12,
+            gapPx = 6,
+            preferEndAlignment = false,
+            hasOccludingVerticalHinge = false,
+        )
+        assertEquals(IntOffset(300, 166), flatPos)
+
+        // End-aligned flat popup aligns right edge with anchor.right.
+        val endAligned = resolveStandaloneAnchoredPopupPosition(
+            anchorBoundsInWindow = anchor,
+            menuWidth = 200,
+            menuHeight = 140,
+            windowWidth = 800,
+            windowHeight = 1200,
+            marginPx = 12,
+            gapPx = 6,
+            preferEndAlignment = true,
+            hasOccludingVerticalHinge = false,
+        )
+        assertEquals(IntOffset(160, 166), endAligned)
+
+        // Vertical occluding hinge [390, 410] clamps left-half anchor menu inside [12, 378].
+        val hingedPos = resolveStandaloneAnchoredPopupPosition(
+            anchorBoundsInWindow = anchor,
+            menuWidth = 200,
+            menuHeight = 140,
+            windowWidth = 800,
+            windowHeight = 1200,
+            marginPx = 12,
+            gapPx = 6,
+            preferEndAlignment = false,
+            hasOccludingVerticalHinge = true,
+            hingeLeftPx = 390,
+            hingeRightPx = 410,
+        )
+        assertEquals(IntOffset(178, 166), hingedPos)
+        assertTrue(hingedPos.x + 200 <= 390 - 12)
     }
 }

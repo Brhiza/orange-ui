@@ -10,10 +10,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
@@ -32,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -42,6 +40,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -54,7 +53,6 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import kotlin.math.floor
-import kotlin.math.roundToInt
 
 internal fun resolveIndexBarSlot(yPx: Float, totalHeightPx: Float, count: Int): Int {
     if (count <= 0) return -1
@@ -75,6 +73,8 @@ fun OrangeIndexBar(
 ) {
     if (letters.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val isZh = strings.isChineseLocale()
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
     val latestOnSelect by rememberUpdatedState(onSelect)
@@ -84,6 +84,9 @@ fun OrangeIndexBar(
     var lastBubbleLetter by remember { mutableStateOf("") }
     val popupTransition = remember { MutableTransitionState(false) }
     val pillShape = remember { G2RoundedCornerShape(14.dp) }
+    val indexRangeDesc = remember(letters, isZh) {
+        if (isZh) "字母快速索引条" else "${letters.first()}–${letters.last()}"
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -106,16 +109,7 @@ fun OrangeIndexBar(
     popupTransition.targetState = bubbleVisible
     val showPopup = popupTransition.currentState || popupTransition.targetState || !popupTransition.isIdle
 
-    BoxWithConstraints(modifier = modifier) {
-        val isCompactHeight = constraints.hasBoundedHeight && (maxHeight - 16.dp) < (letters.size * 14).dp
-        val slotGap = if (isCompactHeight) 0.dp else 2.dp
-        val slotSize = if (constraints.hasBoundedHeight && letters.isNotEmpty()) {
-            ((maxHeight - 12.dp) / letters.size - slotGap).coerceIn(8.dp, 18.dp)
-        } else {
-            18.dp
-        }
-        val fontSize = (slotSize.value * 0.58f).coerceIn(7f, 10f).sp
-
+    Box(modifier = modifier) {
         if (showPopup && lastBubbleLetter.isNotEmpty()) {
             val bubbleOffsetPx = with(density) { (-58).dp.roundToPx() }
             Popup(
@@ -151,12 +145,13 @@ fun OrangeIndexBar(
             }
         }
 
-        Column(
+        // Use plain Layout instead of BoxWithConstraints so IntrinsicSize.Max parents never crash.
+        Layout(
             modifier = Modifier
                 .clip(pillShape)
                 .background(if (dragging) colors.inputSurface else Color.Transparent)
                 .selectableGroup()
-                .semantics { contentDescription = "字母快速索引条" }
+                .semantics { contentDescription = indexRangeDesc }
                 .padding(vertical = 6.dp, horizontal = 6.dp)
                 .onSizeChanged { barSize = it }
                 .pointerInput(letters) {
@@ -191,38 +186,61 @@ fun OrangeIndexBar(
                         },
                     )
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(slotGap),
-        ) {
-            letters.forEachIndexed { idx, letter ->
-                val isSelected = idx == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .size(slotSize)
-                        .clip(CircleShape)
-                        .background(if (isSelected) colors.primary else Color.Transparent)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "跳转到 $letter"
-                            selected = isSelected
-                            onClick(label = "跳转到 $letter") {
-                                lastBubbleLetter = letter
-                                haptics.perform(OrangeHapticType.Tick)
-                                latestOnSelect(idx, letter)
-                                true
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = letter,
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = if (isSelected) colors.onPrimary else colors.textSecondary,
-                            fontSize = fontSize,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                    )
+            content = {
+                letters.forEachIndexed { idx, letter ->
+                    val isSelected = idx == selectedIndex
+                    val actionLabel = if (isZh) "跳转到 $letter" else letter
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (isSelected) colors.primary else Color.Transparent)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = actionLabel
+                                selected = isSelected
+                                onClick(label = actionLabel) {
+                                    lastBubbleLetter = letter
+                                    haptics.perform(OrangeHapticType.Tick)
+                                    latestOnSelect(idx, letter)
+                                    true
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = letter,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = if (isSelected) colors.onPrimary else colors.textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                        )
+                    }
+                }
+            },
+        ) { measurables, constraints ->
+            val count = measurables.size
+            val minSlotPx = 8.dp.roundToPx()
+            val maxSlotPx = 18.dp.roundToPx()
+            val compactThresholdPx = 14.dp.roundToPx()
+            val compactHeight = constraints.hasBoundedHeight &&
+                constraints.maxHeight < (count * compactThresholdPx)
+            val gapPx = if (compactHeight) 0 else 2.dp.roundToPx()
+            val slotSizePx = if (constraints.hasBoundedHeight && count > 0) {
+                ((constraints.maxHeight - gapPx * (count - 1).coerceAtLeast(0)) / count)
+                    .coerceIn(minSlotPx, maxSlotPx)
+            } else {
+                maxSlotPx
+            }
+            val childConstraints = Constraints.fixed(slotSizePx, slotSizePx)
+            val placeables = measurables.map { it.measure(childConstraints) }
+            val totalHeight = slotSizePx * count + gapPx * (count - 1).coerceAtLeast(0)
+            layout(slotSizePx, totalHeight) {
+                var y = 0
+                placeables.forEach { placeable ->
+                    placeable.placeRelative(0, y)
+                    y += slotSizePx + gapPx
                 }
             }
         }

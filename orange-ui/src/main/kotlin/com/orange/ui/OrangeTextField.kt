@@ -120,7 +120,7 @@ fun OrangeTextField(
             .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
                 if (isError) {
-                    error(errorText ?: "输入格式有误")
+                    error(errorText ?: strings.invalidFormat)
                 }
             },
         verticalArrangement = Arrangement.spacedBy(6.dp),

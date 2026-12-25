@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.withTabularNums
 import kotlin.math.min
 
 /** Segment descriptor for [OrangeComparisonBar]. */
@@ -81,10 +82,12 @@ fun OrangeHeatmapGrid(
     columns: Int = 7,
     cellSpacing: Dp = 5.dp,
     activeColor: Color? = null,
-    legendLowLabel: String = "低",
-    legendHighLabel: String = "高",
+    legendLowLabel: String = if (OrangeTheme.strings.isChineseLocale()) "低" else "Low",
+    legendHighLabel: String = if (OrangeTheme.strings.isChineseLocale()) "高" else "High",
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val isZh = strings.isChineseLocale()
     val typography = OrangeTheme.typography
     val isDark = OrangeTheme.isDark
     val baseColor = activeColor ?: colors.primary
@@ -95,8 +98,12 @@ fun OrangeHeatmapGrid(
     val chipShape = remember { G2RoundedCornerShape(3.dp) }
     val isDenseGrid = safeCols > 14
 
-    val heatmapDescription = remember(levels.size, legendLowLabel, legendHighLabel) {
-        "活跃热力图，共 ${levels.size} 格，$legendLowLabel 至 $legendHighLabel"
+    val heatmapDescription = remember(levels.size, legendLowLabel, legendHighLabel, isZh) {
+        if (isZh) {
+            "活跃热力图，共 ${levels.size} 格，$legendLowLabel 至 $legendHighLabel"
+        } else {
+            "Activity heatmap, ${levels.size} cells, $legendLowLabel to $legendHighLabel"
+        }
     }
 
     Column(
@@ -249,7 +256,7 @@ fun OrangeComparisonBar(
                         style = typography.listSummary.copy(
                             fontSize = 11.sp,
                             color = colors.textSecondary,
-                        ),
+                        ).withTabularNums(),
                     )
                 }
             }
@@ -274,32 +281,27 @@ fun OrangeMetricRing(
     val capped = remember(metrics) { metrics.take(3) }
     val strokeDp = if (capped.size >= 3) 8.dp else 10.dp
     val ringGapDp = if (capped.size >= 3) 3.dp else 4.dp
-    val animated0 by animateFloatAsState(
+    val animated0State = animateFloatAsState(
         targetValue = capped.getOrNull(0)?.progress?.coerceFiniteIn(0f, 1f) ?: 0f,
         animationSpec = OrangeMotion.defaultSpring(),
         label = "ring0",
     )
-    val animated1 by animateFloatAsState(
+    val animated1State = animateFloatAsState(
         targetValue = capped.getOrNull(1)?.progress?.coerceFiniteIn(0f, 1f) ?: 0f,
         animationSpec = OrangeMotion.defaultSpring(),
         label = "ring1",
     )
-    val animated2 by animateFloatAsState(
+    val animated2State = animateFloatAsState(
         targetValue = capped.getOrNull(2)?.progress?.coerceFiniteIn(0f, 1f) ?: 0f,
         animationSpec = OrangeMotion.defaultSpring(),
         label = "ring2",
-    )
-    val animatedProgresses = listOf(
-        animated0.coerceFiniteIn(0f, 1f),
-        animated1.coerceFiniteIn(0f, 1f),
-        animated2.coerceFiniteIn(0f, 1f),
     )
     val centerPad = ((strokeDp + ringGapDp) * capped.size + 4.dp).coerceAtMost(ringSize * 0.34f)
 
     val summaryDescription = remember(centerLabel, centerValue, capped) {
         buildString {
             append("$centerLabel $centerValue")
-            capped.forEach { append("，${it.label} ${it.valueLabel}") }
+            capped.forEach { append(", ${it.label} ${it.valueLabel}") }
         }
     }
 
@@ -339,7 +341,12 @@ fun OrangeMetricRing(
                                     size = arcSize,
                                     style = stroke,
                                 )
-                                val prog = animatedProgresses.getOrElse(idx) { 0f }
+                                val rawProg = when (idx) {
+                                    0 -> animated0State.value
+                                    1 -> animated1State.value
+                                    else -> animated2State.value
+                                }
+                                val prog = rawProg.coerceFiniteIn(0f, 1f)
                                 if (prog > 0f) {
                                     drawArc(
                                         color = metric.color,
@@ -367,13 +374,13 @@ fun OrangeMetricRing(
                         fontSize = if (capped.size >= 3) 14.sp else 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
-                    ),
+                    ).withTabularNums(),
                 )
                 BasicText(
                     text = centerLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = typography.listSummary.copy(fontSize = 9.sp, color = colors.textSecondary),
+                    style = typography.listSummary.copy(fontSize = 11.sp, color = colors.textSecondary),
                 )
             }
         }
@@ -408,7 +415,7 @@ fun OrangeMetricRing(
                         style = typography.listSummary.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textSecondary,
-                        ),
+                        ).withTabularNums(),
                     )
                 }
             }

@@ -136,6 +136,7 @@ fun OrangeColorPicker(
     showAlpha: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val latestOnColorChange by rememberUpdatedState(onColorChange)
     val incomingArgb = color.toArgb()
@@ -280,7 +281,7 @@ fun OrangeColorPicker(
         SpectrumSliderBar(
             fraction = hue / 360f,
             brush = hueBrush,
-            contentDescription = "色相",
+            contentDescription = strings.hue,
             onFractionChange = { f -> emitColor(f * 360f, saturation, brightness) },
         )
 
@@ -288,7 +289,7 @@ fun OrangeColorPicker(
         SpectrumSliderBar(
             fraction = saturation,
             brush = saturationBrush,
-            contentDescription = "饱和度",
+            contentDescription = strings.saturation,
             onFractionChange = { f -> emitColor(hue, f, brightness) },
         )
 
@@ -296,7 +297,7 @@ fun OrangeColorPicker(
         SpectrumSliderBar(
             fraction = brightness,
             brush = brightnessBrush,
-            contentDescription = "明度",
+            contentDescription = strings.brightness,
             onFractionChange = { f -> emitColor(hue, saturation, f) },
         )
 
@@ -304,7 +305,7 @@ fun OrangeColorPicker(
             SpectrumSliderBar(
                 fraction = alpha,
                 brush = effectiveAlphaBrush,
-                contentDescription = "透明度",
+                contentDescription = strings.alpha,
                 showCheckerboard = true,
                 onFractionChange = { f -> emitColor(hue, saturation, brightness, f) },
             )
@@ -321,6 +322,7 @@ private fun SpectrumSliderBar(
     onFractionChange: (Float) -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val clamped = fraction.coerceFiniteIn(0f, 1f)

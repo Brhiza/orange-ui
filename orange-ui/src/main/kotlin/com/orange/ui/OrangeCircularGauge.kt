@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.haptics.OrangeHapticType
@@ -64,6 +67,14 @@ fun OrangeCircularGauge(
     icon: @Composable (tint: Color) -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val currentDensity = LocalDensity.current
+    val cappedDensity = remember(currentDensity) {
+        if (currentDensity.fontScale > 1.3f) {
+            Density(density = currentDensity.density, fontScale = 1.3f)
+        } else {
+            currentDensity
+        }
+    }
     val haptics = rememberOrangeHaptics()
     val accent = accentColor ?: colors.primary
     val fillTarget = if (selected) {
@@ -85,7 +96,7 @@ fun OrangeCircularGauge(
 
     Column(
         modifier = modifier
-            .width(56.dp)
+            .widthIn(min = 56.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -96,7 +107,9 @@ fun OrangeCircularGauge(
                 .clip(CircleShape)
                 .semantics {
                     contentDescription = label
-                    stateDescription = if (isModified) valueText else "默认"
+                    if (isModified) {
+                        stateDescription = valueText
+                    }
                     this.selected = selected
                 }
                 .combinedClickable(
@@ -160,28 +173,32 @@ fun OrangeCircularGauge(
             )
 
             if (isModified) {
-                OrangeText(
-                    text = valueText,
-                    color = if (selected) accent else colors.textPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                )
+                CompositionLocalProvider(LocalDensity provides cappedDensity) {
+                    OrangeText(
+                        text = valueText,
+                        color = if (selected) accent else colors.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
             } else {
                 icon(if (selected) accent else colors.textPrimary)
             }
         }
 
-        OrangeText(
-            text = label,
-            color = if (selected) colors.textPrimary else colors.textSecondary,
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        CompositionLocalProvider(LocalDensity provides cappedDensity) {
+            OrangeText(
+                text = label,
+                color = if (selected) colors.textPrimary else colors.textSecondary,
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

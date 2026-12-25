@@ -1,9 +1,16 @@
 package com.orange.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeFormFactor
 import com.orange.core.adaptive.OrangeWindowInfo
 import com.orange.core.theme.OrangeTheme
@@ -58,6 +65,9 @@ fun OrangeAdaptiveSheet(
     dismissOnBackPress: Boolean = true,
     dragEnabled: Boolean = true,
     headerTrailing: (@Composable () -> Unit)? = null,
+    scrollable: Boolean = false,
+    containerColor: Color? = null,
+    contentPadding: PaddingValues? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val resolved = resolveAdaptiveSheetPresentation(
@@ -74,9 +84,12 @@ fun OrangeAdaptiveSheet(
             edge = sideEdge,
             maxWidth = sideMaxWidth,
             useGlass = useGlass,
+            containerColor = containerColor,
             dismissOnClickOutside = dismissOnClickOutside,
             dismissOnBackPress = dismissOnBackPress,
             dragEnabled = dragEnabled,
+            scrollable = scrollable,
+            contentPadding = contentPadding ?: PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             headerTrailing = headerTrailing,
             content = content,
         )
@@ -87,12 +100,26 @@ fun OrangeAdaptiveSheet(
             modifier = modifier,
             title = title,
             maxWidth = bottomMaxWidth,
+            contentPadding = contentPadding ?: PaddingValues(horizontal = 24.dp, vertical = 12.dp),
             useGlass = useGlass,
+            containerColor = containerColor,
             dismissOnClickOutside = dismissOnClickOutside,
             dismissOnBackPress = dismissOnBackPress,
             dragEnabled = dragEnabled,
             headerTrailing = headerTrailing,
-            content = content,
+            content = {
+                if (scrollable) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        content = content,
+                    )
+                } else {
+                    content()
+                }
+            },
         )
     }
 }

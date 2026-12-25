@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.withTabularNums
 
 /** 状态标签语义色调。 */
 enum class OrangeTagTone {
@@ -56,6 +57,15 @@ enum class OrangeTagTone {
     Warning,
     Destructive,
 }
+
+internal fun resolveWarningTagColors(isDark: Boolean): Pair<Color, Color> =
+    if (isDark) {
+        // #FFB84D on #33240D => ~8.8:1 WCAG contrast
+        Color(0xFF33240D) to Color(0xFFFFB84D)
+    } else {
+        // #8F4F00 on #FFF1DE => ~5.7:1 WCAG contrast
+        Color(0xFFFFF1DE) to Color(0xFF8F4F00)
+    }
 
 @Composable
 private fun resolveToneColor(tone: OrangeTagTone): Color {
@@ -80,16 +90,24 @@ fun OrangeTag(
     outlined: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
+    val isDark = OrangeTheme.isDark
     val shape = remember { G2RoundedCornerShape(8.dp) }
     val toneColor = resolveToneColor(tone)
+    val warningColors = remember(isDark) { resolveWarningTagColors(isDark) }
     val bgColor = when {
         outlined -> Color.Transparent
         tone == OrangeTagTone.Neutral -> colors.buttonGrayFill
+        tone == OrangeTagTone.Warning -> warningColors.first
         else -> toneColor.copy(alpha = 0.13f)
     }
-    val textColor = if (tone == OrangeTagTone.Neutral) colors.textPrimary else toneColor
+    val textColor = when (tone) {
+        OrangeTagTone.Neutral -> colors.textPrimary
+        OrangeTagTone.Warning -> warningColors.second
+        else -> toneColor
+    }
+    val borderColor = if (tone == OrangeTagTone.Warning) warningColors.second else toneColor
     val borderMod = if (outlined) {
-        Modifier.border(width = 1.dp, color = toneColor.copy(alpha = 0.45f), shape = shape)
+        Modifier.border(width = 1.dp, color = borderColor.copy(alpha = 0.45f), shape = shape)
     } else {
         Modifier
     }
@@ -202,7 +220,7 @@ fun OrangeStatCard(
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                     ),
-                ),
+                ).withTabularNums(),
             )
             if (!unit.isNullOrEmpty()) {
                 Spacer(Modifier.width(4.dp))

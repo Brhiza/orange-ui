@@ -38,6 +38,7 @@ import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -86,6 +87,7 @@ fun OrangeRatingBar(
     enabled: Boolean = true,
     readOnly: Boolean = false,
 ) {
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val safeMaxStars = maxStars.coerceAtLeast(1)
@@ -157,7 +159,11 @@ fun OrangeRatingBar(
                     range = 0f..safeMaxStars.toFloat(),
                     steps = progressSteps,
                 )
-                stateDescription = "${safeRating} 星（满分 ${safeMaxStars} 星）"
+                stateDescription = String.format(
+                    Locale.ROOT,
+                    strings.ratingStarsTemplate,
+                    "${safeRating}/${safeMaxStars}",
+                )
                 setProgress { target ->
                     if (!interactive) return@setProgress false
                     val snapped = orangeSnapRatingProgress(target, safeMaxStars, allowHalf)

@@ -91,7 +91,7 @@ fun OrangeTriStateCheckbox(
 
     val stateDesc = when (state) {
         ToggleableState.On -> strings.selected
-        ToggleableState.Indeterminate -> "部分选中"
+        ToggleableState.Indeterminate -> strings.indeterminateState
         ToggleableState.Off -> strings.unselected
     }
     val drawCheckbox: @Composable (Modifier) -> Unit = { canvasMod ->

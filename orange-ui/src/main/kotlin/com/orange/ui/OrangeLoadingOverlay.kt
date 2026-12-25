@@ -45,7 +45,7 @@ import com.orange.glass.orangeGlass
 @Composable
 fun OrangeLoadingOverlay(
     visible: Boolean,
-    message: String = "处理中…",
+    message: String = OrangeTheme.strings.processing,
     modifier: Modifier = Modifier,
     dismissible: Boolean = true,
     useGlass: Boolean = true,

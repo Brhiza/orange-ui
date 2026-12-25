@@ -242,6 +242,57 @@ internal fun clampPopupXForVerticalHinge(
     return x.coerceIn(halfMinX, halfMaxRight - menuWidth)
 }
 
+internal fun resolveStandaloneAnchoredPopupPosition(
+    anchorBoundsInWindow: Rect,
+    menuWidth: Int,
+    menuHeight: Int,
+    windowWidth: Int,
+    windowHeight: Int,
+    marginPx: Int,
+    gapPx: Int,
+    preferEndAlignment: Boolean,
+    topInsetPx: Int = 0,
+    bottomInsetPx: Int = 0,
+    leftInsetPx: Int = 0,
+    rightInsetPx: Int = 0,
+    hasOccludingVerticalHinge: Boolean = false,
+    hingeLeftPx: Int = 0,
+    hingeRightPx: Int = 0,
+): IntOffset {
+    val placement = calculateAnchoredMenuPlacement(
+        anchorLeft = anchorBoundsInWindow.left.toInt(),
+        anchorTop = anchorBoundsInWindow.top.toInt(),
+        anchorRight = anchorBoundsInWindow.right.toInt(),
+        anchorBottom = anchorBoundsInWindow.bottom.toInt(),
+        menuWidth = menuWidth,
+        menuHeight = menuHeight,
+        windowWidth = windowWidth,
+        windowHeight = windowHeight,
+        marginPx = marginPx,
+        gapPx = gapPx,
+        preferEndAlignment = preferEndAlignment,
+        topInsetPx = topInsetPx,
+        bottomInsetPx = bottomInsetPx,
+        leftInsetPx = leftInsetPx,
+        rightInsetPx = rightInsetPx,
+    )
+    if (!hasOccludingVerticalHinge) return placement.offset
+    val anchorCenterX = (anchorBoundsInWindow.left + anchorBoundsInWindow.right) * 0.5f
+    val clampedX = clampPopupXForVerticalHinge(
+        x = placement.offset.x,
+        anchorCenterX = anchorCenterX,
+        menuWidth = menuWidth,
+        windowWidth = windowWidth,
+        marginPx = marginPx,
+        hingeLeftPx = hingeLeftPx,
+        hingeRightPx = hingeRightPx,
+        hasOccludingVerticalHinge = true,
+        leftInsetPx = leftInsetPx,
+        rightInsetPx = rightInsetPx,
+    )
+    return IntOffset(clampedX, placement.offset.y)
+}
+
 /**
  * 同窗自适应锚点气泡容器（支持 L4 实时玻璃折射、纯色背景、自动防溢出翻转与滚动限高）。
  * [scrollable] 为静态内容提供内置滚动。LazyColumn 等滚动内容可直接传入。
@@ -288,12 +339,10 @@ fun OrangePopover(
         if (!expanded) return
         val windowInfo = OrangeTheme.windowInfo
         val density = LocalDensity.current
-        val positionProvider = if (
-            anchorBoundsInWindow != null &&
-            windowInfo.hasOccludingHinge &&
-            windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
-        ) {
-            remember(anchorBoundsInWindow, preferEndAlignment, windowInfo.hinge, density) {
+        val positionProvider = if (anchorBoundsInWindow != null) {
+            val avoidVerticalHinge = windowInfo.hasOccludingHinge &&
+                windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
+            remember(anchorBoundsInWindow, preferEndAlignment, windowInfo.hinge, avoidVerticalHinge, density) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
                         anchorBounds: IntRect,
@@ -307,11 +356,20 @@ fun OrangePopover(
                         val rightInsetPx = safeInsets.getRight(density, layoutDirection)
                         val topInsetPx = safeInsets.getTop(density)
                         val bottomInsetPx = safeInsets.getBottom(density)
-                        val placement = calculateAnchoredMenuPlacement(
-                            anchorLeft = anchorBoundsInWindow.left.toInt(),
-                            anchorTop = anchorBoundsInWindow.top.toInt(),
-                            anchorRight = anchorBoundsInWindow.right.toInt(),
-                            anchorBottom = anchorBoundsInWindow.bottom.toInt(),
+                        val hingeLeftPx = if (avoidVerticalHinge) {
+                            with(density) { windowInfo.hinge.boundsLeftDp.toPx() }.roundToInt()
+                        } else {
+                            0
+                        }
+                        val hingeRightPx = if (avoidVerticalHinge) {
+                            with(density) {
+                                (windowInfo.hinge.boundsLeftDp + windowInfo.hinge.hingeWidthDp).toPx()
+                            }.roundToInt()
+                        } else {
+                            0
+                        }
+                        return resolveStandaloneAnchoredPopupPosition(
+                            anchorBoundsInWindow = anchorBoundsInWindow,
                             menuWidth = popupContentSize.width,
                             menuHeight = popupContentSize.height,
                             windowWidth = windowSize.width,
@@ -323,25 +381,10 @@ fun OrangePopover(
                             bottomInsetPx = bottomInsetPx,
                             leftInsetPx = leftInsetPx,
                             rightInsetPx = rightInsetPx,
-                        )
-                        val hingeLeftPx = with(density) { windowInfo.hinge.boundsLeftDp.toPx() }.roundToInt()
-                        val hingeRightPx = with(density) {
-                            (windowInfo.hinge.boundsLeftDp + windowInfo.hinge.hingeWidthDp).toPx()
-                        }.roundToInt()
-                        val anchorCenterX = (anchorBoundsInWindow.left + anchorBoundsInWindow.right) * 0.5f
-                        val clampedX = clampPopupXForVerticalHinge(
-                            x = placement.offset.x,
-                            anchorCenterX = anchorCenterX,
-                            menuWidth = popupContentSize.width,
-                            windowWidth = windowSize.width,
-                            marginPx = marginPx,
+                            hasOccludingVerticalHinge = avoidVerticalHinge,
                             hingeLeftPx = hingeLeftPx,
                             hingeRightPx = hingeRightPx,
-                            hasOccludingVerticalHinge = true,
-                            leftInsetPx = leftInsetPx,
-                            rightInsetPx = rightInsetPx,
                         )
-                        return IntOffset(clampedX, placement.offset.y)
                     }
                 }
             }
@@ -404,10 +447,12 @@ fun OrangePopover(
         {
             val density = LocalDensity.current
             val layoutDirection = LocalLayoutDirection.current
-            val rootViewHeight = LocalView.current.rootView?.height ?: 0
+            val rootView = LocalView.current.rootView
+            val rootViewHeight = rootView?.height ?: 0
+            val rootViewWidth = rootView?.width ?: 0
             val marginPx = with(density) { 12.dp.roundToPx() }
             val gapPx = with(density) { 6.dp.roundToPx() }
-            var hostOrigin by remember { mutableStateOf(Offset.Zero) }
+            var hostOrigin by remember { mutableStateOf<Offset?>(null) }
             var menuSize by remember { mutableStateOf(IntSize.Zero) }
             val scrollMod = if (latestScrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
             val localBorder = latestBorder
@@ -424,30 +469,33 @@ fun OrangePopover(
                         onClick = { if (transitionState.targetState) latestOnDismiss() },
                     ),
             ) {
-                val topInsetPx = (safeInsets.getTop(density) - hostOrigin.y.toInt()).coerceAtLeast(0)
-                val hostBottomPx = hostOrigin.y.toInt() + constraints.maxHeight
+                val resolvedOrigin = hostOrigin ?: Offset.Zero
+                val topInsetPx = (safeInsets.getTop(density) - resolvedOrigin.y.toInt()).coerceAtLeast(0)
+                val hostBottomPx = resolvedOrigin.y.toInt() + constraints.maxHeight
                 val bottomClipPx = if (rootViewHeight > 0) (rootViewHeight - hostBottomPx).coerceAtLeast(0) else 0
                 val bottomInsetPx = (safeInsets.getBottom(density) - bottomClipPx).coerceAtLeast(0)
-                val leftInsetPx = (safeInsets.getLeft(density, layoutDirection) - hostOrigin.x.toInt()).coerceAtLeast(0)
-                val rightInsetPx = safeInsets.getRight(density, layoutDirection).coerceAtLeast(0)
+                val leftInsetPx = (safeInsets.getLeft(density, layoutDirection) - resolvedOrigin.x.toInt()).coerceAtLeast(0)
+                val hostRightPx = resolvedOrigin.x.toInt() + constraints.maxWidth
+                val rightClipPx = if (rootViewWidth > 0) (rootViewWidth - hostRightPx).coerceAtLeast(0) else 0
+                val rightInsetPx = (safeInsets.getRight(density, layoutDirection) - rightClipPx).coerceAtLeast(0)
                 val safeHeight = (constraints.maxHeight - 2 * marginPx - topInsetPx - bottomInsetPx).coerceAtLeast(0)
                 val heightLimit = with(density) { latestHeightCap.coerceAtMost(safeHeight.toDp()) }
                 val windowInfo = OrangeTheme.windowInfo
                 val avoidVerticalHinge = windowInfo.hasOccludingHinge &&
                     windowInfo.hinge.orientation == OrangeHingeOrientation.VERTICAL
-                val anchorLeft = (anchorBounds.left - hostOrigin.x).toInt()
-                val anchorTop = (anchorBounds.top - hostOrigin.y).toInt()
-                val anchorRight = (anchorBounds.right - hostOrigin.x).toInt()
-                val anchorBottom = (anchorBounds.bottom - hostOrigin.y).toInt()
+                val anchorLeft = (anchorBounds.left - resolvedOrigin.x).toInt()
+                val anchorTop = (anchorBounds.top - resolvedOrigin.y).toInt()
+                val anchorRight = (anchorBounds.right - resolvedOrigin.x).toInt()
+                val anchorBottom = (anchorBounds.bottom - resolvedOrigin.y).toInt()
                 val anchorCenterX = (anchorLeft + anchorRight) * 0.5f
                 val hingeLeftPx = if (avoidVerticalHinge) {
-                    with(density) { windowInfo.hinge.boundsLeftDp.toPx() - hostOrigin.x }.roundToInt()
+                    with(density) { windowInfo.hinge.boundsLeftDp.toPx() - resolvedOrigin.x }.roundToInt()
                 } else {
                     0
                 }
                 val hingeRightPx = if (avoidVerticalHinge) {
                     with(density) {
-                        (windowInfo.hinge.boundsLeftDp + windowInfo.hinge.hingeWidthDp).toPx() - hostOrigin.x
+                        (windowInfo.hinge.boundsLeftDp + windowInfo.hinge.hingeWidthDp).toPx() - resolvedOrigin.x
                     }.roundToInt()
                 } else {
                     0
@@ -515,7 +563,7 @@ fun OrangePopover(
                 } else {
                     basePlacement
                 }
-                val positioned = menuSize != IntSize.Zero
+                val positioned = menuSize != IntSize.Zero && hostOrigin != null
                 Box(
                     modifier = Modifier
                         .absoluteOffset { placement.offset }
@@ -568,17 +616,16 @@ fun OrangePopover(
         }
     }
 
-    if (shouldRender) {
-        SideEffect {
-            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
+    SideEffect {
+        if (shouldRender) {
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, OrangeOverlayPriority.Popup, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
-        if (shouldRender) {
-            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
-        }
         onDispose {
-            overlayHost.remove(overlayId)
+            if (shouldRender) {
+                overlayHost.remove(overlayId)
+            }
         }
     }
 }

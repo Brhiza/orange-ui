@@ -56,6 +56,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal fun resolveEffectiveWheelItemHeight(itemHeight: Dp): Dp =
+    itemHeight.coerceAtLeast(OrangeSpacing.MinTouchTarget * 0.8f)
+
 internal fun resolveWheelCenterIndex(
     firstVisibleIndex: Int,
     firstVisibleOffsetPx: Int,
@@ -90,7 +93,8 @@ fun OrangeWheelPicker(
     val scope = rememberCoroutineScope()
     val effectiveVisibleCount = if (visibleCount % 2 == 0) visibleCount + 1 else visibleCount.coerceAtLeast(3)
     val halfVisible = (effectiveVisibleCount - 1) / 2
-    val itemHeightPx = with(density) { itemHeight.toPx().coerceAtLeast(1f) }
+    val effectiveItemHeight = resolveEffectiveWheelItemHeight(itemHeight)
+    val itemHeightPx = with(density) { effectiveItemHeight.toPx().coerceAtLeast(1f) }
     val clampedTarget = selectedIndex.coerceIn(0, items.lastIndex)
 
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = clampedTarget)
@@ -137,7 +141,6 @@ fun OrangeWheelPicker(
     }
 
     val lensShape = remember { G2RoundedCornerShape(12.dp) }
-    val effectiveItemHeight = itemHeight.coerceAtLeast(OrangeSpacing.MinTouchTarget * 0.8f)
 
     Box(
         modifier = modifier
@@ -249,6 +252,7 @@ fun OrangeTimePicker(
     minuteStep: Int = 1,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val safeStep = minuteStep.coerceIn(1, 30)
     val hours = remember { (0..23).map { String.format(Locale.ROOT, "%02d", it) } }
     val minuteValues = remember(safeStep) { (0..59 step safeStep).toList() }
@@ -273,7 +277,7 @@ fun OrangeTimePicker(
             selectedIndex = safeHour,
             onSelectedIndexChange = { newHour -> onTimeChange(newHour, latestMinute) },
             modifier = Modifier.weight(1f),
-            label = "小时",
+            label = strings.hour,
         )
         Spacer(Modifier.width(12.dp))
         BasicText(
@@ -290,7 +294,7 @@ fun OrangeTimePicker(
                 onTimeChange(latestHour, minuteValues[idx.coerceIn(0, minuteValues.lastIndex)])
             },
             modifier = Modifier.weight(1f),
-            label = "分钟",
+            label = strings.minute,
         )
     }
 }
@@ -311,8 +315,18 @@ fun OrangeTimePickerDialog(
     minuteStep: Int = 1,
 ) {
     val strings = OrangeTheme.strings
-    var draftHour by rememberSaveable(visible, hour) { mutableIntStateOf(hour.coerceIn(0, 23)) }
-    var draftMinute by rememberSaveable(visible, minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
+    val latestHour by rememberUpdatedState(hour)
+    val latestMinute by rememberUpdatedState(minute)
+    var draftHour by rememberSaveable { mutableIntStateOf(hour.coerceIn(0, 23)) }
+    var draftMinute by rememberSaveable { mutableIntStateOf(minute.coerceIn(0, 59)) }
+
+    // Reset draft atomically only when the dialog opens so external clock ticks do not wipe user edits.
+    LaunchedEffect(visible) {
+        if (visible) {
+            draftHour = latestHour.coerceIn(0, 23)
+            draftMinute = latestMinute.coerceIn(0, 59)
+        }
+    }
 
     OrangeDialog(
         visible = visible,

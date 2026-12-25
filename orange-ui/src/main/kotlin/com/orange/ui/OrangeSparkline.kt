@@ -48,11 +48,13 @@ fun OrangeSparkline(
     showEndDot: Boolean = true,
     contentDescription: String? = null,
 ) {
+    val strings = OrangeTheme.strings
+    val isZh = strings.isChineseLocale()
     val normalized = remember(values) { normalizeSparklinePoints(values) }
     val semanticDesc = contentDescription ?: if (values.isNotEmpty()) {
-        "趋势折线图，共 ${values.size} 个数据点"
+        if (isZh) "趋势折线图，共 ${values.size} 个数据点" else "Trend line, ${values.size} points"
     } else {
-        "趋势折线图，暂无数据"
+        strings.emptyDefault
     }
 
     Spacer(

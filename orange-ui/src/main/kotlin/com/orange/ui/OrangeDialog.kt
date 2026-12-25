@@ -41,13 +41,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -172,7 +173,7 @@ fun OrangeDialog(
                 dialogCardContent()
             } else {
                 val density = LocalDensity.current
-                var hostLeftPx by remember { mutableFloatStateOf(0f) }
+                var hostLeftPx by remember { mutableStateOf<Float?>(null) }
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -190,18 +191,20 @@ fun OrangeDialog(
                 ) {
                     val safeRegion = resolveOrangeVerticalHingeSafeRegion(
                         containerWidthDp = this@BoxWithConstraints.maxWidth,
-                        containerLeftDp = with(density) { hostLeftPx.toDp() },
+                        containerLeftDp = with(density) { (hostLeftPx ?: 0f).toDp() },
                         hinge = dialogWindowInfo.hinge,
                     )
                     Box(
-                        modifier = if (safeRegion.isConstrained) {
-                            Modifier
-                                .align(AbsoluteAlignment.CenterLeft)
-                                .absoluteOffset(x = safeRegion.startOffsetDp)
-                                .width(safeRegion.widthDp)
-                        } else {
-                            Modifier.align(Alignment.Center)
-                        },
+                        modifier = (
+                            if (safeRegion.isConstrained) {
+                                Modifier
+                                    .align(AbsoluteAlignment.CenterLeft)
+                                    .absoluteOffset(x = safeRegion.startOffsetDp)
+                                    .width(safeRegion.widthDp)
+                            } else {
+                                Modifier.align(Alignment.Center)
+                            }
+                            ).alpha(if (hostLeftPx != null) 1f else 0f),
                         contentAlignment = Alignment.Center,
                     ) {
                         dialogCardContent()
@@ -323,7 +326,7 @@ fun OrangeDialog(
                 }
             } else {
                 val density = LocalDensity.current
-                var hostLeftPx by remember { mutableFloatStateOf(0f) }
+                var hostLeftPx by remember { mutableStateOf<Float?>(null) }
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -333,19 +336,21 @@ fun OrangeDialog(
                 ) {
                     val safeRegion = resolveOrangeVerticalHingeSafeRegion(
                         containerWidthDp = this@BoxWithConstraints.maxWidth,
-                        containerLeftDp = with(density) { hostLeftPx.toDp() },
+                        containerLeftDp = with(density) { (hostLeftPx ?: 0f).toDp() },
                         hinge = windowInfo.hinge,
                     )
                     scrimContent()
                     Box(
-                        modifier = if (safeRegion.isConstrained) {
-                            Modifier
-                                .align(AbsoluteAlignment.CenterLeft)
-                                .absoluteOffset(x = safeRegion.startOffsetDp)
-                                .width(safeRegion.widthDp)
-                        } else {
-                            Modifier.align(Alignment.Center)
-                        },
+                        modifier = (
+                            if (safeRegion.isConstrained) {
+                                Modifier
+                                    .align(AbsoluteAlignment.CenterLeft)
+                                    .absoluteOffset(x = safeRegion.startOffsetDp)
+                                    .width(safeRegion.widthDp)
+                            } else {
+                                Modifier.align(Alignment.Center)
+                            }
+                            ).alpha(if (hostLeftPx != null) 1f else 0f),
                         contentAlignment = Alignment.Center,
                     ) {
                         cardContent()
@@ -355,17 +360,16 @@ fun OrangeDialog(
         }
     }
 
-    if (shouldRender) {
-        SideEffect {
-            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
+    SideEffect {
+        if (shouldRender) {
+            overlayHost.upsert(overlayId, backDismiss, transitionState, OrangeOverlayPriority.Dialog, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
-        if (shouldRender) {
-            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
-        }
         onDispose {
-            overlayHost.remove(overlayId)
+            if (shouldRender) {
+                overlayHost.remove(overlayId)
+            }
         }
     }
 }
@@ -449,39 +453,77 @@ private fun OrangeDialogCard(
         val hasNeutral = neutralText != null && onNeutral != null
         val hasDismiss = dismissText != null && onDismiss != null
         val hasConfirm = confirmText != null && onConfirm != null
-        if (hasNeutral || hasDismiss || hasConfirm) {
+        val buttonCount = (if (hasNeutral) 1 else 0) + (if (hasDismiss) 1 else 0) + (if (hasConfirm) 1 else 0)
+        val stackVertically = buttonCount >= 3 && LocalDensity.current.fontScale >= 1.35f
+        if (buttonCount > 0) {
             Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (hasNeutral) {
-                    OrangeButton(
-                        text = neutralText!!,
-                        onClick = onNeutral!!,
-                        style = OrangeButtonStyle.Secondary,
-                        minHeight = OrangeSpacing.DialogButtonMinHeight,
-                        modifier = Modifier.weight(1f),
-                    )
+            if (stackVertically) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (hasNeutral) {
+                        OrangeButton(
+                            text = neutralText!!,
+                            onClick = onNeutral!!,
+                            style = OrangeButtonStyle.Secondary,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (hasDismiss) {
+                        OrangeButton(
+                            text = dismissText!!,
+                            onClick = onDismiss!!,
+                            style = OrangeButtonStyle.Secondary,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (hasConfirm) {
+                        OrangeButton(
+                            text = confirmText!!,
+                            onClick = onConfirm!!,
+                            style = if (destructiveConfirm) OrangeButtonStyle.Destructive else OrangeButtonStyle.Primary,
+                            enabled = confirmEnabled,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                if (hasDismiss) {
-                    OrangeButton(
-                        text = dismissText!!,
-                        onClick = onDismiss!!,
-                        style = OrangeButtonStyle.Secondary,
-                        minHeight = OrangeSpacing.DialogButtonMinHeight,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (hasConfirm) {
-                    OrangeButton(
-                        text = confirmText!!,
-                        onClick = onConfirm!!,
-                        style = if (destructiveConfirm) OrangeButtonStyle.Destructive else OrangeButtonStyle.Primary,
-                        enabled = confirmEnabled,
-                        minHeight = OrangeSpacing.DialogButtonMinHeight,
-                        modifier = Modifier.weight(1f),
-                    )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (hasNeutral) {
+                        OrangeButton(
+                            text = neutralText!!,
+                            onClick = onNeutral!!,
+                            style = OrangeButtonStyle.Secondary,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (hasDismiss) {
+                        OrangeButton(
+                            text = dismissText!!,
+                            onClick = onDismiss!!,
+                            style = OrangeButtonStyle.Secondary,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (hasConfirm) {
+                        OrangeButton(
+                            text = confirmText!!,
+                            onClick = onConfirm!!,
+                            style = if (destructiveConfirm) OrangeButtonStyle.Destructive else OrangeButtonStyle.Primary,
+                            enabled = confirmEnabled,
+                            minHeight = OrangeSpacing.DialogButtonMinHeight,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

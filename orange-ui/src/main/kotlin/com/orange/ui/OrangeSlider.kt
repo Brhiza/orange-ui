@@ -102,7 +102,7 @@ fun OrangeSlider(
         if (!enabled) dragging = false
     }
 
-    val thumbSize by animateDpAsState(
+    val thumbSizeState = animateDpAsState(
         targetValue = if (dragging) 25.dp else OrangeSpacing.SliderThumbSize,
         animationSpec = OrangeMotion.snappySpring(),
         label = "slider_thumb_size",
@@ -232,37 +232,40 @@ fun OrangeSlider(
                             var totalDx = 0f
                             var totalDy = 0f
                             var locked = false
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                                if (!change.pressed) {
-                                    break
-                                }
-                                if (!locked) {
-                                    val delta = change.position - change.previousPosition
-                                    totalDx += delta.x
-                                    totalDy += delta.y
-                                    if (abs(totalDy) > slop && abs(totalDy) > abs(totalDx)) {
-                                        // Yield immediately to parent vertical scroll container
-                                        return@awaitEachGesture
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                    if (!change.pressed) {
+                                        break
                                     }
-                                    if (abs(totalDx) > slop && abs(totalDx) >= abs(totalDy)) {
-                                        locked = true
-                                        dragging = true
-                                        latestOnDragStart?.invoke()
+                                    if (!locked) {
+                                        val delta = change.position - change.previousPosition
+                                        totalDx += delta.x
+                                        totalDy += delta.y
+                                        if (abs(totalDy) > slop && abs(totalDy) > abs(totalDx)) {
+                                            // Yield immediately to parent vertical scroll container
+                                            return@awaitEachGesture
+                                        }
+                                        if (abs(totalDx) > slop && abs(totalDx) >= abs(totalDy)) {
+                                            locked = true
+                                            dragging = true
+                                            latestOnDragStart?.invoke()
+                                            change.consume()
+                                            val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
+                                            emitAndHaptic(f, fromTap = true)
+                                        }
+                                    } else {
                                         change.consume()
                                         val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                                        emitAndHaptic(f, fromTap = true)
+                                        emitAndHaptic(f, fromTap = false)
                                     }
-                                } else {
-                                    change.consume()
-                                    val f = mapOffsetToFraction(change.position.x, size.width.toFloat(), OrangeSpacing.SliderThumbSize.toPx())
-                                    emitAndHaptic(f, fromTap = false)
                                 }
-                            }
-                            if (locked) {
-                                dragging = false
-                                latestOnFinished?.invoke()
+                            } finally {
+                                if (locked) {
+                                    dragging = false
+                                    latestOnFinished?.invoke()
+                                }
                             }
                         }
                     } finally {
@@ -299,7 +302,7 @@ fun OrangeSlider(
     ) {
         val trackH = trackHeight.toPx()
         val thumbBasePx = OrangeSpacing.SliderThumbSize.toPx()
-        val thumbPx = thumbSize.toPx()
+        val thumbPx = thumbSizeState.value.toPx()
         val pad = thumbBasePx / 2f
         val trackWidth = (size.width - thumbBasePx).coerceAtLeast(1f)
         val centerY = size.height / 2f

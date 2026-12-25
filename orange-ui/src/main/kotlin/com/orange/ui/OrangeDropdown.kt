@@ -96,9 +96,10 @@ fun OrangeDropdown(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     label: String? = null,
-    placeholder: String = "暂无选项",
+    placeholder: String = OrangeTheme.strings.noOptions,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
@@ -135,7 +136,7 @@ fun OrangeDropdown(
                     .orangeHoverFocus(cornerRadius = 14.dp, enabled = interactive)
                     .semantics {
                         role = Role.DropdownList
-                        stateDescription = if (expanded) "已展开" else "已收起"
+                        stateDescription = if (expanded) strings.expandedState else strings.collapsedState
                         if (!label.isNullOrEmpty()) contentDescription = "$label: $triggerText"
                     }
                     .clickable(

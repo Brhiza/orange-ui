@@ -59,6 +59,7 @@ fun OrangeTimeline(
 ) {
     if (items.isEmpty()) return
     val colors = OrangeTheme.colors
+    val isZh = OrangeTheme.strings.isChineseLocale()
     val typography = OrangeTheme.typography
     val checkPath = remember { Path() }
 
@@ -72,10 +73,10 @@ fun OrangeTimeline(
                 OrangeTimelineNodeStatus.Pending -> colors.divider
             }
             val statusLabel = when (item.status) {
-                OrangeTimelineNodeStatus.Completed -> "已完成"
-                OrangeTimelineNodeStatus.Active -> "进行中"
-                OrangeTimelineNodeStatus.Error -> "异常"
-                OrangeTimelineNodeStatus.Pending -> "待处理"
+                OrangeTimelineNodeStatus.Completed -> if (isZh) "已完成" else "Completed"
+                OrangeTimelineNodeStatus.Active -> if (isZh) "进行中" else "Active"
+                OrangeTimelineNodeStatus.Error -> if (isZh) "异常" else "Error"
+                OrangeTimelineNodeStatus.Pending -> if (isZh) "待处理" else "Pending"
             }
 
             Row(

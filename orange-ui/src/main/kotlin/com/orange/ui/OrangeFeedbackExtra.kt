@@ -83,7 +83,7 @@ internal fun resolveReadableTextColor(background: Color, preferred: Color, fallb
 fun OrangeNoticeBar(
     text: String,
     modifier: Modifier = Modifier,
-    tagLabel: String = "公告",
+    tagLabel: String = OrangeTheme.strings.notice,
     toneColor: Color? = null,
     marquee: Boolean = true,
     onActionClick: (() -> Unit)? = null,

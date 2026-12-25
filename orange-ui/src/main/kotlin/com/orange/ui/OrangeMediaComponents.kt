@@ -54,6 +54,7 @@ fun OrangeAudioPlayerBar(
     onSeek: ((Float) -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val isZh = OrangeTheme.strings.isChineseLocale()
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(18.dp) }
@@ -74,7 +75,14 @@ fun OrangeAudioPlayerBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .semantics { contentDescription = if (isPlaying) "暂停" else "播放" }
+                .semantics {
+                    contentDescription = when {
+                        isZh && isPlaying -> "暂停"
+                        isZh -> "播放"
+                        isPlaying -> "Pause"
+                        else -> "Play"
+                    }
+                }
                 .clickable(
                     role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
@@ -206,6 +214,7 @@ fun OrangeFileTile(
     onActionClick: (() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val isZh = OrangeTheme.strings.isChineseLocale()
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val cardShape = remember { G2RoundedCornerShape(16.dp) }

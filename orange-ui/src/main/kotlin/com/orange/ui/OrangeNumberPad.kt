@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -94,7 +95,7 @@ fun OrangeNumberPad(
                 if (leftEnabled) {
                     PadKey(
                         label = leftBottomLabel,
-                        description = if (allowDecimal) "小数点" else strings.clear,
+                        description = if (allowDecimal) strings.decimalPoint else strings.clear,
                         modifier = Modifier.weight(1f),
                         isSecondary = true,
                         onClick = {
@@ -105,7 +106,7 @@ fun OrangeNumberPad(
                     Spacer(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                     )
                 }
                 PadKey(
@@ -115,7 +116,7 @@ fun OrangeNumberPad(
                 )
                 PadKey(
                     label = "⌫",
-                    description = "退格",
+                    description = strings.backspace,
                     modifier = Modifier.weight(1f),
                     isSecondary = true,
                     onClick = onBackspaceClick,
@@ -150,7 +151,7 @@ private fun PadKey(
 
     Box(
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0f)
             .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Button)
             .clip(keyShape)
@@ -171,7 +172,8 @@ private fun PadKey(
                 if (enabled) {
                     contentDescription = description
                 }
-            },
+            }
+            .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         OrangeText(

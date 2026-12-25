@@ -61,6 +61,7 @@ fun OrangeTextArea(
     footerActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val shape = remember { G2RoundedCornerShape(14.dp) }
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -81,7 +82,7 @@ fun OrangeTextArea(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
-                if (isError) error(errorText ?: "输入内容无效")
+                if (isError) error(errorText ?: strings.invalidInput)
             },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

@@ -22,18 +22,23 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -64,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.orange.core.adaptive.OrangeAdaptiveSpec
 import com.orange.core.adaptive.resolveOrangeSidePanelWidth
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
@@ -84,8 +90,40 @@ enum class OrangeSideSheetEdge {
     End,
 }
 
+internal fun resolveOrangeSideSheetWidth(
+    availableWidth: Dp,
+    spec: OrangeAdaptiveSpec,
+    widthFraction: Float = Float.NaN,
+    maxWidth: Dp = Dp.Unspecified,
+): Dp {
+    val fractionOverride = if (widthFraction.isFinite()) {
+        widthFraction.coerceFiniteIn(0.35f, 1f)
+    } else {
+        null
+    }
+    return resolveOrangeSidePanelWidth(
+        availableWidth = availableWidth,
+        spec = spec,
+        widthFractionOverride = fractionOverride,
+        maxWidthOverride = maxWidth,
+    )
+}
+
+/**
+ * 返回侧边面板向外关闭/滑出的物理水平方向符号：
+ * `-1` 表示屏幕左侧向外，`+1` 表示屏幕右侧向外。
+ */
+internal fun resolveSideSheetOutwardSign(
+    edge: OrangeSideSheetEdge,
+    layoutDirection: LayoutDirection,
+): Int {
+    val isVisualLeft = (edge == OrangeSideSheetEdge.Start) == (layoutDirection == LayoutDirection.Ltr)
+    return if (isVisualLeft) -1 else 1
+}
+
 /**
  * OriginOS 7 侧边弹出面板（适用平板/折叠屏筛选器与详情抽屉，L4 液态玻璃质感，支持水平拖拽关闭与 RTL）。
+ * [widthFraction] 默认 `Float.NaN`，表示沿用当前窗口断点的自适应 `spec.sidePanelWidthFraction`。
  */
 @Composable
 fun OrangeSideSheet(
@@ -94,7 +132,7 @@ fun OrangeSideSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     edge: OrangeSideSheetEdge = OrangeSideSheetEdge.End,
-    widthFraction: Float = 0.80f,
+    widthFraction: Float = Float.NaN,
     maxWidth: Dp = Dp.Unspecified,
     useGlass: Boolean = true,
     backdropState: OrangeGlassBackdropState? = null,
@@ -113,12 +151,21 @@ fun OrangeSideSheet(
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     val latestOnDismiss by rememberUpdatedState(onDismissRequest)
-    val safeWidthFraction = widthFraction.coerceFiniteIn(0.35f, 1f)
     val maxWidthOverride = maxWidth
     val windowInfo = OrangeTheme.windowInfo
 
-    val isVisualLeft = (edge == OrangeSideSheetEdge.Start) == (layoutDirection == LayoutDirection.Ltr)
+    val outwardSign = resolveSideSheetOutwardSign(edge, layoutDirection)
+    val isVisualLeft = outwardSign < 0
     val strings = OrangeTheme.strings
+    val topSideCutoutSides = if (edge == OrangeSideSheetEdge.Start) {
+        WindowInsetsSides.Top + WindowInsetsSides.Start
+    } else {
+        WindowInsetsSides.Top + WindowInsetsSides.End
+    }
+    val topSideInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout.only(topSideCutoutSides))
+    val bottomInsets = WindowInsets.navigationBars
+        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
+        .union(WindowInsets.ime)
     val panelAlignment = if (edge == OrangeSideSheetEdge.Start) Alignment.CenterStart else Alignment.CenterEnd
     val panelShape = remember(edge) {
         if (edge == OrangeSideSheetEdge.Start) {
@@ -137,8 +184,8 @@ fun OrangeSideSheet(
         var dragOffsetPx by remember { mutableFloatStateOf(0f) }
         var settleJob by remember { mutableStateOf<Job?>(null) }
 
-        LaunchedEffect(visible) {
-            if (visible) {
+        LaunchedEffect(visible, edge, dragEnabled, layoutDirection) {
+            if (visible || !dragEnabled) {
                 settleJob?.cancel()
                 settleJob = null
                 dragOffsetPx = 0f
@@ -160,15 +207,11 @@ fun OrangeSideSheet(
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val panelWidth = resolveOrangeSidePanelWidth(
+            val panelWidth = resolveOrangeSideSheetWidth(
                 availableWidth = this.maxWidth,
                 spec = windowInfo.adaptiveSpec,
-                widthFractionOverride = if (maxWidthOverride != Dp.Unspecified || widthFraction != 0.80f) {
-                    safeWidthFraction
-                } else {
-                    null
-                },
-                maxWidthOverride = maxWidthOverride,
+                widthFraction = widthFraction,
+                maxWidth = maxWidthOverride,
             )
             AnimatedVisibility(
                 visibleState = transitionState,
@@ -196,18 +239,19 @@ fun OrangeSideSheet(
                 modifier = Modifier.align(panelAlignment),
                 enter = fadeIn(tween(160)) + slideInHorizontally(
                     animationSpec = OrangeMotion.defaultSpring(),
-                    initialOffsetX = { fullWidth -> if (isVisualLeft) -fullWidth else fullWidth },
+                    initialOffsetX = { fullWidth -> outwardSign * fullWidth },
                 ),
                 exit = fadeOut(tween(140)) + slideOutHorizontally(
                     animationSpec = tween(180),
-                    targetOffsetX = { fullWidth -> if (isVisualLeft) -fullWidth else fullWidth },
+                    targetOffsetX = { fullWidth -> outwardSign * fullWidth },
                 ),
             ) {
                 Column(
                     modifier = modifier
                         .fillMaxHeight()
                         .width(panelWidth)
-                        .offset { IntOffset(dragOffsetPx.roundToInt(), 0) }
+                        // Use absoluteOffset so physical pointer delta from draggable() is never double-mirrored in RTL.
+                        .absoluteOffset { IntOffset(dragOffsetPx.roundToInt(), 0) }
                         .then(
                             if (dragEnabled) {
                                 Modifier.draggable(
@@ -256,10 +300,8 @@ fun OrangeSideSheet(
                             indication = null,
                             onClick = {},
                         )
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .displayCutoutPadding()
-                        .imePadding(),
+                        .windowInsetsPadding(topSideInsets)
+                        .windowInsetsPadding(bottomInsets),
                 ) {
                     CompositionLocalProvider(LocalOrangeContentColor provides colors.textPrimary) {
                         if (!title.isNullOrEmpty() || headerTrailing != null) {

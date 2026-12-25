@@ -60,6 +60,7 @@ fun OrangeExpandableCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
     val arrowPath = remember { Path() }
     val headerShape = remember { G2RoundedCornerShape(OrangeSpacing.CardCornerRadius) }
@@ -85,7 +86,7 @@ fun OrangeExpandableCard(
                 .orangeHoverFocus(cornerRadius = OrangeSpacing.CardCornerRadius, enabled = enabled)
                 .semantics {
                     role = Role.Button
-                    stateDescription = if (expanded) "已展开" else "已收起"
+                    stateDescription = if (expanded) strings.expandedState else strings.collapsedState
                 }
                 .clickable(
                     enabled = enabled,

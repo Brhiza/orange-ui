@@ -238,17 +238,16 @@ fun OrangeBottomSheet(
         }
     }
 
-    if (shouldRender) {
-        SideEffect {
-            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
+    SideEffect {
+        if (shouldRender) {
+            overlayHost.upsert(overlayId, backDismiss, transitionState, OrangeOverlayPriority.Sheet, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
-        if (shouldRender) {
-            overlayHost.upsert(overlayId, backDismiss, transitionState, overlayContent)
-        }
         onDispose {
-            overlayHost.remove(overlayId)
+            if (shouldRender) {
+                overlayHost.remove(overlayId)
+            }
         }
     }
 }
@@ -285,8 +284,8 @@ private fun OrangeBottomSheetBody(
     val resolvedMaxHeight = (windowInfo.heightDp * if (windowInfo.isCompactHeight) 0.92f else 0.88f)
         .coerceAtLeast(220.dp)
 
-    LaunchedEffect(visible) {
-        if (visible) {
+    LaunchedEffect(visible, dragEnabled) {
+        if (visible || !dragEnabled) {
             dragOffsetY = 0f
             dismissingByDrag = false
         }
@@ -355,7 +354,7 @@ private fun OrangeBottomSheetBody(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .semantics {
-                                contentDescription = "向下滑动关闭面板"
+                                contentDescription = strings.swipeDownToClosePanel
                                 onClick(label = strings.closePanel) {
                                     if (latestVisible) {
                                         dismissingByDrag = true

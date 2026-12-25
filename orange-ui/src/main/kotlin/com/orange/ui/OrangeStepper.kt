@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,9 +85,10 @@ fun OrangeStepper(
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
-            .height(OrangeSpacing.MinTouchTarget)
+            .heightIn(min = OrangeSpacing.MinTouchTarget)
             .drawBehind {
-                val pillH = 38.dp.toPx()
+                val verticalInset = 5.dp.toPx()
+                val pillH = (size.height - verticalInset * 2f).coerceAtLeast(38.dp.toPx()).coerceAtMost(size.height)
                 val top = (size.height - pillH) / 2f
                 val radius = 14.dp.toPx()
                 drawRoundRect(
@@ -96,7 +98,7 @@ fun OrangeStepper(
                     cornerRadius = CornerRadius(radius, radius),
                 )
             }
-            .padding(horizontal = 3.dp),
+            .padding(horizontal = 3.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

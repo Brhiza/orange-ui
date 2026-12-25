@@ -142,7 +142,21 @@ fun OrangeScaffold(
                             ) {
                                 floatingActionButton()
                             }
+                        }
+                    }
+                }.single().measure(bodyConstraints)
 
+                val overlayPlaceable = subcompose("overlayHost") {
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        OrangeOverlayHost(state = overlayHostState)
+                    }
+                }.single().measure(bodyConstraints)
+
+                val snackbarPlaceable = subcompose("snackbarHost") {
+                    CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            val imeBottomDp = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+                            val effectiveBottom = maxOf(bottomPadding, imeBottomDp)
                             OrangeSnackbarHost(
                                 hostState = snackbarHostState,
                                 modifier = Modifier
@@ -163,11 +177,10 @@ fun OrangeScaffold(
                     topPlaceable.placeRelative(0, 0)
                     bottomPlaceable.placeRelative(0, bodyPlaceable.height - bottomPlaceable.height)
                     chromePlaceable.placeRelative(0, 0)
+                    overlayPlaceable.placeRelative(0, 0)
+                    // Render Snackbar above modal overlays so feedback fired in dialogs/sheets stays visible & announced.
+                    snackbarPlaceable.placeRelative(0, 0)
                 }
-            }
-
-            CompositionLocalProvider(LocalOrangeGlassBackdrop provides backdropState) {
-                OrangeOverlayHost(state = overlayHostState)
             }
         }
     }

@@ -1,13 +1,19 @@
 package com.orange.ui
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import com.orange.core.theme.OrangeStrings
+import java.util.Locale
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -254,5 +260,97 @@ class OrangeProOverlaysFixesTest {
         val lightBg = Color(0xFFF6F7F9)
         val chosenLight = resolveReadableTextColor(lightBg, preferred = Color(0xFFFFE680), fallback = Color(0xFF111111))
         assertEquals(Color(0xFF111111), chosenLight)
+    }
+
+    @Test
+    fun overlayPrioritySortsPopupAboveDialogAboveDrawerAboveSheetStably() {
+        val state = OrangeOverlayHostState()
+        val sheet1 = Any()
+        val dialog1 = Any()
+        val drawer1 = Any()
+        val popup1 = Any()
+        val sheet2 = Any()
+        val critical1 = Any()
+
+        // Insert out of semantic z-order (Dialog before Sheet, Sheet before Drawer, etc.)
+        state.upsert(dialog1, {}, MutableTransitionState(true), OrangeOverlayPriority.Dialog) {}
+        state.upsert(sheet1, {}, MutableTransitionState(true), OrangeOverlayPriority.Sheet) {}
+        state.upsert(critical1, {}, MutableTransitionState(true), OrangeOverlayPriority.Critical) {}
+        state.upsert(drawer1, {}, MutableTransitionState(true), OrangeOverlayPriority.Drawer) {}
+        state.upsert(sheet2, {}, MutableTransitionState(true), OrangeOverlayPriority.Sheet) {}
+        state.upsert(popup1, {}, MutableTransitionState(true), OrangeOverlayPriority.Popup) {}
+
+        val orderedIds = state.sortedEntries().map { it.id }
+        assertEquals(
+            listOf(sheet1, sheet2, drawer1, dialog1, popup1, critical1),
+            orderedIds,
+        )
+
+        // Updating an existing entry preserves insertionOrder while updating priority if changed.
+        state.upsert(sheet1, {}, MutableTransitionState(true), OrangeOverlayPriority.Dialog) {}
+        val reordered = state.sortedEntries().map { it.id }
+        assertEquals(
+            listOf(sheet2, drawer1, dialog1, sheet1, popup1, critical1),
+            reordered,
+        )
+    }
+
+    @Test
+    fun warningTagColorsMeetWcagAaContrastInLightAndDarkModes() {
+        fun contrast(a: Color, b: Color): Float {
+            val l1 = maxOf(a.luminance(), b.luminance())
+            val l2 = minOf(a.luminance(), b.luminance())
+            return (l1 + 0.05f) / (l2 + 0.05f)
+        }
+        val (lightBg, lightFg) = resolveWarningTagColors(isDark = false)
+        val (darkBg, darkFg) = resolveWarningTagColors(isDark = true)
+        assertTrue("Light Warning contrast must be >= 4.5:1", contrast(lightFg, lightBg) >= 4.5f)
+        assertTrue("Dark Warning contrast must be >= 4.5:1", contrast(darkFg, darkBg) >= 4.5f)
+    }
+
+    @Test
+    fun wheelPickerEffectiveItemHeightEnforcesMinTouchRatio() {
+        assertEquals(38.4f, resolveEffectiveWheelItemHeight(24.dp).value, 0.01f)
+        assertEquals(38.4f, resolveEffectiveWheelItemHeight(38.4.dp).value, 0.01f)
+        assertEquals(48f, resolveEffectiveWheelItemHeight(48.dp).value, 0.01f)
+    }
+
+    @Test
+    fun englishStringsPresetHasNoChineseLocaleAndFormatsCleanly() {
+        val cjk = Regex("[\\u4e00-\\u9fff]")
+        assertTrue(OrangeStrings.Chinese.isChineseLocale())
+        assertFalse(OrangeStrings.English.isChineseLocale())
+
+        val en = OrangeStrings.English
+        val formatted = listOf(
+            en.swipeDownToClosePanel,
+            en.expandedState,
+            en.collapsedState,
+            en.generatingReply,
+            en.inputPlaceholder,
+            en.expandFullText,
+            en.getVerificationCode,
+            en.noOptions,
+            en.notice,
+            en.processing,
+            en.decimalPoint,
+            en.backspace,
+            en.indeterminateState,
+            en.addTagPlaceholder,
+            en.add,
+            en.invalidFormat,
+            en.invalidInput,
+            en.invalidCode,
+            en.hour,
+            en.minute,
+            String.format(Locale.ROOT, en.monthHeaderTemplate, 2026, 12),
+            String.format(Locale.ROOT, en.dayAccessibilityTemplate, 2026, 12, 25),
+            String.format(Locale.ROOT, en.ratingStarsTemplate, "4.5/5"),
+            String.format(Locale.ROOT, en.pageIndicator, 1, 5),
+            en.weekdaysShort.joinToString(""),
+        )
+        formatted.forEach { sample ->
+            assertFalse("Unexpected CJK in English string: $sample", cjk.containsMatchIn(sample))
+        }
     }
 }

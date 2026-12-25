@@ -89,8 +89,8 @@ fun OrangeMediaGrid(
                         val bg = item.tintColor ?: colors.primary.copy(alpha = 0.12f)
                         val tileDescription = buildString {
                             append(item.label)
-                            if (item.badge.isNotEmpty()) append("，${item.badge}")
-                            if (isLastOverflow) append("，还有 $overflow 项")
+                            if (item.badge.isNotEmpty()) append(", ${item.badge}")
+                            if (isLastOverflow) append(", +$overflow")
                         }
                         Box(
                             modifier = Modifier

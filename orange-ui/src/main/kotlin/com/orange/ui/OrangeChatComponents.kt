@@ -123,7 +123,7 @@ fun OrangeChatBubble(
 @Composable
 fun OrangeTypingIndicator(
     modifier: Modifier = Modifier,
-    label: String = "正在生成回复",
+    label: String = OrangeTheme.strings.generatingReply,
 ) {
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography

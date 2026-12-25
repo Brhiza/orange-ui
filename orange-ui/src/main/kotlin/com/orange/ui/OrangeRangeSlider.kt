@@ -95,12 +95,12 @@ fun OrangeRangeSlider(
         if (!enabled) activeThumb = 0
     }
 
-    val startThumbSize by animateDpAsState(
+    val startThumbSizeState = animateDpAsState(
         targetValue = if (activeThumb == 1) 25.dp else OrangeSpacing.SliderThumbSize,
         animationSpec = OrangeMotion.snappySpring(),
         label = "range_start_thumb",
     )
-    val endThumbSize by animateDpAsState(
+    val endThumbSizeState = animateDpAsState(
         targetValue = if (activeThumb == 2) 25.dp else OrangeSpacing.SliderThumbSize,
         animationSpec = OrangeMotion.snappySpring(),
         label = "range_end_thumb",
@@ -292,7 +292,7 @@ fun OrangeRangeSlider(
                 style = Stroke(width = 2.dp.toPx()),
             )
         }
-        drawThumb(startX, startThumbSize.toPx())
-        drawThumb(endX, endThumbSize.toPx())
+        drawThumb(startX, startThumbSizeState.value.toPx())
+        drawThumb(endX, endThumbSizeState.value.toPx())
     }
 }

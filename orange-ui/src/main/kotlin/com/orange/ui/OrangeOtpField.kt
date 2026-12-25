@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -79,6 +81,8 @@ fun OrangeOtpField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
+    val isZh = strings.isChineseLocale()
     val haptics = rememberOrangeHaptics()
     val keyboardController = LocalSoftwareKeyboardController.current
     val latestOnComplete by rememberUpdatedState(onComplete)
@@ -94,7 +98,7 @@ fun OrangeOtpField(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
             .semantics {
-                if (isError) error(errorText ?: "验证码有误")
+                if (isError) error(errorText ?: strings.invalidCode)
             },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -140,8 +144,17 @@ fun OrangeOtpField(
                     .size(1.dp)
                     .focusRequester(focusRequester)
                     .semantics {
-                        contentDescription = if (masked) "密码输入框" else "验证码输入框"
-                        stateDescription = "已输入 ${sanitized.length}/$cellCount 位"
+                        contentDescription = when {
+                            isZh && masked -> "密码输入框"
+                            isZh -> "验证码输入框"
+                            masked -> "PIN input"
+                            else -> "Verification code input"
+                        }
+                        stateDescription = if (isZh) {
+                            "已输入 ${sanitized.length}/$cellCount 位"
+                        } else {
+                            "${sanitized.length}/$cellCount"
+                        }
                         if (masked) password()
                     },
             )
@@ -170,10 +183,11 @@ fun OrangeOtpField(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .heightIn(min = 50.dp)
                                 .clip(cellShape)
                                 .background(colors.inputSurface)
-                                .border(width = 1.5.dp, color = borderColor, shape = cellShape),
+                                .border(width = 1.5.dp, color = borderColor, shape = cellShape)
+                                .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (ch != null) {

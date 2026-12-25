@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -51,6 +52,7 @@ import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeTouchLight
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -153,7 +155,7 @@ fun OrangeScrollableTabRow(
                 ) {
                     Box(
                         modifier = Modifier
-                            .height(height)
+                            .heightIn(min = height)
                             .clip(pillShape)
                             .background(bgColor)
                             .orangeTouchLight(
@@ -161,7 +163,7 @@ fun OrangeScrollableTabRow(
                                 shape = pillShape,
                                 enabled = if (enabled) null else false,
                             )
-                            .padding(horizontal = if (height <= 30.dp) 10.dp else 14.dp),
+                            .padding(horizontal = if (height <= 30.dp) 10.dp else 14.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         OrangeText(
@@ -208,6 +210,7 @@ fun OrangePagerIndicator(
     inactiveColor: Color = OrangeTheme.colors.divider,
 ) {
     if (pageCount <= 1) return
+    val strings = OrangeTheme.strings
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val clamped = currentPage.coerceIn(0, pageCount - 1)
     val safeOffset = pageOffsetFraction.coerceFiniteIn(-1f, 1f, fallback = 0f)
@@ -223,7 +226,7 @@ fun OrangePagerIndicator(
             .width(totalWidth)
             .height(dotHeight)
             .semantics {
-                contentDescription = "第 ${clamped + 1} 页，共 $pageCount 页"
+                contentDescription = String.format(Locale.ROOT, strings.pageIndicator, clamped + 1, pageCount)
             },
     ) {
         val hPx = dotHeight.toPx()

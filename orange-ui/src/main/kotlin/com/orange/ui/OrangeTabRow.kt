@@ -9,15 +9,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -81,7 +79,6 @@ fun OrangeSegmentedTabRow(
     if (tabs.isEmpty()) return
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
-    val density = LocalDensity.current
     val resolvedOuterCorner = cornerRadius ?: (height / 2f)
     val resolvedPillCorner = (resolvedOuterCorner - 3.dp).coerceAtLeast(4.dp)
     val outerShape = remember(resolvedOuterCorner) { G2RoundedCornerShape(resolvedOuterCorner) }
@@ -106,19 +103,19 @@ fun OrangeSegmentedTabRow(
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true,
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
-                .height(height)
+                .heightIn(min = height)
                 .clip(outerShape)
                 .background(trackColor ?: colors.inputSurface)
                 .then(outerBorderMod)
                 .selectableGroup()
                 .padding(OrangeSpacing.SegmentedTabPadding),
         ) {
-            val tabWidth = maxWidth / tabs.size
-            val tabWidthPx = with(density) { tabWidth.toPx().coerceAtLeast(1f) }
+            var innerWidthPx by remember { mutableIntStateOf(0) }
+            val tabWidthPx = (innerWidthPx.toFloat() / tabs.size.toFloat()).coerceAtLeast(1f)
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             val targetOffsetPx = tabWidthPx * clampedIdx
             var isDragging by remember { mutableStateOf(false) }
@@ -159,7 +156,9 @@ fun OrangeSegmentedTabRow(
 
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .heightIn(min = (height - OrangeSpacing.SegmentedTabPadding * 2).coerceAtLeast(0.dp))
+                    .onSizeChanged { innerWidthPx = it.width }
                     .pointerInput(tabs.size, tabWidthPx, rtl, enabled) {
                         if (!enabled) return@pointerInput
                         fun logicalX(x: Float) = if (rtl) size.width - x else x
@@ -198,22 +197,31 @@ fun OrangeSegmentedTabRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .offset {
-                            val currentPx = if (isDragging) dragOffsetPx else indicatorOffset.value
-                            IntOffset(currentPx.roundToInt(), 0)
-                        }
-                        .width(tabWidth)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            scaleX = pillScaleX
-                            scaleY = pillScaleY
-                        }
-                        .clip(pillShape)
-                        .background(resolvedThumbBg)
-                        .then(resolvedThumbBorder),
-                )
+                        .matchParentSize()
+                        .padding(0.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                val currentPx = if (isDragging) dragOffsetPx else indicatorOffset.value
+                                IntOffset(currentPx.roundToInt(), 0)
+                            }
+                            .fillMaxWidth(1f / tabs.size.toFloat())
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = pillScaleX
+                                scaleY = pillScaleY
+                            }
+                            .clip(pillShape)
+                            .background(resolvedThumbBg)
+                            .then(resolvedThumbBorder),
+                    )
+                }
 
-                Row(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     tabs.forEachIndexed { index, label ->
                         val selected = index == clampedIdx
                         val textColor = when {
@@ -229,7 +237,7 @@ fun OrangeSegmentedTabRow(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
+                                .heightIn(min = (height - OrangeSpacing.SegmentedTabPadding * 2).coerceAtLeast(0.dp))
                                 .clip(pillShape)
                                 .orangeHoverFocus(cornerRadius = resolvedPillCorner, enabled = enabled)
                                 .semantics {
@@ -244,7 +252,8 @@ fun OrangeSegmentedTabRow(
                                         if (!selected) haptics.perform(OrangeHapticType.SegmentTick)
                                         onTabSelected(index)
                                     },
-                                ),
+                                )
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             OrangeText(

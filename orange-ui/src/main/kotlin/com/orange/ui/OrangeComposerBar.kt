@@ -59,7 +59,7 @@ fun OrangeComposerBar(
     onValueChange: (String) -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "输入内容...",
+    placeholder: String = OrangeTheme.strings.inputPlaceholder,
     isGenerating: Boolean = false,
     onStop: (() -> Unit)? = null,
     enabled: Boolean = true,

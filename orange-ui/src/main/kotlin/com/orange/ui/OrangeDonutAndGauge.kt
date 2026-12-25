@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.orange.core.motion.OrangeMotion
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.withTabularNums
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -110,7 +111,7 @@ fun OrangeDonutChart(
         buildString {
             append("$centerLabel $centerValue")
             slices.forEachIndexed { idx, slice ->
-                append("，${slice.label} ${percentages.getOrElse(idx) { 0 }}%")
+                append(", ${slice.label} ${percentages.getOrElse(idx) { 0 }}%")
             }
         }
     }
@@ -121,7 +122,7 @@ fun OrangeDonutChart(
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = summaryDescription },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier = Modifier.size(ringSize),
@@ -180,7 +181,7 @@ fun OrangeDonutChart(
                     text = centerValue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary),
+                    style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary).withTabularNums(),
                 )
                 BasicText(
                     text = centerLabel,
@@ -221,7 +222,7 @@ fun OrangeDonutChart(
                     BasicText(
                         text = "$pct%",
                         maxLines = 1,
-                        style = typography.listSummary.copy(fontWeight = FontWeight.SemiBold, color = colors.textSecondary),
+                        style = typography.listSummary.copy(fontWeight = FontWeight.SemiBold, color = colors.textSecondary).withTabularNums(),
                     )
                 }
             }
@@ -245,12 +246,11 @@ fun OrangeGauge(
     val colors = OrangeTheme.colors
     val typography = OrangeTheme.typography
     val clamped = progress.coerceFiniteIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = clamped,
         animationSpec = OrangeMotion.defaultSpring(),
         label = "orangeGaugeProgress",
     )
-    val safeProgress = animatedProgress.coerceFiniteIn(0f, 1f)
     val activeColor = accentColor ?: colors.primary
 
     val trackColor = colors.sliderTrack
@@ -280,6 +280,7 @@ fun OrangeGauge(
                             size = arcSize,
                             style = roundStroke,
                         )
+                        val safeProgress = animatedProgressState.value.coerceFiniteIn(0f, 1f)
                         if (safeProgress > 0f) {
                             drawArc(
                                 color = activeColor,
@@ -302,7 +303,7 @@ fun OrangeGauge(
                 text = valueText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary),
+                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary).withTabularNums(),
             )
             Spacer(modifier = Modifier.height(2.dp))
             BasicText(

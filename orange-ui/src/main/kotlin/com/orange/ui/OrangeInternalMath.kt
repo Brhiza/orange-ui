@@ -6,6 +6,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import com.orange.core.theme.OrangeSpacing
+import com.orange.core.theme.OrangeStrings
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -161,3 +162,9 @@ internal fun String.takeCodePoints(maxCodePoints: Int): String {
 
 internal fun orangeCodePointCount(text: String): Int =
     if (text.isEmpty()) 0 else text.codePointCount(0, text.length)
+
+/**
+ * 依据 `OrangeStrings` 模板判定当前是否处于中文预设，用于极少数尚未拆分独立键的无障碍/单位文案回退。
+ */
+internal fun OrangeStrings.isChineseLocale(): Boolean =
+    dayAccessibilityTemplate.contains('年') || confirm == "确定"

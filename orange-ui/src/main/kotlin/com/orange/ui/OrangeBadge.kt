@@ -8,16 +8,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.withTabularNums
 
 /**
  * OriginOS 7 徽标（小红点或数字胶囊，色值 `#F41222`）：
@@ -54,6 +59,14 @@ fun OrangeBadge(
     } else {
         val safeMax = maxCount.coerceAtLeast(1)
         val text = if (count > safeMax) "$safeMax+" else count.toString()
+        val currentDensity = LocalDensity.current
+        val cappedDensity = remember(currentDensity) {
+            if (currentDensity.fontScale > 1.3f) {
+                Density(density = currentDensity.density, fontScale = 1.3f)
+            } else {
+                currentDensity
+            }
+        }
         Box(
             modifier = modifier
                 .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
@@ -69,15 +82,17 @@ fun OrangeBadge(
                 .padding(horizontal = 5.dp, vertical = 1.dp),
             contentAlignment = Alignment.Center,
         ) {
-            BasicText(
-                text = text,
-                maxLines = 1,
-                style = OrangeTheme.typography.caption.copy(
-                    color = contentColor,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
+            CompositionLocalProvider(LocalDensity provides cappedDensity) {
+                BasicText(
+                    text = text,
+                    maxLines = 1,
+                    style = OrangeTheme.typography.caption.copy(
+                        color = contentColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ).withTabularNums(),
+                )
+            }
         }
     }
 }

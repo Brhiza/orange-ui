@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,7 @@ import com.orange.core.motion.orangeHoverFocus
 import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import java.util.Locale
 
 @Immutable
 data class OrangeCalendarDate(
@@ -95,8 +97,17 @@ internal fun normalizeCalendarRange(
         rangeStart to rangeEnd
     }
 
-private val WEEK_LABELS_SUNDAY = listOf("日", "一", "二", "三", "四", "五", "六")
-private val WEEK_LABELS_MONDAY = listOf("一", "二", "三", "四", "五", "六", "日")
+private fun resolveCalendarWeekLabels(
+    weekdaysShort: List<String>,
+    firstDayOfWeekMonday: Boolean,
+): List<String> {
+    val base = if (weekdaysShort.size == 7) {
+        weekdaysShort
+    } else {
+        listOf("S", "M", "T", "W", "T", "F", "S")
+    }
+    return if (firstDayOfWeekMonday) base.drop(1) + base.first() else base
+}
 
 /**
  * Orange UI 阳历月历选择器（支持单选、正/反序起止区间、今日高亮、起止限制、周一首列、固定六行与日程标记）。
@@ -129,7 +140,9 @@ fun OrangeCalendar(
     val (normStart, normEnd) = remember(rangeStart, rangeEnd) {
         normalizeCalendarRange(rangeStart, rangeEnd)
     }
-    val weekLabels = if (firstDayOfWeekMonday) WEEK_LABELS_MONDAY else WEEK_LABELS_SUNDAY
+    val weekLabels = remember(strings.weekdaysShort, firstDayOfWeekMonday) {
+        resolveCalendarWeekLabels(strings.weekdaysShort, firstDayOfWeekMonday)
+    }
     val cardShape = remember { G2RoundedCornerShape(18.dp) }
     val dayShape = remember { G2RoundedCornerShape(12.dp) }
 
@@ -155,7 +168,7 @@ fun OrangeCalendar(
                 },
             )
             BasicText(
-                text = "${year} 年 ${safeMonth} 月",
+                text = String.format(Locale.ROOT, strings.monthHeaderTemplate, year, safeMonth),
                 style = TextStyle(
                     color = colors.textPrimary,
                     fontSize = 16.sp,
@@ -227,14 +240,13 @@ fun OrangeCalendar(
                                 else -> colors.textPrimary
                             }
                             val dayDescription = buildString {
-                                append("${cell.year}年${cell.month}月${cell.day}日")
-                                if (isToday) append("，今天")
-                                if (isSingleSelected) append("，${strings.selected}")
-                                if (normStart == cell && normEnd != null) append("，开始日期")
-                                if (normEnd == cell && normStart != null) append("，结束日期")
-                                if (inRange) append("，在区间内")
-                                if (isMarked) append("，有日程")
-                                if (!isEnabled) append("，不可选")
+                                append(String.format(Locale.ROOT, strings.dayAccessibilityTemplate, cell.year, cell.month, cell.day))
+                                if (isToday) append(", ${strings.today}")
+                                if (isSingleSelected) append(", ${strings.selected}")
+                                if (normStart == cell && normEnd != null) append(", ${strings.rangeStart}")
+                                if (normEnd == cell && normStart != null) append(", ${strings.rangeEnd}")
+                                if (inRange) append(", ${strings.selectedRange}")
+                                if (isMarked) append(", ${strings.marked}")
                             }
                             Box(
                                 modifier = Modifier
@@ -260,6 +272,7 @@ fun OrangeCalendar(
                                         role = Role.Button
                                         selected = isActive
                                         contentDescription = dayDescription
+                                        if (!isEnabled) disabled()
                                     }
                                     .clickable(
                                         enabled = isEnabled,

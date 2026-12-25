@@ -114,7 +114,7 @@ fun OrangeReadMoreText(
     text: String,
     modifier: Modifier = Modifier,
     collapsedMaxLines: Int = 3,
-    expandLabel: String = "展开全文",
+    expandLabel: String = OrangeTheme.strings.expandFullText,
     collapseLabel: String? = null,
 ) {
     val colors = OrangeTheme.colors

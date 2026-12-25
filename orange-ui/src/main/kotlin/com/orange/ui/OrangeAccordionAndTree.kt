@@ -107,6 +107,7 @@ fun OrangeAccordion(
 ) {
     if (sections.isEmpty()) return
     val colors = OrangeTheme.colors
+    val strings = OrangeTheme.strings
     val typography = OrangeTheme.typography
     val haptics = rememberOrangeHaptics()
     val containerShape = remember { G2RoundedCornerShape(18.dp) }
@@ -137,7 +138,9 @@ fun OrangeAccordion(
                                 focusRingColor = colors.focusRing,
                                 enabled = enabled,
                             )
-                            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                            .semantics {
+                                stateDescription = if (expanded) strings.expandedState else strings.collapsedState
+                            }
                             .clickable(
                                 enabled = enabled,
                                 role = Role.Button,
@@ -261,7 +264,7 @@ fun OrangeTreeView(
                         .semantics {
                             if (isSelected) selected = true
                             if (row.hasChildren) {
-                                stateDescription = if (row.isExpanded) "已展开" else "已收起"
+                                stateDescription = if (row.isExpanded) strings.expandedState else strings.collapsedState
                             }
                         }
                         .clickable(

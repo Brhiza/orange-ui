@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -80,7 +80,10 @@ fun OrangeTopAppBar(
     val suppressStatusBars = LocalOrangeSuppressStatusBarsPadding.current
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val maxLargeHeight = if (subtitle.isNullOrEmpty()) 52.dp else 68.dp
+    val baseLargeHeight = if (subtitle.isNullOrEmpty()) 52.dp else 68.dp
+    // Scale expanded title band with fontScale so large Dynamic Type never clips vertically.
+    val fontScaleFactor = density.fontScale.coerceAtLeast(1f)
+    val maxLargeHeight = baseLargeHeight * fontScaleFactor
     val maxLargeHeightPx = with(density) { maxLargeHeight.toPx().coerceAtLeast(1f) }
     val effectiveCompact = compact || windowInfo.adaptiveSpec.useCompactTopBar
     val hasLargeTitle = largeTitle && titleContent == null && !windowInfo.adaptiveSpec.useCompactTopBar
@@ -179,7 +182,7 @@ fun OrangeTopAppBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(barHeight),
+                        .heightIn(min = barHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (navigationIcon != null) {

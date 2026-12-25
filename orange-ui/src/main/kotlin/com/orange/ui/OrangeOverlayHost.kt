@@ -1,5 +1,6 @@
 package com.orange.ui
 
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.focusGroup
@@ -29,11 +30,24 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.lang.ref.WeakReference
+
+/**
+ * 同窗浮层层级优先级：数值越大越靠前，确保弹窗始终盖住底板/抽屉，锚点气泡始终盖住弹窗。
+ */
+enum class OrangeOverlayPriority(val level: Int) {
+    Sheet(10),
+    Drawer(15),
+    Dialog(20),
+    Popup(30),
+    Critical(40),
+}
 
 @Stable
 internal class OrangeOverlayEntry(
@@ -41,6 +55,8 @@ internal class OrangeOverlayEntry(
     onDismissRequest: () -> Unit,
     val transitionState: MutableTransitionState<Boolean>,
     content: @Composable () -> Unit,
+    priority: OrangeOverlayPriority = OrangeOverlayPriority.Sheet,
+    val insertionOrder: Long = 0L,
 ) {
     fun requestDismiss() {
         if (transitionState.targetState) onDismissRequestState()
@@ -48,23 +64,34 @@ internal class OrangeOverlayEntry(
 
     var onDismissRequestState: () -> Unit by mutableStateOf(onDismissRequest)
     var contentState: @Composable () -> Unit by mutableStateOf(content)
+    var priorityState: OrangeOverlayPriority by mutableStateOf(priority)
 }
+
+internal fun sortOverlayEntries(entries: List<OrangeOverlayEntry>): List<OrangeOverlayEntry> =
+    entries.sortedWith(
+        compareBy<OrangeOverlayEntry> { it.priorityState.level }
+            .thenBy { it.insertionOrder },
+    )
 
 /**
  * 同窗口浮层宿主状态，使 [OrangeDialog] 与 [OrangeBottomSheet] 在主窗口内直接折射底层实时画面，
- * 避免跨 Window `GraphicsLayer` 失真并支持系统返回键自动逐层退栈。
+ * 按语义优先级稳定排序（`Popup > Dialog > Drawer > Sheet`）并支持系统返回键自动逐层退栈。
  */
 @Stable
 class OrangeOverlayHostState {
+    private var nextInsertionOrder = 0L
     internal val entries = mutableStateListOf<OrangeOverlayEntry>()
 
     val hasActiveOverlays: Boolean
         get() = entries.isNotEmpty()
 
+    internal fun sortedEntries(): List<OrangeOverlayEntry> = sortOverlayEntries(entries)
+
     internal fun upsert(
         id: Any,
         onDismissRequest: () -> Unit,
         transitionState: MutableTransitionState<Boolean>,
+        priority: OrangeOverlayPriority = OrangeOverlayPriority.Sheet,
         content: @Composable () -> Unit,
     ) {
         val existing = entries.firstOrNull { it.id == id }
@@ -75,8 +102,21 @@ class OrangeOverlayHostState {
             if (existing.contentState !== content) {
                 existing.contentState = content
             }
+            if (existing.priorityState != priority) {
+                existing.priorityState = priority
+            }
         } else {
-            entries.add(OrangeOverlayEntry(id, onDismissRequest, transitionState, content))
+            nextInsertionOrder += 1L
+            entries.add(
+                OrangeOverlayEntry(
+                    id = id,
+                    onDismissRequest = onDismissRequest,
+                    transitionState = transitionState,
+                    content = content,
+                    priority = priority,
+                    insertionOrder = nextInsertionOrder,
+                ),
+            )
         }
     }
 
@@ -96,18 +136,44 @@ fun OrangeOverlayHost(
     state: OrangeOverlayHostState,
     modifier: Modifier = Modifier,
 ) {
-    val active = state.entries.toList()
-    val topEntryId = active.lastOrNull()?.id
+    val active = state.sortedEntries()
+    val topInteractive = active.lastOrNull { it.transitionState.targetState }
+    val hasInteractive = topInteractive != null
+    val topEntryId = topInteractive?.id
+    val hostView = LocalView.current
+    val previousFocusRef = remember {
+        object {
+            var viewRef: WeakReference<View>? = null
+            var wasInteractive: Boolean = false
+        }
+    }
+    if (hasInteractive && !previousFocusRef.wasInteractive) {
+        val currentFocused = hostView.rootView?.findFocus()
+        if (currentFocused != null && currentFocused !== hostView) {
+            previousFocusRef.viewRef = WeakReference(currentFocused)
+        }
+    }
+    previousFocusRef.wasInteractive = hasInteractive
 
-    if (active.isNotEmpty()) {
+    LaunchedEffect(hasInteractive) {
+        if (!hasInteractive) {
+            val restoreTarget = previousFocusRef.viewRef?.get()
+            previousFocusRef.viewRef = null
+            if (restoreTarget != null && restoreTarget.isAttachedToWindow) {
+                runCatching { restoreTarget.requestFocus() }
+            }
+        }
+    }
+
+    if (topInteractive != null) {
         BackHandler {
-            active.lastOrNull()?.requestDismiss()
+            topInteractive.requestDismiss()
         }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        active.forEachIndexed { index, entry ->
-            val isTop = index == active.lastIndex
+        active.forEach { entry ->
+            val isTop = entry.id === topEntryId
             key(entry.id) {
                 val entryFocusRequester = remember { FocusRequester() }
                 LaunchedEffect(isTop, topEntryId) {
@@ -156,6 +222,7 @@ fun OrangeOverlayHost(
 fun OrangeOverlayPortal(
     visible: Boolean,
     onDismissRequest: () -> Unit,
+    priority: OrangeOverlayPriority = OrangeOverlayPriority.Sheet,
     content: @Composable (transitionState: MutableTransitionState<Boolean>, useLiveBackdrop: Boolean) -> Unit,
 ) {
     val overlayHost = LocalOrangeOverlayHost.current
@@ -189,17 +256,16 @@ fun OrangeOverlayPortal(
         }
     }
 
-    if (shouldRender) {
-        SideEffect {
-            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
+    SideEffect {
+        if (shouldRender) {
+            overlayHost.upsert(overlayId, dismissCallback, transitionState, priority, overlayContent)
         }
     }
     DisposableEffect(overlayHost, shouldRender) {
-        if (shouldRender) {
-            overlayHost.upsert(overlayId, dismissCallback, transitionState, overlayContent)
-        }
         onDispose {
-            overlayHost.remove(overlayId)
+            if (shouldRender) {
+                overlayHost.remove(overlayId)
+            }
         }
     }
 }

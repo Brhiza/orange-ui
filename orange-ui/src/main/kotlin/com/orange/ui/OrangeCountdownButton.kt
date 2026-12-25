@@ -29,7 +29,7 @@ fun OrangeCountdownButton(
     modifier: Modifier = Modifier,
     totalSeconds: Int = 60,
     enabled: Boolean = true,
-    idleText: String = "获取验证码",
+    idleText: String = OrangeTheme.strings.getVerificationCode,
     countingTextTemplate: ((Int) -> String)? = null,
     style: OrangeButtonStyle = OrangeButtonStyle.Secondary,
     cornerRadius: Dp = 20.dp,

@@ -50,7 +50,7 @@ fun OrangeTagInput(
     tags: List<String>,
     onTagsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "输入标签并添加",
+    placeholder: String = OrangeTheme.strings.addTagPlaceholder,
     maxTags: Int = 10,
     enabled: Boolean = true,
     onRejected: ((String) -> Unit)? = null,
@@ -154,7 +154,7 @@ fun OrangeTagInput(
             Spacer(Modifier.width(8.dp))
             val canAdd = enabled && draft.trim().isNotEmpty() && tags.size < maxTags
             OrangeButton(
-                text = "添加",
+                text = strings.add,
                 style = if (canAdd) OrangeButtonStyle.Primary else OrangeButtonStyle.Secondary,
                 enabled = canAdd,
                 cornerRadius = 14.dp,

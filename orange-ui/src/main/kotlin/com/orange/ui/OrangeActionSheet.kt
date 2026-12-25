@@ -39,7 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
@@ -99,7 +99,7 @@ fun OrangeActionSheet(
     items: List<OrangeActionSheetItem>,
     title: String? = null,
     subtitle: String? = null,
-    cancelText: String? = "取消",
+    cancelText: String? = OrangeTheme.strings.cancel,
     useGlass: Boolean = true,
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
@@ -310,7 +310,7 @@ fun OrangeActionSheet(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .defaultMinSize(minHeight = 52.dp)
                                 .then(surfaceMod)
                                 .orangeTouchLight(scene = OrangeTouchLightScene.BUTTON, shape = cardShape)
                                 .semantics { role = Role.Button }
@@ -322,7 +322,8 @@ fun OrangeActionSheet(
                                         haptics.perform(OrangeHapticType.Click)
                                         onDismissRequest()
                                     },
-                                ),
+                                )
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             OrangeText(
@@ -346,7 +347,7 @@ fun OrangeActionSheet(
             }
         } else {
             val density = LocalDensity.current
-            var hostLeftPx by remember { mutableFloatStateOf(0f) }
+            var hostLeftPx by remember { mutableStateOf<Float?>(null) }
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -355,19 +356,21 @@ fun OrangeActionSheet(
             ) {
                 val safeRegion = resolveOrangeVerticalHingeSafeRegion(
                     containerWidthDp = maxWidth,
-                    containerLeftDp = with(density) { hostLeftPx.toDp() },
+                    containerLeftDp = with(density) { (hostLeftPx ?: 0f).toDp() },
                     hinge = windowInfo.hinge,
                 )
                 scrimContent()
                 Box(
-                    modifier = if (safeRegion.isConstrained) {
-                        Modifier
-                            .align(AbsoluteAlignment.BottomLeft)
-                            .absoluteOffset(x = safeRegion.startOffsetDp)
-                            .width(safeRegion.widthDp)
-                    } else {
-                        Modifier.align(Alignment.BottomCenter)
-                    },
+                    modifier = (
+                        if (safeRegion.isConstrained) {
+                            Modifier
+                                .align(AbsoluteAlignment.BottomLeft)
+                                .absoluteOffset(x = safeRegion.startOffsetDp)
+                                .width(safeRegion.widthDp)
+                        } else {
+                            Modifier.align(Alignment.BottomCenter)
+                        }
+                        ).alpha(if (hostLeftPx != null) 1f else 0f),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     sheetContent()

@@ -80,10 +80,15 @@ fun OrangeDatePicker(
     val latestMonth by rememberUpdatedState(safeMonth)
     val latestDay by rememberUpdatedState(safeDay)
 
+    val isZh = OrangeTheme.strings.isChineseLocale()
     val years = remember(safeMinYear, safeMaxYear) { (safeMinYear..safeMaxYear).toList() }
-    val yearLabels = remember(years) { years.map { "${it}年" } }
-    val monthLabels = remember { (1..12).map { String.format(Locale.ROOT, "%02d月", it) } }
-    val dayLabels = remember(maxDay) { (1..maxDay).map { String.format(Locale.ROOT, "%02d日", it) } }
+    val yearLabels = remember(years, isZh) { years.map { if (isZh) "${it}年" else it.toString() } }
+    val monthLabels = remember(isZh) {
+        (1..12).map { String.format(Locale.ROOT, if (isZh) "%02d月" else "%02d", it) }
+    }
+    val dayLabels = remember(maxDay, isZh) {
+        (1..maxDay).map { String.format(Locale.ROOT, if (isZh) "%02d日" else "%02d", it) }
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
