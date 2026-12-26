@@ -1,0 +1,149 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-navigation",
+    "version": "0.5.0-alpha06",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha06.aar",
+          "url": "orange-navigation-0.5.0-alpha06.aar",
+          "size": 541185,
+          "sha512": "a04843980d8eaea3abceeeef45fa628e6395dcb20f1ae41ab958d5ae63fad80ac2e7f7b761ea60e05f67c0cdb1e800b557aa0483436f2d93cfa33d36e809844d",
+          "sha256": "ef218ca193d7cd6452a7cc2c4280e9edb477fbf937fe188648655f23a70ade0f",
+          "sha1": "22f7f3144e59331a005090b96fbe6418f6c685cc",
+          "md5": "f378dcc2ea257677209ff74b31eb8848"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose.animation",
+          "module": "animation"
+        },
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-ui",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha06.aar",
+          "url": "orange-navigation-0.5.0-alpha06.aar",
+          "size": 541185,
+          "sha512": "a04843980d8eaea3abceeeef45fa628e6395dcb20f1ae41ab958d5ae63fad80ac2e7f7b761ea60e05f67c0cdb1e800b557aa0483436f2d93cfa33d36e809844d",
+          "sha256": "ef218ca193d7cd6452a7cc2c4280e9edb477fbf937fe188648655f23a70ade0f",
+          "sha1": "22f7f3144e59331a005090b96fbe6418f6c685cc",
+          "md5": "f378dcc2ea257677209ff74b31eb8848"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-navigation-0.5.0-alpha06-sources.jar",
+          "url": "orange-navigation-0.5.0-alpha06-sources.jar",
+          "size": 53881,
+          "sha512": "4ad1187c5c8c0da154c79051c80ad927841b6b14eb0845232b17bdb44e1596e896ee4fdc9c114dcad63bab175899a1f2e6495aab763d78a0ced2647b9955d226",
+          "sha256": "b00fefaa7ce86ec40db4488f5b3527b2356c11e9613e6ed7444dd6e03c24fa5c",
+          "sha1": "8d6384431674263b243bb74ea5a803962b464810",
+          "md5": "54a3ce87e854b4bd75a507300b095e33"
+        }
+      ]
+    }
+  ]
+}

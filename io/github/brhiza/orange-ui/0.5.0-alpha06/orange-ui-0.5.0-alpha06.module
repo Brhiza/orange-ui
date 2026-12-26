@@ -1,0 +1,135 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.brhiza",
+    "module": "orange-ui",
+    "version": "0.5.0-alpha06",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha06.aar",
+          "url": "orange-ui-0.5.0-alpha06.aar",
+          "size": 1943330,
+          "sha512": "c255b1057ef2919a7015647e3d020f186745cb20b7b2a3b43f941febd901bd8354dde69d412a12916cc01776da04766e7b0549ae3d3963ae2b8a3007751970b7",
+          "sha256": "550ecee55a2cee6462fe8aecf7b263102addacd55e46572c0f5531f68b453333",
+          "sha1": "4250ef2c55fde615f8d48e07091a2e10cf195b40",
+          "md5": "c42fa38590faede359b367d7565f3a9a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose.animation",
+          "module": "animation"
+        },
+        {
+          "group": "androidx.activity",
+          "module": "activity-compose",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-core",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "io.github.brhiza",
+          "module": "orange-glass",
+          "version": {
+            "requires": "0.5.0-alpha06"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.1.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha06.aar",
+          "url": "orange-ui-0.5.0-alpha06.aar",
+          "size": 1943330,
+          "sha512": "c255b1057ef2919a7015647e3d020f186745cb20b7b2a3b43f941febd901bd8354dde69d412a12916cc01776da04766e7b0549ae3d3963ae2b8a3007751970b7",
+          "sha256": "550ecee55a2cee6462fe8aecf7b263102addacd55e46572c0f5531f68b453333",
+          "sha1": "4250ef2c55fde615f8d48e07091a2e10cf195b40",
+          "md5": "c42fa38590faede359b367d7565f3a9a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "orange-ui-0.5.0-alpha06-sources.jar",
+          "url": "orange-ui-0.5.0-alpha06-sources.jar",
+          "size": 200883,
+          "sha512": "c88d5a8a3de163051563f7f0f743e94639f4677b283eb6f99e0db9e1e30a49f6e2e6ab2053e0492cdf58b3604c376cda2d946aad85ad6e10439966a0bfcb69a3",
+          "sha256": "c13f384d98b95fb63c0d8164568aea8a7c0178f4be5226474caa5157a52ec678",
+          "sha1": "1858175a971a20871273eeeb5a574bc7bb4c38ed",
+          "md5": "21c4d7e773ac238478e39fc4a5a3082c"
+        }
+      ]
+    }
+  ]
+}
