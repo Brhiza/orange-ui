@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeLiquidSpec
@@ -43,7 +44,7 @@ import com.orange.glass.orangeTouchLight
 @Composable
 fun OrangeCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = OrangeSpacing.CardCornerRadius,
+    cornerRadius: Dp = OrangeTheme.shapes.card,
     containerColor: Color = OrangeTheme.colors.cardSurface,
     pressedColor: Color = OrangeTheme.colors.cardPressed,
     contentPadding: PaddingValues = PaddingValues(
@@ -53,6 +54,7 @@ fun OrangeCard(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     border: BorderStroke? = null,
+    hairlineBorder: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -104,13 +106,14 @@ fun OrangeCard(
         Modifier
     }
 
+    val resolvedBorder = border ?: if (hairlineBorder) BorderStroke(0.5.dp, colors.hairline) else null
     Column(
         modifier = modifier
             .alpha(if (enabled || onClick == null) 1f else ORANGE_DISABLED_ALPHA)
             .then(pressScaleMod)
             .clip(shape)
             .then(bgModifier)
-            .then(if (border != null) Modifier.border(border, shape) else Modifier)
+            .then(if (resolvedBorder != null) Modifier.border(resolvedBorder, shape) else Modifier)
             .then(innerInteractMod)
             .padding(contentPadding),
     ) {

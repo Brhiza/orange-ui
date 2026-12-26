@@ -75,6 +75,7 @@ fun orangeColorSchemeFromSeed(
         cardSurface = tintedCardSurface,
         bannerSurface = tintedBannerSurface,
         primary = primary,
+        primarySoft = primary.copy(alpha = if (darkTheme) 0.18f else 0.12f),
         onPrimary = onPrimary,
         actionLink = actionLink,
         info = info,

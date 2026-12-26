@@ -2,6 +2,8 @@ package com.orange.core.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.luminance
 
 /**
  * OriginOS 7 (Fold6) 双态语义色彩系统，统一管理浅色与深色 OLED 色板。
@@ -58,7 +60,32 @@ data class OrangeColorScheme(
     val segmentedTrack: Color = inputSurface,
     val segmentedPill: Color = cardSurface,
     val segmentedPillBorder: Color = Color.Transparent,
+    val hairline: Color = divider.copy(alpha = (divider.alpha * 0.45f).coerceAtMost(0.12f)),
+    val primarySoft: Color = primary.copy(alpha = 0.12f),
+    val successSoft: Color = success.copy(alpha = 0.12f),
+    val warningSoft: Color = warning.copy(alpha = 0.14f),
+    val destructiveSoft: Color = destructive.copy(alpha = 0.12f),
 )
+
+/**
+ * 按 WCAG 相对对比度自适应挑选前景文字色（自动在亮/暗字间选择对比度更高的一方）。
+ */
+fun orangeAccessibleOnColor(
+    background: Color,
+    lightInk: Color = Color.White,
+    darkInk: Color = Color(0xFF141218),
+    darkInkLuminanceThreshold: Float? = null,
+): Color {
+    val bgLum = background.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    if (darkInkLuminanceThreshold != null) {
+        return if (bgLum > darkInkLuminanceThreshold) darkInk else lightInk
+    }
+    val lightLum = lightInk.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    val darkLum = darkInk.convert(ColorSpaces.Srgb).luminance().coerceIn(0f, 1f)
+    val contrastLight = (maxOf(bgLum, lightLum) + 0.05f) / (minOf(bgLum, lightLum) + 0.05f)
+    val contrastDark = (maxOf(bgLum, darkLum) + 0.05f) / (minOf(bgLum, darkLum) + 0.05f)
+    return if (contrastDark > contrastLight) darkInk else lightInk
+}
 
 /**
  * OriginOS 7 浅色语义色板（对标 vivo X Fold6 `rom17_0` 资源规范）。
@@ -114,6 +141,7 @@ fun lightOrangeColorScheme(): OrangeColorScheme = OrangeColorScheme(
     segmentedTrack = Color(0x0E000000),
     segmentedPill = Color(0xFFFFFFFF),
     segmentedPillBorder = Color(0x0F000000),
+    hairline = Color(0x1C000000),
 )
 
 /**
@@ -170,4 +198,5 @@ fun darkOrangeColorScheme(): OrangeColorScheme = OrangeColorScheme(
     segmentedTrack = Color(0x0FFFFFFF),
     segmentedPill = Color(0xFF63636E),
     segmentedPillBorder = Color(0x3DFFFFFF),
+    hairline = Color(0x21FFFFFF),
 )

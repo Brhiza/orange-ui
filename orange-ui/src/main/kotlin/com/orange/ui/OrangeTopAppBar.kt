@@ -1,6 +1,9 @@
 package com.orange.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -36,15 +43,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.LocalOrangeSuppressStatusBarsPadding
+import com.orange.core.haptics.OrangeHapticType
+import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.motion.OrangeLiquidSpec
 import com.orange.core.motion.OrangeTopAppBarScrollBehavior
+import com.orange.core.motion.orangeHoverFocus
+import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTexturedTier
@@ -361,3 +375,58 @@ fun OrangeTopAppBar(
     actions = legacyActions,
     compact = false,
 )
+
+/**
+ * 顶栏右侧轻量文字操作胶囊（固定 `32.dp` 高、`CircleShape`、`cardSurface` + `0.5.dp hairline`），
+ * 避免各业务页手搓不同高度/描边的顶栏操作按钮。
+ */
+@Composable
+fun OrangeTopActionPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    containerColor: Color = OrangeTheme.colors.cardSurface,
+    contentColor: Color = OrangeTheme.colors.textPrimary,
+    borderColor: Color = OrangeTheme.colors.hairline,
+) {
+    val haptics = rememberOrangeHaptics()
+    Row(
+        modifier = modifier
+            .orangeMinTouchTarget()
+            .orangeHoverFocus(cornerRadius = 16.dp, enabled = enabled)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptics.perform(OrangeHapticType.Click)
+                    onClick()
+                },
+            )
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+            .height(32.dp)
+            .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(0.5.dp, borderColor, CircleShape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (leadingIcon != null) {
+            CompositionLocalProvider(LocalOrangeContentColor provides OrangeTheme.colors.textSecondary) {
+                leadingIcon()
+            }
+        }
+        OrangeText(
+            text = label,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = OrangeTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
+        )
+    }
+}

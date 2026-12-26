@@ -50,7 +50,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.orange.core.theme.withTabularNums
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
 import com.orange.core.motion.OrangeMotion
@@ -62,6 +64,11 @@ import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeGlass
 import com.orange.glass.orangeTouchLight
+
+enum class OrangeFieldSurface {
+    Recessed,
+    Elevated,
+}
 
 /**
  * OriginOS 7 生产级表单输入框：支持标签、聚焦弹簧描边、错误态提示、字符计数与密码显隐。
@@ -86,24 +93,35 @@ fun OrangeTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    surface: OrangeFieldSurface = OrangeFieldSurface.Recessed,
+    cornerRadius: Dp = OrangeTheme.shapes.input,
+    minHeight: Dp = 42.dp,
+    containerColor: Color? = null,
+    unfocusedBorderColor: Color? = null,
 ) {
     val colors = OrangeTheme.colors
     val strings = OrangeTheme.strings
     val haptics = rememberOrangeHaptics()
-    val shape = remember { G2RoundedCornerShape(14.dp) }
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     var passwordVisible by remember(isPassword) { mutableStateOf(false) }
 
+    val resolvedBg = containerColor ?: when (surface) {
+        OrangeFieldSurface.Recessed -> colors.inputSurface
+        OrangeFieldSurface.Elevated -> colors.cardSurface
+    }
+    val resolvedUnfocusedBorder = unfocusedBorderColor ?: colors.hairline
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> colors.destructive
             focused -> colors.primary
-            else -> Color.Transparent
+            else -> resolvedUnfocusedBorder
         },
         animationSpec = OrangeMotion.snappySpring(),
         label = "orange_textfield_border",
     )
+    val borderWidth = if (focused || isError) 1.dp else 0.5.dp
 
     val effectiveVisual = when {
         isPassword && !passwordVisible -> PasswordVisualTransformation()
@@ -137,10 +155,10 @@ fun OrangeTextField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
+                .defaultMinSize(minHeight = minHeight)
                 .clip(shape)
-                .background(colors.inputSurface)
-                .border(width = 1.4.dp, color = borderColor, shape = shape)
+                .background(resolvedBg)
+                .border(width = borderWidth, color = borderColor, shape = shape)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -166,7 +184,7 @@ fun OrangeTextField(
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = OrangeSpacing.MinTouchTarget)
+                    .defaultMinSize(minHeight = minHeight)
                     .semantics {
                         if (fieldDesc != null) contentDescription = fieldDesc
                         if (isPassword && !passwordVisible) password()
@@ -434,6 +452,107 @@ fun OrangeSearchBar(
                     maxLines = 1,
                     softWrap = false,
                     style = OrangeTheme.typography.button,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 与 [OrangeTextField] 同高度/同圆角/同材质层级的选择触发框（日期、时间、下拉选项通用）。
+ */
+@Composable
+fun OrangeSelectField(
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "",
+    leadingContent: (@Composable () -> Unit)? = null,
+    surface: OrangeFieldSurface = OrangeFieldSurface.Recessed,
+    cornerRadius: Dp = OrangeTheme.shapes.input,
+    minHeight: Dp = 42.dp,
+    enabled: Boolean = true,
+    tabularNums: Boolean = false,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
+) {
+    val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val resolvedBg = containerColor ?: when (surface) {
+        OrangeFieldSurface.Recessed -> colors.inputSurface
+        OrangeFieldSurface.Elevated -> colors.cardSurface
+    }
+    val resolvedBorder = borderColor ?: colors.hairline
+    val displayText = value.ifEmpty { placeholder }
+    val textColor = if (value.isEmpty()) colors.textHint else colors.textPrimary
+    val baseStyle = OrangeTheme.typography.body
+    val textStyle = if (tabularNums) baseStyle.withTabularNums() else baseStyle
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!label.isNullOrEmpty()) {
+            BasicText(
+                text = label,
+                style = OrangeTheme.typography.sectionHeader.merge(
+                    TextStyle(color = colors.textSecondary),
+                ),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = minHeight)
+                .clip(shape)
+                .background(resolvedBg)
+                .border(width = 0.5.dp, color = resolvedBorder, shape = shape)
+                .orangeHoverFocus(cornerRadius = cornerRadius, enabled = enabled)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        haptics.perform(OrangeHapticType.Click)
+                        onClick()
+                    },
+                )
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingContent != null) {
+                leadingContent()
+                Spacer(Modifier.width(8.dp))
+            }
+            OrangeText(
+                text = displayText,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = textStyle,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(6.dp))
+            Canvas(modifier = Modifier.size(12.dp)) {
+                val stroke = 1.6.dp.toPx()
+                drawLine(
+                    color = colors.textTertiary,
+                    start = Offset(size.width * 0.18f, size.height * 0.34f),
+                    end = Offset(size.width * 0.5f, size.height * 0.68f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = colors.textTertiary,
+                    start = Offset(size.width * 0.5f, size.height * 0.68f),
+                    end = Offset(size.width * 0.82f, size.height * 0.34f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
                 )
             }
         }

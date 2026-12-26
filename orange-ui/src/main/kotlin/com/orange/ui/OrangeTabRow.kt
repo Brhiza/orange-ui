@@ -68,7 +68,7 @@ fun OrangeSegmentedTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = OrangeSpacing.SegmentedTabHeight,
-    cornerRadius: Dp? = null,
+    cornerRadius: Dp? = OrangeTheme.shapes.segmented,
     accentSelected: Boolean = false,
     trackColor: Color? = null,
     thumbColor: Color? = null,

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orange.core.adaptive.OrangeWindowInfo
 import com.orange.core.adaptive.classifyOrangeWindow
@@ -30,6 +31,7 @@ val LocalOrangeTouchLightEnabled = staticCompositionLocalOf { true }
 val LocalOrangeHapticsEnabled = HapticsEnabledLocal
 val LocalOrangeIsDark = staticCompositionLocalOf { false }
 val LocalOrangeWindowInfo = compositionLocalOf { classifyOrangeWindow(392.dp, 844.dp) }
+val LocalOrangePaneWidthDp = compositionLocalOf<Dp?> { null }
 
 private val DefaultOrangeTypography = OrangeTypography()
 
@@ -49,6 +51,7 @@ fun OrangeTheme(
     typography: OrangeTypography = DefaultOrangeTypography,
     windowInfo: OrangeWindowInfo = rememberOrangeWindowInfo(),
     strings: OrangeStrings = OrangeStrings.Chinese,
+    shapes: OrangeShapes = OrangeShapes.Default,
     content: @Composable () -> Unit,
 ) {
     val resolvedColorScheme = colorScheme ?: when {
@@ -82,6 +85,7 @@ fun OrangeTheme(
         LocalOrangeIsDark provides darkTheme,
         LocalOrangeWindowInfo provides windowInfo,
         LocalOrangeStrings provides strings,
+        LocalOrangeShapes provides shapes,
         content = content,
     )
 }
@@ -112,6 +116,12 @@ object OrangeTheme {
 
     val windowInfo: OrangeWindowInfo
         @Composable @ReadOnlyComposable get() = LocalOrangeWindowInfo.current
+
+    val paneWidthDp: Dp
+        @Composable @ReadOnlyComposable get() = LocalOrangePaneWidthDp.current ?: LocalOrangeWindowInfo.current.widthDp
+
+    val shapes: OrangeShapes
+        @Composable @ReadOnlyComposable get() = LocalOrangeShapes.current
 
     val strings: OrangeStrings
         @Composable @ReadOnlyComposable get() = LocalOrangeStrings.current

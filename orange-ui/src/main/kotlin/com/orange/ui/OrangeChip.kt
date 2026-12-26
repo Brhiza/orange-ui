@@ -48,6 +48,12 @@ import com.orange.core.motion.orangeLiquidPress
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 
+enum class OrangeChipStyle {
+    Tonal,
+    Surface,
+    Outlined,
+}
+
 /**
  * OriginOS 7 标签胶囊组件，支持选中高光、流体按压反馈与键鼠焦点环。
  */
@@ -71,6 +77,9 @@ fun OrangeChip(
     borderColor: Color? = null,
     contentColor: Color? = null,
     selectedContentColor: Color? = null,
+    style: OrangeChipStyle = OrangeChipStyle.Tonal,
+    selectedBorderColor: Color? = null,
+    borderWidth: Dp? = null,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
@@ -81,17 +90,38 @@ fun OrangeChip(
         contentColor ?: colors.textPrimary
     }
 
+    val defaultUnselectedBg = when (style) {
+        OrangeChipStyle.Tonal -> colors.inputSurface
+        OrangeChipStyle.Surface -> colors.cardSurface
+        OrangeChipStyle.Outlined -> Color.Transparent
+    }
+    val defaultUnselectedBorder = when (style) {
+        OrangeChipStyle.Tonal -> Color.Transparent
+        OrangeChipStyle.Surface -> colors.hairline
+        OrangeChipStyle.Outlined -> colors.hairline
+    }
+    val defaultSelectedBorder = when (style) {
+        OrangeChipStyle.Tonal -> colors.primary.copy(alpha = 0.35f)
+        OrangeChipStyle.Surface -> colors.primary.copy(alpha = 0.42f)
+        OrangeChipStyle.Outlined -> colors.primary.copy(alpha = 0.72f)
+    }
+    val resolvedBorderWidth = borderWidth ?: if (selected) 0.8.dp else 0.5.dp
+
     val bg by animateColorAsState(
         targetValue = if (selected) {
-            selectedContainerColor ?: colors.primary.copy(alpha = 0.14f)
+            selectedContainerColor ?: colors.primarySoft
         } else {
-            containerColor ?: colors.inputSurface
+            containerColor ?: defaultUnselectedBg
         },
         animationSpec = OrangeMotion.snappySpring(),
         label = "chip_bg",
     )
     val border by animateColorAsState(
-        targetValue = if (selected) colors.primary else (borderColor ?: Color.Transparent),
+        targetValue = if (selected) {
+            selectedBorderColor ?: borderColor ?: defaultSelectedBorder
+        } else {
+            borderColor ?: defaultUnselectedBorder
+        },
         animationSpec = OrangeMotion.snappySpring(),
         label = "chip_border",
     )
@@ -131,7 +161,7 @@ fun OrangeChip(
                 .orangeLiquidPress(enabled = enabled, spec = OrangeLiquidSpec.Toolbar)
                 .clip(shape)
                 .background(bg)
-                .border(width = 1.dp, color = border, shape = shape)
+                .border(width = resolvedBorderWidth, color = border, shape = shape)
                 .padding(contentPadding),
             horizontalSpacing = 4.dp,
             centerContentHorizontally = true,

@@ -286,6 +286,7 @@ fun OrangeAdaptiveScaffold(
     overlayHostState: OrangeOverlayHostState = rememberOrangeOverlayHostState(),
     snackbarHostState: OrangeSnackbarHostState = rememberOrangeSnackbarHostState(),
     sidebarFooter: (@Composable () -> Unit)? = null,
+    hideCompactBottomBar: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -306,10 +307,13 @@ fun OrangeAdaptiveScaffold(
         useRail = windowInfo.useNavigationRail,
         usePermanentSidebar = windowInfo.usePermanentSidebar,
     )
-    val expandedBottomBarHeightPxState = remember(navKind, navItems.isEmpty()) { mutableIntStateOf(0) }
-    val currentBottomBarHeightPxState = remember(navKind, navItems.isEmpty()) { mutableIntStateOf(0) }
+    val isBottomBarKind = navKind == OrangeResolvedNavKind.ClassicBottomBar ||
+        navKind == OrangeResolvedNavKind.FloatingBottomBar
+    val showBottomBar = isBottomBarKind && navItems.isNotEmpty() && !hideCompactBottomBar
+    val expandedBottomBarHeightPxState = remember(navKind, showBottomBar) { mutableIntStateOf(0) }
+    val currentBottomBarHeightPxState = remember(navKind, showBottomBar) { mutableIntStateOf(0) }
     val fallbackBarHeight = resolveFallbackBottomBarHeight(
-        hasNavItems = navItems.isNotEmpty(),
+        hasNavItems = showBottomBar,
         navKind = navKind,
         isFoldInner = windowInfo.isFoldInner,
     )
@@ -568,7 +572,7 @@ fun OrangeAdaptiveScaffold(
                         ) {
                             movableContent(contentPadding)
                         }
-                        if (floating && navItems.isNotEmpty() && !effectiveMinimized) {
+                        if (floating && showBottomBar && !effectiveMinimized) {
                             FloatingBottomBarScrim(
                                 navInsets = navInsets,
                                 pageBackground = colors.pageBackground,
@@ -578,10 +582,10 @@ fun OrangeAdaptiveScaffold(
                                 },
                                 fallbackBarHeight = fallbackBarHeight,
                             )
-                        } else if (floating && effectiveMinimized) {
+                        } else if (floating && showBottomBar && effectiveMinimized) {
                             BottomSystemBarScrim(navInsets, colors.pageBackground)
                         }
-                        if (!floating && hotCornerAction != null) {
+                        if (!floating && showBottomBar && hotCornerAction != null) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
@@ -603,7 +607,7 @@ fun OrangeAdaptiveScaffold(
                             ) {
                                 hotCornerAction()
                             }
-                        } else if (floating && navItems.isEmpty() && hotCornerAction != null) {
+                        } else if (floating && !showBottomBar && !hideCompactBottomBar && hotCornerAction != null) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
@@ -614,34 +618,36 @@ fun OrangeAdaptiveScaffold(
                                 hotCornerAction()
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .onSizeChanged {
-                                    currentBottomBarHeightPxState.intValue = it.height
-                                    if (!floating || !effectiveMinimized || navItems.isEmpty()) {
-                                        expandedBottomBarHeightPxState.intValue = it.height
-                                    }
-                                },
-                        ) {
-                            if (floating) {
-                                OrangeFloatingBottomBar(
-                                    items = navItems,
-                                    selectedIndex = selectedIndex,
-                                    onSelect = onSelect,
-                                    backdropState = backdropState,
-                                    trailingAction = hotCornerAction,
-                                    minimized = effectiveMinimized,
-                                    onExpandRequest = expandHandler,
-                                )
-                            } else {
-                                OrangeClassicBottomBar(
-                                    items = navItems,
-                                    selectedIndex = selectedIndex,
-                                    onSelect = onSelect,
-                                    backdropState = backdropState,
-                                    useGlass = useClassicGlass,
-                                )
+                        if (showBottomBar) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .onSizeChanged {
+                                        currentBottomBarHeightPxState.intValue = it.height
+                                        if (!floating || !effectiveMinimized) {
+                                            expandedBottomBarHeightPxState.intValue = it.height
+                                        }
+                                    },
+                            ) {
+                                if (floating) {
+                                    OrangeFloatingBottomBar(
+                                        items = navItems,
+                                        selectedIndex = selectedIndex,
+                                        onSelect = onSelect,
+                                        backdropState = backdropState,
+                                        trailingAction = hotCornerAction,
+                                        minimized = effectiveMinimized,
+                                        onExpandRequest = expandHandler,
+                                    )
+                                } else {
+                                    OrangeClassicBottomBar(
+                                        items = navItems,
+                                        selectedIndex = selectedIndex,
+                                        onSelect = onSelect,
+                                        backdropState = backdropState,
+                                        useGlass = useClassicGlass,
+                                    )
+                                }
                             }
                         }
                     }

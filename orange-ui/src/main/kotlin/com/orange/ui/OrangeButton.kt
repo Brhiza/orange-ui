@@ -45,6 +45,7 @@ import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.LocalOrangeContentColor
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import com.orange.core.theme.orangeAccessibleOnColor
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.OrangeTouchLightScene
 import com.orange.glass.orangeGlass
@@ -59,6 +60,16 @@ enum class OrangeButtonStyle {
     Ghost,
 }
 
+enum class OrangeButtonSize(
+    val minHeight: Dp,
+    val horizontalPadding: Dp,
+    val verticalPadding: Dp,
+) {
+    Small(32.dp, 12.dp, 6.dp),
+    Medium(40.dp, 16.dp, 9.dp),
+    Large(46.dp, 20.dp, 12.dp),
+}
+
 /**
  * OriginOS 7 按钮控件（支持流体按压缩放、点触光波反馈、自动 `LocalOrangeContentColor` 传播）。
  */
@@ -68,7 +79,7 @@ fun OrangeButton(
     modifier: Modifier = Modifier,
     style: OrangeButtonStyle = OrangeButtonStyle.Primary,
     enabled: Boolean = true,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = OrangeTheme.shapes.button,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     minHeight: Dp = 44.dp,
     minWidth: Dp = 0.dp,
@@ -78,11 +89,16 @@ fun OrangeButton(
     loading: Boolean = false,
     contentColor: Color? = null,
     disabledContentColor: Color? = null,
+    size: OrangeButtonSize? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val haptics = rememberOrangeHaptics()
     val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val resolvedMinHeight = size?.minHeight ?: minHeight
+    val resolvedPadding = size?.let {
+        PaddingValues(horizontal = it.horizontalPadding, vertical = it.verticalPadding)
+    } ?: contentPadding
     val clickable = enabled && !loading
     val activeBgColor = containerColor ?: when (style) {
         OrangeButtonStyle.Primary -> colors.primary
@@ -106,7 +122,7 @@ fun OrangeButton(
     val hasDisabledVisualOverride = disabledContainerColor != null || disabledContentColor != null
     val alphaMod = if (enabled || loading || hasDisabledVisualOverride) 1f else ORANGE_DISABLED_ALPHA
     val activeContentColor = contentColor ?: when (style) {
-        OrangeButtonStyle.Primary -> colors.onPrimary
+        OrangeButtonStyle.Primary -> orangeAccessibleOnColor(activeBgColor)
         OrangeButtonStyle.Secondary -> colors.buttonGrayText
         OrangeButtonStyle.Destructive -> colors.destructive
         OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined -> colors.textPrimary
@@ -138,7 +154,7 @@ fun OrangeButton(
         Row(
             modifier = Modifier
                 .alpha(alphaMod)
-                .defaultMinSize(minWidth = minWidth, minHeight = minHeight)
+                .defaultMinSize(minWidth = minWidth, minHeight = resolvedMinHeight)
                 .orangeLiquidPress(enabled = clickable, spec = OrangeLiquidSpec.Button)
                 .clip(shape)
                 .then(glassModifier)
@@ -148,7 +164,7 @@ fun OrangeButton(
                     shape = shape,
                     enabled = if (clickable) null else false,
                 )
-                .padding(contentPadding),
+                .padding(resolvedPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -175,7 +191,7 @@ fun OrangeButton(
     modifier: Modifier = Modifier,
     style: OrangeButtonStyle = OrangeButtonStyle.Primary,
     enabled: Boolean = true,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = OrangeTheme.shapes.button,
     minHeight: Dp = 44.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     containerColor: Color? = null,
@@ -185,10 +201,17 @@ fun OrangeButton(
     disabledContainerColor: Color? = null,
     disabledContentColor: Color? = null,
     border: BorderStroke? = null,
+    size: OrangeButtonSize? = null,
 ) {
     val colors = OrangeTheme.colors
+    val activeBgColor = containerColor ?: when (style) {
+        OrangeButtonStyle.Primary -> colors.primary
+        OrangeButtonStyle.Secondary -> colors.buttonGrayFill
+        OrangeButtonStyle.Destructive -> colors.buttonGrayFill
+        OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined, OrangeButtonStyle.Ghost -> Color.Transparent
+    }
     val textColor = contentColor ?: when (style) {
-        OrangeButtonStyle.Primary -> colors.onPrimary
+        OrangeButtonStyle.Primary -> orangeAccessibleOnColor(activeBgColor)
         OrangeButtonStyle.Secondary -> colors.buttonGrayText
         OrangeButtonStyle.Destructive -> colors.destructive
         OrangeButtonStyle.Glass, OrangeButtonStyle.Outlined -> colors.textPrimary
@@ -209,6 +232,7 @@ fun OrangeButton(
         loading = loading,
         contentColor = textColor,
         disabledContentColor = disabledContentColor,
+        size = size,
     ) {
         OrangeText(
             text = text,

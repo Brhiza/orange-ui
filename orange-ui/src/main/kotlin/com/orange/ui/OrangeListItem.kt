@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -290,5 +292,222 @@ private fun OrangeListChevron(tint: Color) {
         val yBot = size.height * 0.78f
         drawLine(tint, Offset(xStart, yTop), Offset(xTip, yMid), strokeWidth = stroke, cap = StrokeCap.Round)
         drawLine(tint, Offset(xTip, yMid), Offset(xStart, yBot), strokeWidth = stroke, cap = StrokeCap.Round)
+    }
+}
+
+/**
+ * 单张分组列表卡片容器（零内边距 + `0.5.dp hairline`），配合 [OrangeGroupedRow] / [OrangeSwitchRow] 使用避免卡片嵌套。
+ */
+@Composable
+fun OrangeGroupedCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = OrangeTheme.shapes.card,
+    containerColor: Color = OrangeTheme.colors.cardSurface,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OrangeCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = cornerRadius,
+        containerColor = containerColor,
+        contentPadding = PaddingValues(0.dp),
+        hairlineBorder = true,
+        content = content,
+    )
+}
+
+/**
+ * 统一圆角方框图标底块（默认 `30.dp` / `8.dp` 圆角），方便列表行与磁贴保持一致视觉量级。
+ */
+@Composable
+fun OrangeIconBox(
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    size: Dp = 30.dp,
+    cornerRadius: Dp = OrangeTheme.shapes.badge,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    val bg = containerColor ?: if (accent) colors.primarySoft else colors.inputSurface
+    val fg = contentColor ?: if (accent) colors.primary else colors.textSecondary
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalOrangeContentColor provides fg) {
+            content()
+        }
+    }
+}
+
+/**
+ * 分组卡片内紧凑单/双行条目（`52.dp` 最小高 + 可选缩进 `0.5.dp hairline` 分割线 + 自动右箭头）。
+ */
+@Composable
+fun OrangeGroupedRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    value: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    dividerStartIndent: Dp = if (leading != null) 58.dp else 16.dp,
+    showDivider: Boolean = true,
+    showChevron: Boolean = (trailing == null),
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = OrangeTheme.colors
+    val haptics = rememberOrangeHaptics()
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClick = {
+                                haptics.perform(OrangeHapticType.Click)
+                                onClick()
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                OrangeText(
+                    text = title,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.body.copy(fontWeight = FontWeight.Medium),
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    OrangeText(
+                        text = subtitle,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = OrangeTheme.typography.caption,
+                    )
+                }
+            }
+            if (!value.isNullOrEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                OrangeText(
+                    text = value,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.listSummary,
+                )
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            } else if (onClick != null && showChevron) {
+                Spacer(Modifier.width(6.dp))
+                OrangeListChevron(tint = colors.textTertiary)
+            }
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = dividerStartIndent)
+                    .height(0.5.dp)
+                    .background(colors.hairline),
+            )
+        }
+    }
+}
+
+/**
+ * 独立全宽开关行（`52.dp` 最小高 + [OrangeSwitch] + 可选缩进分割线），杜绝表单中双开关挤在一行。
+ */
+@Composable
+fun OrangeSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    dividerStartIndent: Dp = if (leading != null) 58.dp else 16.dp,
+    showDivider: Boolean = true,
+    enabled: Boolean = true,
+) {
+    val colors = OrangeTheme.colors
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
+                .alpha(if (enabled) 1f else ORANGE_DISABLED_ALPHA)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                OrangeText(
+                    text = title,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = OrangeTheme.typography.body.copy(fontWeight = FontWeight.Medium),
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    OrangeText(
+                        text = subtitle,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = OrangeTheme.typography.caption,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            OrangeSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = dividerStartIndent)
+                    .height(0.5.dp)
+                    .background(colors.hairline),
+            )
+        }
     }
 }

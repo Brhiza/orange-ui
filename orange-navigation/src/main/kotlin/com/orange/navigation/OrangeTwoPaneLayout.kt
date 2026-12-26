@@ -78,6 +78,7 @@ import com.orange.core.adaptive.OrangeFoldPosture
 import com.orange.core.adaptive.OrangeHingeOrientation
 import com.orange.core.haptics.OrangeHapticType
 import com.orange.core.haptics.rememberOrangeHaptics
+import com.orange.core.theme.LocalOrangePaneWidthDp
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeButton
@@ -488,7 +489,9 @@ fun OrangeTwoPaneLayout(
                             .fillMaxWidth()
                     },
                 ) {
-                    if (topPaneIsDetail) movableDetail() else movableMaster()
+                    CompositionLocalProvider(LocalOrangePaneWidthDp provides localWidth) {
+                        if (topPaneIsDetail) movableDetail() else movableMaster()
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -504,7 +507,10 @@ fun OrangeTwoPaneLayout(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    CompositionLocalProvider(LocalOrangeSuppressStatusBarsPadding provides true) {
+                    CompositionLocalProvider(
+                        LocalOrangeSuppressStatusBarsPadding provides true,
+                        LocalOrangePaneWidthDp provides localWidth,
+                    ) {
                         if (topPaneIsDetail) movableMaster() else movableDetail()
                     }
                 }
@@ -529,6 +535,7 @@ fun OrangeTwoPaneLayout(
                 )
             }
             val resolvedMasterWidth = cappedMasterWidth ?: (usableWidth * effectiveSplit)
+            val resolvedDetailWidth = (usableWidth - resolvedMasterWidth).coerceAtLeast(0.dp)
             val showResizeHandle = resizable && !hasVerticalHinge
 
             Box(modifier = Modifier.fillMaxSize().then(focusShortcutModifier)) {
@@ -544,7 +551,9 @@ fun OrangeTwoPaneLayout(
                                 .fillMaxHeight()
                         },
                     ) {
-                        movableMaster()
+                        CompositionLocalProvider(LocalOrangePaneWidthDp provides resolvedMasterWidth) {
+                            movableMaster()
+                        }
                     }
                     if (verticalGap > 1.dp) {
                         Spacer(Modifier.width(verticalGap))
@@ -556,7 +565,9 @@ fun OrangeTwoPaneLayout(
                             .weight((1f - effectiveSplit).coerceAtLeast(0.01f))
                             .fillMaxHeight(),
                     ) {
-                        movableDetail()
+                        CompositionLocalProvider(LocalOrangePaneWidthDp provides resolvedDetailWidth) {
+                            movableDetail()
+                        }
                     }
                 }
 
@@ -723,10 +734,12 @@ fun OrangeTwoPaneLayout(
                     Modifier.fillMaxSize()
                 },
             ) {
-                if (showDetailSingle) {
-                    movableDetail()
-                } else {
-                    movableMaster()
+                CompositionLocalProvider(LocalOrangePaneWidthDp provides localWidth) {
+                    if (showDetailSingle) {
+                        movableDetail()
+                    } else {
+                        movableMaster()
+                    }
                 }
             }
         }
